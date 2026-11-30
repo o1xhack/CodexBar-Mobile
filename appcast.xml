@@ -3,6 +3,22 @@
     <channel>
         <title>CodexBar</title>
         <item>
+            <title>0.85.0.2</title>
+            <pubDate>Mon, 30 Nov 2026 15:47:20 -0800</pubDate>
+            <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
+            <sparkle:version>178.2.3.6.0</sparkle:version>
+            <sparkle:shortVersionString>0.85.0.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h2>CodexBar 0.85.0.2-Mobile 3.6.0</h2>
+<h3>Fixed</h3>
+<ul>
+<li>Codex weekly usage can refresh after an early reset even if a reset credit expires during confirmation.</li>
+</ul>
+<p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
+]]></description>
+            <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.85.0.2-mobile.3.6.0/CodexBar-0.85.0.2-mobile.3.6.0.zip" length="95558829" type="application/octet-stream" sparkle:edSignature="IkmgjUF8H6uCIXJMoL9NfB7TyZboe1cebwx/mXfNc7TA0XCbxfqPN4f/rF1Pgn1ZnppQRQ/iDlEvCkyXL2IaCA=="/>
+        </item>
+        <item>
             <title>0.85.0.1</title>
             <pubDate>Wed, 25 Nov 2026 00:12:47 -0800</pubDate>
             <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
@@ -40,26 +56,6 @@
 <p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
 ]]></description>
             <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.83.0.1-mobile.3.3.0/CodexBar-0.83.0.1-mobile.3.3.0.zip" length="93704893" type="application/octet-stream" sparkle:edSignature="HRdydyrvvZgri0b86uDI7jykJqWYf33+3CL3zOepIByuXTCFMaXqsHuPyu2X0CuWZJckpSH1XKS98bMQSpjRCQ=="/>
-        </item>
-        <item>
-            <title>0.82.0.1</title>
-            <pubDate>Thu, 29 Oct 2026 13:52:55 -0700</pubDate>
-            <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
-            <sparkle:version>175.1.3.2.0</sparkle:version>
-            <sparkle:shortVersionString>0.82.0.1</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<h2>CodexBar 0.82.0.1-Mobile 3.2.0</h2>
-<h3>Highlights — Mobile 3.2.0</h3>
-<ul>
-<li>Sync upstream v0.80.0–v0.82.0 in one update: Soniox, Trae CN, abliteration.ai and Chatbox AI; clearer monthly allowances and Kimi details; safer passive probes, Cursor sign-in recovery, improved cost accounting and separate automatic update preferences.</li>
-<li>Carry monthly allowance units, custom quota titles, Cursor shared-weekly and uncapped spend, Kimi gift expiry, and plugin pace details to compatible iPhones while keeping older iOS payload readers compatible.</li>
-<li>Preserve multi-account and multi-Mac sync and existing cost history, with compatible quota details for current and newer iPhone versions.</li>
-<li>Restore Mac widget sharing and bundled CLI access to shared settings, preserving app-local cached snapshots and provider selections during recovery.</li>
-<li>Keep source-recorded costs distinct from price estimates across fresh/cached history, the CLI and compatible iPhones; Mac settings-sync options follow their own switch independently of iPhone usage sync.</li>
-</ul>
-<p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
-]]></description>
-            <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.82.0.1-mobile.3.2.0/CodexBar-0.82.0.1-mobile.3.2.0.zip" length="92810579" type="application/octet-stream" sparkle:edSignature="GiA4x4LObNaRbht/4HjziGea4sLTIQhQn94gv18M/X4vF9lRcj+Xd5Uc02Sfv2zZZK+1/8ib3S19sDpjIgeoAw=="/>
         </item>
         <item>
             <title>0.14.0</title>
