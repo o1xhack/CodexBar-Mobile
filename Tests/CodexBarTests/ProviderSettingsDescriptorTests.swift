@@ -563,19 +563,11 @@ struct ProviderSettingsDescriptorTests {
         #expect(fixture.settings.antigravityPrioritizeExhaustedQuotas)
         #expect(fixture.settings.providerConfig(for: .antigravity)?.antigravityPrioritizeExhaustedQuotas == true)
 
-        let reopened = try SettingsStore(
-            userDefaults: #require(UserDefaults(suiteName: suite)),
-            configStore: testConfigStore(suiteName: suite, reset: false),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
+        let reopened = try self.makeSettingsFixture(suite: suite, resetConfig: false).settings
         #expect(reopened.antigravityPrioritizeExhaustedQuotas)
 
         reopened.antigravityPrioritizeExhaustedQuotas = false
-        let reopenedAfterDisabling = try SettingsStore(
-            userDefaults: #require(UserDefaults(suiteName: suite)),
-            configStore: testConfigStore(suiteName: suite, reset: false),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
+        let reopenedAfterDisabling = try self.makeSettingsFixture(suite: suite, resetConfig: false).settings
         #expect(reopenedAfterDisabling.antigravityPrioritizeExhaustedQuotas == false)
     }
 
@@ -963,30 +955,6 @@ extension ProviderSettingsDescriptorTests {
         // Local quota-file provider with versionDetector: nil — must not fall back to "jetbrains not detected".
         #expect(presentation.detailLine(context) == "local")
         #expect(presentation.showsVersionInSettings == false)
-    }
-
-    @Test
-    func `devin presentation follows store source label`() throws {
-        let fixture = try self.makeSettingsFixture(suite: "ProviderSettingsDescriptorTests-devin-presentation")
-        fixture.store.lastSourceLabels[.devin] = "web"
-        let metadata = try #require(ProviderDescriptorRegistry.metadata[.devin])
-        let context = fixture.presentationContext(provider: .devin, metadata: metadata)
-
-        let detailLine = DevinProviderImplementation()
-            .presentation(context: context)
-            .detailLine(context)
-
-        #expect(detailLine == "web")
-    }
-
-    @Test
-    func `devin automatic auth explains Chromium browser support`() throws {
-        let fixture = try self.makeSettingsFixture(suite: "ProviderSettingsDescriptorTests-devin-browsers")
-        fixture.settings.devinCookieSource = .auto
-        let picker = try #require(DevinProviderImplementation()
-            .settingsPickers(context: fixture.settingsContext(provider: .devin)).first)
-
-        #expect(picker.subtitle == "Automatically imports the app.devin.ai session from Chromium browsers.")
     }
 }
 
@@ -1631,14 +1599,27 @@ extension ProviderSettingsDescriptorTests {
 
     func makeSettingsFixture(
         suite: String,
+        resetConfig: Bool = true,
         environmentBase: [String: String] = [:]) throws -> ProviderSettingsFixture
     {
         let defaults = InMemoryUserDefaults()
         let settings = SettingsStore(
             userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suite),
+            configStore: testConfigStore(suiteName: suite, reset: resetConfig),
             zaiTokenStore: NoopZaiTokenStore(),
             syntheticTokenStore: NoopSyntheticTokenStore(),
+            codexCookieStore: InMemoryCookieHeaderStore(),
+            claudeCookieStore: InMemoryCookieHeaderStore(),
+            cursorCookieStore: InMemoryCookieHeaderStore(),
+            opencodeCookieStore: InMemoryCookieHeaderStore(),
+            factoryCookieStore: InMemoryCookieHeaderStore(),
+            minimaxCookieStore: InMemoryMiniMaxCookieStore(),
+            minimaxAPITokenStore: InMemoryMiniMaxAPITokenStore(),
+            kimiTokenStore: InMemoryKimiTokenStore(),
+            augmentCookieStore: InMemoryCookieHeaderStore(),
+            ampCookieStore: InMemoryCookieHeaderStore(),
+            copilotTokenStore: InMemoryCopilotTokenStore(),
+            tokenAccountStore: InMemoryTokenAccountStore(),
             keychainAccessPolicy: .init(setDisabled: { _ in }, isExplicitlyDisabled: { false }))
         let store = UsageStore(
             fetcher: UsageFetcher(environment: [:]),

@@ -251,11 +251,12 @@ WIDGET_BUNDLE_ID="${BUNDLE_ID}.widget"
 # embeds (CodexBarTeamID key) at line ~324 / ~420 — required for app group
 # discovery between the main app and Widget extension.
 APP_TEAM_ID="${APP_TEAM_ID:-3TUERHN53E}"
-APP_GROUP_ID="group.com.o1xhack.codexbar"
+# Match AppGroupSupport.currentGroupID; Team-prefixed macOS groups need no profile.
+APP_GROUP_ID="${APP_TEAM_ID}.com.steipete.codexbar"
 ICLOUD_KVS_ID="${CODEXBAR_ICLOUD_KVS_ID:-3TUERHN53E.com.codexbar.shared}"
 INCLUDE_SHARED_ENTITLEMENTS=1
 if [[ "$BUNDLE_ID" == *".debug"* ]]; then
-  APP_GROUP_ID="group.com.o1xhack.codexbar.debug"
+  APP_GROUP_ID="${APP_TEAM_ID}.com.steipete.codexbar.debug"
 fi
 if [[ "$SIGNING_MODE" == "adhoc" ]]; then
   INCLUDE_SHARED_ENTITLEMENTS=0
@@ -263,6 +264,7 @@ fi
 ENTITLEMENTS_DIR="$ROOT/.build/entitlements"
 APP_ENTITLEMENTS="${ENTITLEMENTS_DIR}/CodexBar.entitlements"
 WIDGET_ENTITLEMENTS="${ENTITLEMENTS_DIR}/CodexBarWidget.entitlements"
+CLI_ENTITLEMENTS="${ENTITLEMENTS_DIR}/CodexBarCLI.entitlements"
 mkdir -p "$ENTITLEMENTS_DIR"
 if [[ "$ALLOW_LLDB" == "1" && "$LOWER_CONF" != "debug" ]]; then
   echo "ERROR: CODEXBAR_ALLOW_LLDB requires debug configuration" >&2
@@ -311,6 +313,18 @@ fi)
 </dict>
 </plist>
 PLIST
+cat > "$CLI_ENTITLEMENTS" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+$(if [[ "$INCLUDE_SHARED_ENTITLEMENTS" == "1" ]]; then cat <<EOF
+<key>com.apple.security.application-groups</key>
+<array><string>${APP_GROUP_ID}</string></array>
+EOF
+fi)
+$(if [[ "$NEEDS_GET_TASK_ALLOW" == "1" ]]; then echo '<key>com.apple.security.get-task-allow</key><true/>'; fi)
+</dict></plist>
+PLIST
 cat > "$WIDGET_ENTITLEMENTS" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -345,12 +359,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleVersion</key><string>${BUILD_NUMBER}.${MOBILE_VERSION}</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
+    <key>LSEnvironment</key>
+    <dict>
+        <key>MallocLargeCache</key><string>0</string>
+    </dict>
     <key>CFBundleIconFile</key><string>Icon</string>
     <key>NSHumanReadableCopyright</key><string>Based on CodexBar by Peter Steinberger. © 2026 Yuxiao Wang. MIT License.</string>
     <key>SUFeedURL</key><string>${FEED_URL}</string>
     <key>SUPublicEDKey</key><string>eBPpE8Yx+2Dbl/viiieSBqdfSC8t20g657Dgas+Xw3o=</string>
     <key>SUEnableAutomaticChecks</key><${AUTO_CHECKS}/>
     <key>CodexMobileVersion</key><string>${MOBILE_VERSION}</string>
+    <key>SUAutomaticallyUpdate</key><true/>
     <key>CodexBuildTimestamp</key><string>${BUILD_TIMESTAMP}</string>
     <key>CodexGitCommit</key><string>${GIT_COMMIT}</string>
     <key>CodexBarTeamID</key><string>${APP_TEAM_ID}</string>
@@ -572,11 +591,13 @@ else
 fi
 CODESIGN_ARGS_NO_TIMESTAMP=(--force --options runtime --sign "${CODESIGN_ID}")
 function resign() {
-  xattr -cr "$1" 2>/dev/null || true
-  if ! codesign "${CODESIGN_ARGS[@]}" "$1" 2>&1; then
+  local target="$1"
+  shift
+  xattr -cr "$target" 2>/dev/null || true
+  if ! codesign "${CODESIGN_ARGS[@]}" "$@" "$target" 2>&1; then
     if [[ " ${CODESIGN_ARGS[*]} " == *" --timestamp "* ]]; then
-      echo "  timestamp failed, retrying without timestamp: $1" >&2
-      codesign "${CODESIGN_ARGS_NO_TIMESTAMP[@]}" "$1"
+      echo "  timestamp failed, retrying without timestamp: $target" >&2
+      codesign "${CODESIGN_ARGS_NO_TIMESTAMP[@]}" "$@" "$target"
     else
       return 1
     fi
@@ -612,7 +633,7 @@ seal_app_bundle_copy() {
   fi
 
   if [[ -f "${bundle}/Contents/Helpers/CodexBarCLI" ]]; then
-    resign "${bundle}/Contents/Helpers/CodexBarCLI"
+    resign "${bundle}/Contents/Helpers/CodexBarCLI" --entitlements "$CLI_ENTITLEMENTS"
   fi
   if [[ -f "${bundle}/Contents/Helpers/CodexBarClaudeWatchdog" ]]; then
     resign "${bundle}/Contents/Helpers/CodexBarClaudeWatchdog"
@@ -687,7 +708,7 @@ find "$APP" -name '._*' -delete 2>/dev/null || true
 
 # Sign helper binaries if present
 if [[ -f "${APP}/Contents/Helpers/CodexBarCLI" ]]; then
-  resign "${APP}/Contents/Helpers/CodexBarCLI"
+  resign "${APP}/Contents/Helpers/CodexBarCLI" --entitlements "$CLI_ENTITLEMENTS"
 fi
 if [[ -d "${APP}/Contents/Helpers/CodexBar_CodexBarCore.bundle" ]]; then
   codesign "${CODESIGN_ARGS[@]}" "${APP}/Contents/Helpers/CodexBar_CodexBarCore.bundle"

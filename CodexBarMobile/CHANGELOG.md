@@ -1,8 +1,53 @@
 # Changelog — CodexBar Mobile (iOS)
 
+## 3.6.0 (264) — Unreleased
+
+### Added
+- Register SiliconFlow, Tripo, Google Developer Program and TrustedRouter for synced usage and quota notifications.
+
+### Changed
+- Display the OpenAI API credit balance reported by the paired Mac and pick up updated Codex and Claude cost estimates.
+- Localize synced Google Developer Program and Notion credit details, MiMo quota units and Helmcode plan labels.
+
+## 3.5.0 (263) — 2026-11-06
+
+### Added
+- OpenDesign session and weekly quotas and quota notification registration.
+
+### Fixed
+- Keep all UTC cost-history days across daylight-saving transitions.
+
+### Changed
+- Support v0.83 synced Perplexity organization credits and WorkBuddy rewards with distinct localized labels, MiniMax quotas and corrected cost history through the existing compatible envelope.
+
 All notable changes to the CodexBar iOS companion app will be documented in this file.
 
-## [3.2.0 (257)] — Unreleased
+## [3.5.0 (262)] — Unreleased
+
+### Added
+- CodexBar widget overview (SiriKit and iOS 27 App Intents): per-slot quota window for each manually chosen provider (Default (Weekly), Session or any reported window; issue #223), a Used / Remaining display option for both overview selections, and a window label on every tile. A slot's window applies only while it names that slot's provider; widgets placed earlier keep weekly usage. A chosen window that reset after the last sync shows no stale usage.
+
+### Fixed
+- Summary remaining-quota history now records an identity-less provider singleton (Grok read through browser cookies: no email, organization or credential slot). Its card key is the history owner while it is the provider's only account and no linkage involves the provider; a second account or a linkage discards that stream. Record-slot accounts still never collect history.
+- Quota pace widget now charts an identity-less provider singleton without Mac-published lanes (Grok via browser cookies) from the phone's own readings: the app writes the current cycle to the app group, and the widget draws it only while the merged snapshot has exactly one account of that provider, the readings share the current reset and at least one is genuinely earlier than the current reading. Without a chosen window it becomes the default chart instead of "No pace data yet". Local charts never drive automatic provider selection or ranking; accounts with a stable identity and Codex/Claude are not exported.
+- A reading whose cycle length cannot be inferred (Grok within about 3.5 days of its reset) keeps the length already observed with the same reset, so the Summary history and widget chart no longer restart for the last days of a cycle.
+
+## [3.3.0] — Unreleased
+
+### Added
+- Sync and display Soniox, Trae CN, abliteration.ai and Chatbox AI through the existing generic quota/balance/detail surfaces, with append-only quota subscriptions and device-scoped identities when the source has no verified account ID.
+- Reader-local monthly allowance and spend-budget daily targets using local calendar days, actual reset times and optional source allowance units.
+- Optional expected-use metadata and native detail progress markers; localized Kimi monthly Code/other-feature breakdown and new first-party provider details.
+
+### Changed
+- Align Mac sync with upstream v0.80.0–v0.82.0 while retaining existing Duo navigation/layout, account/reset history isolation and older payload support.
+
+### Fixed
+- Preserve OpenCode source-recorded cost provenance, including recorded zero and mixed windows, through cached/fresh Mac snapshots and multi-Mac iOS merges; never relabel these amounts as verified provider billing or pure list-price estimates.
+- Retain Cursor X Subscription’s shared Weekly label and independent uncapped on-demand spend, including confirmed zero, instead of losing them in the mobile bridge.
+- Render cached Kimi bonus-credit expiry in the reader’s language and stop presenting an expired gift as spendable; legacy payloads without a machine-readable expiry retain their original text.
+
+## [3.2.0 (260)] — Unreleased
 
 ### Added
 - Tap the Summary remaining-quota module to open its history detail. Inspect recorded samples and their timestamps, isolate selected lines, and open the matching account from current quotas sorted by upcoming reset; historical selection stays separate from current quota state.
@@ -12,8 +57,11 @@ All notable changes to the CodexBar iOS companion app will be documented in this
 - Summary account bindings retain stable identity across Macs and reversible account linkages. Unknown, stale, reset-passed, blocked and unavailable observations stay distinct; credit units and balance observation ages retain their source semantics. Provider filters and card headings are text-only; headings default to the provider name or use a custom card name/account alias.
 
 ### Fixed
+- Connect recorded quota points across sampling gaps within the same account and current cycle; missing intervals still have no invented inspection values, and reset/account boundaries remain isolated.
+- Remaining Quota uses slightly heavier 1.9 pt history lines in Summary and detail, with 2.3 pt emphasis for a focused line.
+- Remaining Quota detail prepares history once per source update instead of remerging all history for each slider read and local interaction, eliminating repeated main-thread work while retaining every observed point.
 - Remaining Quota now includes available synchronized history already shown in provider details, rather than starting only when this iPhone collected its first point. Seven date labels remain centered and evenly spaced, with symmetric edge padding to prevent clipping.
-- Remaining Quota now plots actual observations rather than extrapolating future exhaustion. A single reading stays a point at its source timestamp; gaps and reset cycles stay separate, and bounded retention preserves the earliest and newest observed values.
+- Remaining Quota now plots actual observations rather than extrapolating future exhaustion. A single reading stays a point at its source timestamp; sampling gaps connect within the same account and cycle while reset cycles stay separate, and bounded retention preserves the earliest and newest observed values.
 - Summary quota chart participates in card add/remove/order and provider filtering; its four-cell layout adapts to ordinary iPhone and expanded Duo, with detailed legends in a sheet. Removing the module preserves line settings/history, and root-level observation recording continues independently of the selected tab.
 - Usage split-view sidebars now explicitly use the shared page canvas, preventing a gray inherited sidebar backdrop from changing material card colors in dark mode.
 - Ordinary multi-Mac source and saved-history explanations move to the bottom of detail and Cost pages; failures and stale-data warnings remain near affected data.

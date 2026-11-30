@@ -77,6 +77,7 @@ public enum UsageProvider: String, CaseIterable, Sendable, Codable {
     case bifrost
     case aixy
     case deepgram
+    case soniox
     case poe
     case chutes
     case neuralwatt
@@ -125,6 +126,14 @@ public enum UsageProvider: String, CaseIterable, Sendable, Codable {
     case parallel
     case claudeplatform
     case munito
+    case traecn
+    case chatbox
+    case abliteration
+    case opendesign
+    case siliconflow
+    case tripo
+    case googledeveloper
+    case trustedrouter
 }
 
 // swiftformat:enable sortDeclarations

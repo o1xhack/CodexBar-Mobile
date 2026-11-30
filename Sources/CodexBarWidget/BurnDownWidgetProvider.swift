@@ -63,6 +63,7 @@ enum BurnProviderChoice: String, AppEnum {
     case bifrost
     case aixy
     case deepgram
+    case soniox
     case poe
     case chutes
     case neuralwatt
@@ -111,6 +112,14 @@ enum BurnProviderChoice: String, AppEnum {
     case parallel
     case claudeplatform
     case munito
+    case traecn
+    case chatbox
+    case abliteration
+    case opendesign
+    case siliconflow
+    case tripo
+    case googledeveloper
+    case trustedrouter
 
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Provider")
 
@@ -175,6 +184,7 @@ enum BurnProviderChoice: String, AppEnum {
         .bifrost: DisplayRepresentation(title: "Bifrost"),
         .aixy: DisplayRepresentation(title: "Aixy"),
         .deepgram: DisplayRepresentation(title: "Deepgram"),
+        .soniox: DisplayRepresentation(title: "Soniox"),
         .poe: DisplayRepresentation(title: "Poe"),
         .chutes: DisplayRepresentation(title: "Chutes"),
         .neuralwatt: DisplayRepresentation(title: "Neuralwatt"),
@@ -196,8 +206,8 @@ enum BurnProviderChoice: String, AppEnum {
         .replicate: DisplayRepresentation(title: "Replicate"),
         .huggingface: DisplayRepresentation(title: "Hugging Face"),
         .raycast: DisplayRepresentation(title: "Raycast"),
-        .pi: DisplayRepresentation(title: "Pi"),
         // Provider-specific by design: AppIntents requires literal catalog titles; snapshot data gates eligibility.
+        .pi: DisplayRepresentation(title: "Pi"),
         .v0: DisplayRepresentation(title: "v0"),
         .typesafe: DisplayRepresentation(title: "TypeSafe"),
         .hyper: DisplayRepresentation(title: "Charm Hyper"),
@@ -224,6 +234,14 @@ enum BurnProviderChoice: String, AppEnum {
         .parallel: DisplayRepresentation(title: "Parallel"),
         .claudeplatform: DisplayRepresentation(title: "Claude Platform"),
         .munito: DisplayRepresentation(title: "Munito"),
+        .traecn: DisplayRepresentation(title: "Trae CN"),
+        .chatbox: DisplayRepresentation(title: "Chatbox AI"),
+        .abliteration: DisplayRepresentation(title: "abliteration.ai"),
+        .opendesign: DisplayRepresentation(title: "OpenDesign"),
+        .siliconflow: DisplayRepresentation(title: "SiliconFlow"),
+        .tripo: DisplayRepresentation(title: "Tripo"),
+        .googledeveloper: DisplayRepresentation(title: "Google Developer Program"),
+        .trustedrouter: DisplayRepresentation(title: "TrustedRouter"),
     ]
 
     var provider: UsageProvider {
@@ -494,7 +512,8 @@ struct BurnDownTimelineProvider: AppIntentTimelineProvider {
             date: Date(),
             provider: configuration.provider.provider,
             window: configuration.window,
-            snapshot: WidgetSnapshotStore.load() ?? WidgetPreviewData.snapshot())
+            snapshot: WidgetSnapshotStore.load(provider: configuration.provider.provider) ?? WidgetPreviewData
+                .snapshot())
     }
 
     func timeline(
@@ -505,7 +524,8 @@ struct BurnDownTimelineProvider: AppIntentTimelineProvider {
             date: Date(),
             provider: configuration.provider.provider,
             window: configuration.window,
-            snapshot: WidgetSnapshotStore.load() ?? WidgetPreviewData.emptySnapshot())
+            snapshot: WidgetSnapshotStore.load(provider: configuration.provider.provider) ?? WidgetPreviewData
+                .emptySnapshot())
         let refresh = BurnDownRefreshSchedule.nextRefresh(snapshot: entry.snapshot, provider: entry.provider)
         return Timeline(entries: [entry], policy: .after(refresh))
     }
@@ -526,7 +546,8 @@ struct CombinedBurnDownTimelineProvider: AppIntentTimelineProvider {
         CombinedBurnDownEntry(
             date: Date(),
             provider: configuration.provider.provider,
-            snapshot: WidgetSnapshotStore.load() ?? WidgetPreviewData.snapshot())
+            snapshot: WidgetSnapshotStore.load(provider: configuration.provider.provider) ?? WidgetPreviewData
+                .snapshot())
     }
 
     func timeline(
@@ -536,7 +557,8 @@ struct CombinedBurnDownTimelineProvider: AppIntentTimelineProvider {
         let entry = CombinedBurnDownEntry(
             date: Date(),
             provider: configuration.provider.provider,
-            snapshot: WidgetSnapshotStore.load() ?? WidgetPreviewData.emptySnapshot())
+            snapshot: WidgetSnapshotStore.load(provider: configuration.provider.provider) ?? WidgetPreviewData
+                .emptySnapshot())
         let refresh = BurnDownRefreshSchedule.nextRefresh(snapshot: entry.snapshot, provider: entry.provider)
         return Timeline(entries: [entry], policy: .after(refresh))
     }

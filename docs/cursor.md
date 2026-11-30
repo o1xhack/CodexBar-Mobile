@@ -15,14 +15,25 @@ Cursor.app session and falls back to cookies when the app token is missing, expi
 automatic mode uses cached or stored cookies when available, then falls back to the signed-in Cursor app token, then to
 `cursor-agent`'s, because browser import is unavailable.
 
+Settings omits the Version row because this provider reads web APIs and does not detect a local app or CLI version.
+
 ## Data sources + fallback order
 
-Manual cookie configuration is always the explicit override. The automatic order is Cursor.app → cached cookie → browser
+Manual cookie configuration is always the explicit override. An empty or whitespace-only Manual header fails without
+trying app credentials, cached sessions, or browser imports. The automatic order is Cursor.app → cached cookie → browser
 cookie import → stored session on macOS, and cached cookie → stored session → Cursor.app token → `cursor-agent` token on
 Linux. Explicit `web` mode never reads local Cursor credentials; macOS uses its cookie ladder, while Linux requires a configured manual cookie.
 
 1) **Cursor.app local auth** (first automatic source on macOS; Linux fallback)
    - Reads Cursor.app's VS Code-style global state DB for `ItemTable` key `cursorAuth/accessToken`.
+   - On macOS, supports both plain JWTs and Cursor 3.27's `cursor-safe-storage:v1:` encrypted tokens. Encrypted
+     tokens use the `Cursor Safe Storage` Keychain item, trying account `Cursor Key` first and legacy account
+     `Cursor` if the first key cannot decrypt the token. Plain token decoding performs no Keychain reads.
+     Background and settings refreshes never prompt. An explicit manual refresh may request access once, sharing
+     that action's prompt allowance with browser imports. Choose **Always Allow** to permit future refreshes without
+     another prompt; denying access keeps the six-hour cooldown, including subsequent manual refreshes.
+     Unreadable or malformed encrypted tokens fall through to the existing cookie sources without reusing an older
+     persisted Cursor.app identity. JWT user ID and expiry validation still run after decryption.
    - BLOB decoding recognizes BOM-less ASCII UTF-16LE tokens before UTF-8, which would otherwise keep interleaved
      NUL bytes. Other encodings retain the existing UTF-8/UTF-16LE fallback; tokens are not normalized, and malformed
      nonempty values remain distinct from a missing session so they cannot enable stale cached-account fallback.
@@ -33,6 +44,8 @@ Linux. Explicit `web` mode never reads local Cursor credentials; macOS uses its 
    - The database is opened read-only. Active WAL state is read normally; an idle WAL-mode main file with no
      sidecars uses SQLite immutable mode so CodexBar does not recreate files in Cursor's directory.
    - The token is used only while its JWT expiry is more than 60 seconds away. CodexBar never refreshes it.
+     If the app token has expired and no fallback session works, CodexBar reports that the Cursor app session expired:
+     open Cursor to sign in again, or sign in to cursor.com in your browser. An available browser session still wins.
    - On macOS, a validated derived session is also persisted owner-only at
      `~/Library/Application Support/CodexBar/cursor-session.json` through the standard credential-file writer. Linux
      reads the Cursor database directly and does not persist the app token.
@@ -47,12 +60,15 @@ Linux. Explicit `web` mode never reads local Cursor credentials; macOS uses its 
    - Keychain cache: `com.steipete.codexbar.cache` (account `cookie.cursor`).
 
 3) **Browser cookie import** (macOS only)
-   - Cookie order from provider metadata, falling back to SweetCookieKit's default browser catalog, including Aside, Opera, Opera Neon, and Ego Lite.
-   - Domain filters: `cursor.com`, `cursor.sh`.
-   - Cookie names required (any one counts):
+   - Cookie order from provider metadata, falling back to SweetCookieKit's default browser catalog, including Aside, Brave Origin, Opera, Opera Neon, and Ego Lite.
+   - Domain filters: `cursor.com`, `www.cursor.com`, `cursor.sh`, `authenticator.cursor.sh` (leading dots are normalized).
+   - Recognized session cookie names:
      - `WorkosCursorSessionToken`
      - `__Secure-next-auth.session-token`
      - `next-auth.session-token`
+     - `wos-session`, `__Secure-wos-session`
+     - `authjs.session-token`, `__Secure-authjs.session-token`
+   - If no recognized name is present, matching-domain cookies are still tried and validated through the API.
 
 4) **Stored session cookies** (legacy fallback on macOS and Linux)
    - Legacy sessions captured by older CodexBar releases remain readable.
@@ -68,18 +84,39 @@ Manual option:
 - Paste the `Cookie:` header from a cursor.com request.
 
 ## Add and switch account
-- **Add Account** opens `https://authenticator.cursor.sh/` in a supported browser.
+- **Add Account** opens `https://cursor.com/login` in a supported browser.
 - Aside, Opera, and Opera Neon are supported with SweetCookieKit 0.5.5. The selected application's bundle identifier pins login to that browser's cookie store.
+- SweetCookieKit 0.5.11 adds Brave Origin cookie imports and Add/Switch Account support. Its `com.brave.Browser.origin` bundle identifier pins login to the separate `BraveSoftware/Brave-Origin` profile store, using the shared browser import order and Keychain prompt safeguards.
 - SweetCookieKit 0.5.6 adds Ego Lite cookie imports. Add/Switch Account does not offer Ego Lite until its application has a verified, unambiguous bundle-identifier mapping; display names and storage paths are insufficient for interactive login.
-- **Switch Account** opens the same authenticator and waits for a different stable account ID when available, falling back to normalized email when IDs are unavailable.
+- **Switch Account** opens the same Cursor login route and waits for a different stable account ID when available, falling back to normalized email when IDs are unavailable.
 - When the system's HTTPS handler is a supported browser, CodexBar opens the route there automatically. When the handler is an intermediary app, CodexBar asks the user to choose a concrete supported browser before opening the route.
 - CodexBar pins the original HTTPS route to that concrete browser and polls cookies only from the same application. Interactive login never falls back to another browser, a stored session, or Cursor.app; cancelling browser selection or the absence of a supported browser stops before login opens.
+- Login polls every two seconds with a two-minute deadline, and API requests are capped by the remaining time. The timeout
+  reports the last validation error. A Switch waits for a different account, even if the current account is signed in.
+- Firefox imports persistent cookies from each profile, but does not expose container/partition identity to Cursor.
+  Session-only recovery files support only the default, unpartitioned context. If login is not detected,
+  try a regular Firefox window outside a container and include the exact timeout error when reporting the problem;
+  never share cookie values, tokens, or the browser database.
 - An installed non-Safari browser remains eligible before its first profile or cookie database exists, and CodexBar detects the store created during login. Browsers with access-blocked profile data remain unavailable, while Safari still requires an existing readable cookie source.
 - CodexBar preserves its cached and legacy stored Cursor sessions while login is in progress. An accepted browser session must be durably cached before the legacy session is cleared, so cancellation or failure leaves the previous session intact. Add completes only after the authenticated response includes a Cursor account identity. Switch compares stable account IDs when both sides provide them and otherwise compares normalized email.
 - CodexBar checks all available profiles in the selected browser. Add accepts a sole unambiguous account automatically, while Switch always asks for confirmation before replacing the current account, even when only one eligible alternative is found. Multiple eligible accounts always require an explicit choice, and CodexBar caches only the chosen session.
 - A successful add or switch selects the Automatic cookie source. Saved manual headers and token accounts remain
   stored but passive: they do not override browser fetching, cached usage, quota warnings, or utilization/reset
   ownership. Explicitly selecting a saved token account switches Cursor back to Manual and reactivates it.
+
+## Cursor and Grok account boundaries
+
+- [Shared xAI sign-in](https://docs.x.ai/x-subscription/sign-in) does not merge accounts, change plans, or cancel
+  subscriptions. CodexBar opens Cursor's login route and validates the resulting Cursor session; a Grok credential
+  is not substituted for a Cursor cookie.
+- [Account unification](https://docs.x.ai/x-subscription/unify-accounts) is a separate user decision. CodexBar never
+  initiates it or infers it from matching email addresses, plan names, or seven-day billing cycles.
+- A usable weekly window becomes Cursor's primary shared allowance only when Cursor explicitly reports `isUnified`.
+  This classification survives snapshot caching and supplemental cost updates. Older caches without that evidence
+  remain unclassified until refresh. The marker applies only to Cursor snapshots and does not establish a common
+  billing owner or pool identifier across separate Cursor and Grok accounts.
+- [Legacy SuperGrok/X Premium+ links](https://cursor.com/help/grok-bot/supergrok) grant Grok Bot access without
+  replacing a Cursor subscription. Independent Cursor and Grok Bot percentages remain separate.
 
 ## API endpoints
 - `GET https://cursor.com/api/usage-summary`
@@ -93,6 +130,9 @@ Manual option:
 - `POST https://cursor.com/api/dashboard/get-sand-usage-status`
   - Grok Bot weekly included usage (`usagePercent`, `nextResetTimestampUtc`). Same session cookie;
     requires `Origin: https://cursor.com`. Best-effort: a failure leaves Cursor's monthly bars intact.
+  - `isUnified: true` marks The X Subscription's shared weekly pool. When no valid request quota is present,
+    a usable pool with a current reset becomes the primary **Weekly** bar and replaces the stale monthly
+    Total/Cursor/Third Party bars; on-demand spend stays in the cost section.
 
 ## Cookie file paths
 - Safari: `~/Library/Cookies/Cookies.binarycookies`
@@ -135,7 +175,7 @@ The storage detail lists measured paths and their sizes. CodexBar does not delet
 
 ## Token cost (dashboard API)
 The cost summary's Cursor section is opt-in: it only fetches when **Show cost summary** is enabled and the Cursor provider is on.
-Unlike Claude and Codex cost (scanned from local session logs on this machine), Cursor cost is remote, account-wide data from the cursor.com dashboard, so it covers usage from every machine on the account.
+Unlike Claude and Codex cost (scanned from local session logs on this machine), Cursor cost normally uses remote, account-wide data from the cursor.com dashboard, so it covers usage from every machine on the account.
 
 Auth reuses the exact status-probe session resolution and cookie-source policy:
 - **Auto**: Cursor.app local auth → cached cookie header → browser cookie import → stored session.
@@ -158,13 +198,41 @@ API-list-price estimates are not estimates of actual Cursor charges: they do not
 
 Caching: automatic cost refreshes follow the app's token-cost cadence, with a minimum interval of 15 minutes (30 minutes in Low Power Mode). Snapshots are scoped to the history window, cookie source, and resolved account (manual-cookie hash or auto-mode account fingerprint), so switching accounts or pasting a new cookie invalidates them immediately.
 
-An HTTP 403 from the cost endpoint records a failed cost source with an in-memory retry time at least six hours later, even when no cost snapshot is available. It does not invalidate the working quota session or change local CSV fallback. Manual and menu-open refreshes bypass the cooldown, and a changed account, credential source, history window, timezone, or provider configuration permits a new attempt. Timed-out cost scans keep their normal cooldown without a snapshot; transient failures retain their normal retry behavior. Restarting the app clears this in-memory cooldown.
+An HTTP 403 from the cost endpoint records a failed cost source with an in-memory retry time at least six hours later, even when no cost snapshot is available. It does not invalidate the working quota session. Automatic mode retains the local cache fallback; Manual mode surfaces the selected credential failure because local cache metadata cannot establish the selected credential identity. Manual and menu-open refreshes bypass the cooldown, and a changed account, credential source, history window, timezone, or provider configuration permits a new attempt. Timed-out cost scans keep their normal cooldown without a snapshot; transient failures retain their normal retry behavior. Restarting the app clears this in-memory cooldown.
+
+The local fallback first reads Tokscale's canonical `usage.json` on macOS. It supports object and positional event rows,
+Unix-millisecond and ISO-8601 timestamps, and numeric strings. Repeated snapshots of the same `usageEventId` count once,
+keeping the largest token total and then the largest reported cost, with the earliest row retained on an exact tie.
+Distinct event IDs remain distinct. Id-less rows keep their multiplicity unless they match an identified event's
+conversation, model, and timestamp; ambiguous matches join only the smallest event ID.
+
+Only the canonical JSON cache is read. Other accounts' `usage.account-*.json` files, backups, and archives are excluded.
+When owner metadata is present, its supported version, account hash, and header/footer generation must agree.
+Metadata-free legacy JSON remains eligible for Automatic fallback, like legacy CSV. These tags describe cache consistency;
+they do not authenticate a selected CodexBar account. Manual credentials and Off mode retain their existing behavior.
+
+Once `usage.json` exists, it takes precedence over CSV, including when it is malformed, unreadable, empty, or outside the
+requested history window. The fallback never combines JSON with migration CSVs or substitutes CSV after rejecting the
+canonical JSON. A missing canonical JSON retains CSV-only compatibility. Rejected event rows leave usable history marked
+partial and withhold the Cursor-metered total; invalid reported amounts stay unpriced rather than becoming zero.
+Reported API-rate amounts and Cursor-metered charges remain separate, and both use the requested history window.
+
+The producer schema and snapshot rules are documented in
+[Tokscale's pinned Cursor parser](https://github.com/junhoyeo/tokscale/blob/5569a0397b52c6c445e346814747a772fc3c0a11/crates/tokscale-core/src/sessions/cursor.rs)
+and [cache writer](https://github.com/junhoyeo/tokscale/blob/5569a0397b52c6c445e346814747a772fc3c0a11/crates/tokscale-cli/src/cursor.rs).
+
+The local Tokscale CSV fallback supports legacy, `Kind`, and cloud-agent layouts. A `Cloud Agent ID` header identifies
+the cloud-agent layout; trailing billing columns such as `Cost to you` leave the layout unchanged. The existing
+`Total Tokens` and `Cost` fields supply the exported token totals and API-rate cost.
+The reader processes physical lines without retaining a second array of split lines, reducing peak memory for
+large exports. UTF-8 validation, supported newline separators, quoting, and accounting remain unchanged; the
+decoded input and parsed usage rows still stay in memory during the read.
 
 If Auto fetches usage with a cookie that the app still cannot confirm for the current account, the result stays unpublished. An unchanged account scope waits for the next normal or manual refresh instead of repeatedly forcing another request. Real account, history-window, provider, or cost-timezone changes still request a replacement; a successful fetch that confirms its own cookie can publish immediately.
 
 ## Snapshot mapping
-- Primary: plan usage percent (included plan).
-- Secondary: Cursor (Cursor models) usage percent.
+- Primary: a valid legacy request quota takes precedence. Otherwise, use plan usage percent (included plan), or the shared weekly pool for `isUnified: true` accounts with a current weekly reset. Missing or expired timing retains the prior monthly layout.
+- Secondary: Cursor (Cursor models) usage percent on legacy plans; unified weekly accounts omit the stale monthly breakdown.
 - Tertiary: Third Party usage percent.
 - Extra: Grok Bot usage from `get-sand-usage-status` when the account has a paid allowance or an unexpired trial. The current `includedLimitZero` field takes precedence over the older allowance flag. Exhausted active trials remain visible; missing, malformed, or expired trial dates do not grant an allowance. Grok Bot is not the semantic weekly window, so monthly Cursor Auto pace stays on the Cursor bar when this extra 7-day window is present. Paid 7-day Grok Bot extras still show weekly pace on that extra bar; trial extras without a recurring reset do not. Paid Grok Bot allowances with a valid reset use the documented 7-day cadence regardless of `currentPeriodStart`, so pace covers the full week even when that field starts mid-week or is missing. Missing or malformed reset dates leave pace unavailable.
 - Provider cost: Extra usage USD. A capped individual budget wins; team accounts without a user cap use the shared team on-demand budget.
@@ -175,12 +243,19 @@ If Auto fetches usage with a cookie that the app still cannot confirm for the cu
 In Icon and Percent mode, choose **Providers → Cursor → Menu bar metric → Grok Bot** to replace the
 ordinary percentage in Cursor's layout. This saves a Cursor-only override. The layout editor also offers
 **Grok Bot %** in the usage palette when an allowance is available, for layouts with multiple percentages.
+Saved Grok Bot selections continue to read the same allowance after it becomes the unified primary pool.
 Both paths show the allowance's short tag, for example `GB 42%`, and follow the used/remaining
 preference. A saved selection displays `GB –` when the reading is missing or unknown; a real zero
 displays `GB 0%` in used mode. Lane percentages are tagged `T` (Total), `C` (Cursor), and `TP` (Third Party);
 menus and VoiceOver keep the full names. Auto % ranks usable allowances, including Grok Bot, by depletion
 forecast and then used percentage; an exhausted total or exhaustion of every subquota still takes priority.
 Balance tokens remain independent, and the dropdown keeps its existing reset countdown and paid-weekly pace display.
+
+With a usage snapshot, the layout editor uses the account's window names: **Cursor** for the legacy monthly
+Auto allowance and **Weekly** for the unified weekly pool. Without a snapshot, elements retain their default
+labels or explicit provider overrides. Selecting **Grok Bot %** leaves adjacent reset elements on their
+original windows. An explicit Grok Bot reset element is not available yet; use the provider card to see
+Grok Bot's own reset when the provider reports one.
 
 Named-extra selections are stored in V4 layout keys. A V3 projection omits them while preserving explicit
 reset-window selections for 0.60.x; V2/V1 projections remain available for older releases. An unchanged
@@ -192,9 +267,9 @@ downgrade preserves the full layout on return, while edits made in an older rele
 - `Sources/CodexBarCore/Providers/Cursor/CursorStatusProbe+UsageSummary.swift` (summary projection)
 - `Sources/CodexBarCore/Providers/Cursor/CursorTeamSpend.swift` (verified member budget)
 - `Sources/CodexBarCore/Providers/Cursor/CursorSandUsage.swift` (Grok Bot weekly included usage)
-- `Sources/CodexBar/CursorLoginRunner.swift` (login flow)
+- `Sources/CodexBar/Providers/Cursor/CursorLoginRunner.swift` (login flow)
 - `Sources/CodexBar/Providers/Cursor/CursorLoginFlow.swift` (menu integration)
-- `Sources/CodexBar/CursorLoginBrowserRouter.swift` (browser routing and selection)
+- `Sources/CodexBar/Providers/Cursor/CursorLoginBrowserRouter.swift` (browser routing and selection)
 
 ### Enterprise and Business member budgets
 

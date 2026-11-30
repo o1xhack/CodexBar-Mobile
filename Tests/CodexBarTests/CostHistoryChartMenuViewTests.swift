@@ -8,6 +8,39 @@ import Testing
 // swiftlint:disable:next type_body_length
 struct CostHistoryChartMenuViewTests {
     @Test
+    func `recorded model costs do not claim token price estimation`() {
+        let entry = CostUsageDailyReport.Entry(
+            date: "2026-10-26",
+            inputTokens: nil,
+            outputTokens: nil,
+            totalTokens: nil,
+            costUSD: 3,
+            modelsUsed: ["fixture-model"],
+            modelBreakdowns: [
+                .init(modelName: "fixture-model", costUSD: 3, totalTokens: nil, sourceRecorded: true),
+            ])
+        #expect(CostHistoryChartMenuView.estimateDisclaimer(provider: .codex, daily: [entry]) == nil)
+        #expect(CostHistoryChartMenuView.estimateDisclaimer(provider: .codex) != nil)
+    }
+
+    @Test
+    func `source recorded spend has a visible label and invalidates its render fingerprint`() {
+        let native = CostUsageDailyReport.ModelBreakdown(modelName: "fixture-model", costUSD: 0, totalTokens: 10)
+        let recorded = CostUsageDailyReport.ModelBreakdown(
+            modelName: "fixture-model", costUSD: 0, totalTokens: 10, sourceRecorded: true)
+        let chart = CostHistoryChartMenuView(
+            provider: .codex,
+            daily: [],
+            totalCostUSD: 0,
+            hidePersonalInfo: false,
+            width: 320)
+        #expect(chart.modelBreakdownModeSubtitle(native) == nil)
+        #expect(chart.modelBreakdownModeSubtitle(recorded) == L("Recorded spend"))
+        #expect(CostHistoryChartMenuView.VisibleModelBreakdownFingerprint(native)
+            != CostHistoryChartMenuView.VisibleModelBreakdownFingerprint(recorded))
+    }
+
+    @Test
     func `privacy masks project and source identity without changing visible costs or grouping`() {
         let projects = Self.makeProjects(count: 6, sourcesPerProject: 3)
         let snapshot = Self.makeSnapshot(projects: projects)
@@ -80,6 +113,31 @@ struct CostHistoryChartMenuViewTests {
             #expect(row.id == original.id)
             #expect(row.displayIdentity(hidePersonalInfo: false) == visible)
         }
+    }
+
+    @Test
+    func `pi render fingerprint tracks projects and sessions`() {
+        let session = CostUsageSessionBreakdown(
+            sessionID: "pi-session",
+            lastActivity: Date(timeIntervalSince1970: 1_750_000_000),
+            inputTokens: 10,
+            cachedInputTokens: nil,
+            outputTokens: 5,
+            totalTokens: 15,
+            requestCount: 1,
+            costUSD: 0.01,
+            modelBreakdowns: [],
+            title: "Refactor parser")
+        let project = Self.project(path: "/Users/test/projects/alpha", sourcePath: "/Users/test/projects/alpha")
+        let pi = Self.fingerprint(projects: [project], sessions: [session], provider: .pi)
+        #expect(CostHistoryChartMenuView.showsLocalBreakdowns(provider: .pi))
+        #expect(!CostHistoryChartMenuView.showsLocalBreakdowns(provider: .vertexai))
+        #expect(pi.projects.count == 1)
+        #expect(pi.sessions.map(\.sessionID) == ["pi-session"])
+        #expect(pi != Self.fingerprint(projects: [project], sessions: [], provider: .pi))
+        let vertex = Self.fingerprint(projects: [project], sessions: [session], provider: .vertexai)
+        #expect(vertex.projects.isEmpty)
+        #expect(vertex.sessions.isEmpty)
     }
 
     @Test
@@ -655,6 +713,27 @@ struct CostHistoryChartMenuViewTests {
     }
 
     @Test
+    func `overflowing model list spans the cost history content width`() throws {
+        let chart = CostHistoryChartMenuView(
+            provider: .codex,
+            daily: [Self.entry(date: "2026-06-08", modelCount: 5)],
+            totalCostUSD: nil,
+            hidePersonalInfo: false,
+            width: 320)
+        let hosting = MenuHostingView(rootView: chart)
+        let viewport = CostHistoryMenuScrollView(hosting: hosting, width: 320, maximumHeight: 620)
+        viewport.layoutSubtreeIfNeeded()
+        hosting.layoutSubtreeIfNeeded()
+
+        let modelList = try #require(Self.descendant(of: hosting, as: NSScrollView.self))
+        let listFrame = modelList.convert(modelList.bounds, to: hosting)
+        let contentFrame = hosting.bounds.insetBy(dx: 16, dy: 0)
+
+        #expect(abs(listFrame.minX - contentFrame.minX) <= 1)
+        #expect(abs(listFrame.maxX - contentFrame.maxX) <= 1)
+    }
+
+    @Test
     @MainActor
     func `single differing project source remains visible`() {
         let matching = Self.project(path: "/tmp/main", sourcePath: "/tmp/main")
@@ -937,16 +1016,50 @@ struct CostHistoryChartMenuViewTests {
 
     @Test
     @MainActor
-    func `render fingerprint excludes projects hidden for non-codex providers`() {
+    func `render fingerprint excludes projects for providers without breakdowns`() {
         let first = Self.fingerprint(
             projects: [Self.makeProject(index: 0, sourceCount: 2)],
-            provider: .claude)
+            provider: .vertexai)
         let changed = Self.fingerprint(
             projects: [Self.makeProject(index: 0, sourceCount: 2, totalCostUSD: 99)],
-            provider: .claude)
+            provider: .vertexai)
 
         #expect(first.projects.isEmpty)
         #expect(first == changed)
+    }
+
+    @Test
+    @MainActor
+    func `claude render fingerprint includes projects and sessions`() {
+        func session(costUSD: Double) -> CostUsageSessionBreakdown {
+            CostUsageSessionBreakdown(
+                sessionID: "session-alpha-1",
+                lastActivity: Date(timeIntervalSince1970: 100),
+                inputTokens: 100,
+                cachedInputTokens: 0,
+                outputTokens: 10,
+                totalTokens: 110,
+                requestCount: 1,
+                costUSD: costUSD,
+                modelBreakdowns: [])
+        }
+        let base = Self.fingerprint(
+            projects: [Self.makeProject(index: 0, sourceCount: 1)],
+            sessions: [session(costUSD: 0.01)],
+            provider: .claude)
+
+        #expect(base.projects.count == 1)
+        #expect(base.sessions.count == 1)
+        #expect(base != Self.fingerprint(
+            projects: [Self.makeProject(index: 0, sourceCount: 1, totalCostUSD: 99)],
+            sessions: [session(costUSD: 0.01)],
+            provider: .claude))
+        #expect(base != Self.fingerprint(
+            projects: [Self.makeProject(index: 0, sourceCount: 1)],
+            sessions: [session(costUSD: 0.02)],
+            provider: .claude))
+        #expect(CostHistoryChartMenuView.showsLocalBreakdowns(provider: .claude))
+        #expect(!CostHistoryChartMenuView.showsLocalBreakdowns(provider: .vertexai))
     }
 
     @Test

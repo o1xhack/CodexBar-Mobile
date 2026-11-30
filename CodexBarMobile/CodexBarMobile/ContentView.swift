@@ -2855,7 +2855,7 @@ struct CostDashboardInsights: Sendable {
                     label: label,
                     amountUSD: amount,
                     subtitle: splits[label].flatMap {
-                        CodexCostSplit.subtitle(standardCostUSD: $0.std, priorityCostUSD: $0.fast)
+                        CodexCostSplit.subtitle(standardCostUSD: $0.std, priorityCostUSD: $0.fast, totalCostUSD: amount)
                     },
                     color: palette.color(for: label))
             }
@@ -3168,7 +3168,7 @@ private struct BudgetRowView: View {
                     .fontWeight(.semibold)
                 Spacer()
                 if let method = row.provider.loginMethod {
-                    Text(method)
+                    Text(ProviderDetailLocalization.localizedValue(method, providerID: self.row.provider.providerID))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -4328,7 +4328,8 @@ private struct RawProviderDetailView: View {
                     LabeledContent("Account", value: email)
                 }
                 if let login = self.provider.loginMethod {
-                    LabeledContent("Login", value: login)
+                    LabeledContent(
+                        "Login", value: ProviderDetailLocalization.localizedValue(login, providerID: self.provider.providerID))
                 }
                 LabeledContent(
                     "Last Updated",
@@ -4457,7 +4458,8 @@ private struct RawDailyPointRow: View {
                     LabeledContent(item.label, value: String(format: "$%.2f", item.costUSD))
                     if let split = CodexCostSplit.subtitle(
                         standardCostUSD: item.standardCostUSD,
-                        priorityCostUSD: item.priorityCostUSD)
+                        priorityCostUSD: item.priorityCostUSD,
+                        totalCostUSD: item.costUSD)
                     {
                         Text(split)
                             .font(.caption2)
@@ -5094,8 +5096,68 @@ private struct NSEInvocationLogSection: View {
 enum MobileReleaseNotesCatalog {
     static let versions: [ReleaseNotesVersion] = [
         ReleaseNotesVersion(
-            version: "3.2.0",
+            version: "3.6.0",
             status: String(localized: "Latest"),
+            summary: String(localized: "More services and updated cost estimates"),
+            highlights: [
+                .init(
+                    id: "upstream-085", symbol: "arrow.triangle.2.circlepath",
+                    title: String(localized: "More services and clearer credits"),
+                    detail: String(
+                        localized: "See SiliconFlow, Tripo, Google Developer Program and TrustedRouter usage from your Mac. Credit details follow your phone’s language, and Codex and Claude cost estimates are updated.")),
+            ],
+            sections: []),
+        ReleaseNotesVersion(
+            version: "3.5.0",
+            status: "",
+            summary: String(localized: "Choose the limit each widget tile shows"),
+            highlights: [
+                .init(
+                    id: "overview-windows", symbol: "rectangle.grid.2x2",
+                    title: String(localized: "Pick a limit per provider"),
+                    detail: String(
+                        localized: "In the CodexBar widget’s overview, choose Session or Weekly for each provider, show used or remaining quota, and see which limit every tile shows.")),
+                .init(
+                    id: "upstream-083", symbol: "arrow.triangle.2.circlepath",
+                    title: String(localized: "More services and clearer credits"),
+                    detail: String(
+                        localized: "See OpenDesign usage, organization credits, rewards and updated MiniMax quotas from your Mac. Cost history now keeps every day across daylight-saving changes.")),
+                .init(
+                    id: "grok-history", symbol: "chart.xyaxis.line",
+                    title: String(localized: "Grok usage history"),
+                    detail: String(
+                        localized: "The Summary quota chart and the Quota pace widget now chart Grok’s usage over time, even when your Mac reads Grok from the browser.")),
+            ],
+            sections: []),
+        ReleaseNotesVersion(
+            version: "3.3.0",
+            status: "",
+            summary: String(localized: "More services, clearer allowance details"),
+            highlights: [
+                .init(
+                    id: "providers", symbol: "square.grid.2x2",
+                    title: String(localized: "See four more services"),
+                    detail: String(
+                        localized: "See Soniox, Trae CN, abliteration.ai and Chatbox AI usage and balances synced from your Mac.")),
+                .init(
+                    id: "daily-target", symbol: "calendar",
+                    title: String(localized: "Plan your monthly allowance"),
+                    detail: String(
+                        localized: "See how much you can use each day until reset, in the allowance’s own units.")),
+                .init(
+                    id: "details", symbol: "chart.bar",
+                    title: String(localized: "Clearer provider details"),
+                    detail: String(
+                        localized: "See Cursor’s weekly allowance and extra spend, Kimi’s breakdown and expiring gifts, and expected-use markers. Cost details distinguish source records from estimates.")),
+            ],
+            sections: [
+                .init(title: String(localized: "What's New"), items: [
+                    String(localized: "Update CodexBar on your Mac to receive these new details."),
+                ]),
+            ]),
+        ReleaseNotesVersion(
+            version: "3.2.0",
+            status: "",
             summary: String(localized: "Your personal Summary, clearer quota planning"),
             highlights: [
                 .init(
@@ -5108,7 +5170,7 @@ enum MobileReleaseNotesCatalog {
                     id: "quota-overview", symbol: "chart.xyaxis.line",
                     title: String(localized: "Compare your remaining quotas"),
                     detail: String(
-                        localized: "Add Remaining Quota to Summary as a four-cell chart. Tap it to inspect real history, focus on a line and open account details. Compare up to five quotas with custom colors and an updating weekly timeline. Move or remove the chart alongside your other cards.")),
+                        localized: "Add Remaining Quota to Summary as a four-cell chart. Tap it to inspect real history, focus on a line and open account details. Compare up to five quotas with custom colors and an updating weekly timeline. Move or remove the chart alongside your other cards. Opening and exploring longer histories is faster, with clearer lines connecting recorded points within each quota cycle.")),
                 .init(
                     id: "cost-order", symbol: "arrow.up.arrow.down",
                     title: String(localized: "Put Cost groups in your order"),
@@ -6511,6 +6573,7 @@ private struct WidgetSettingsView: View {
         }
         let widgetSnapshot = CodexBarWidgetSnapshotBuilder.makeSnapshot(
             from: [snapshot],
+            localHistory: WidgetLocalQuotaHistoryStore.read(),
             now: .now)
         return widgetSnapshot.state == .loaded ? widgetSnapshot : .placeholder()
     }

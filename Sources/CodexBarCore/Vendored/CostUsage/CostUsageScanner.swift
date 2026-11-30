@@ -177,6 +177,11 @@ enum CostUsageScanner {
 
     struct Options {
         var codexSessionsRoot: URL?
+        /// Opt-in (default off): include the machine-local OpenCode database in the Codex
+        /// report as a source-recorded contribution (#4752). The scanner's ambient-path
+        /// gate in the fetcher decides whether it applies; the store merge keeps it
+        /// provenance-labelled regardless.
+        var includeOpenCodeLocalHistory = false
         var claudeProjectsRoots: [URL]?
         var cacheRoot: URL?
         var codexTraceDatabaseURL: URL?
@@ -202,6 +207,7 @@ enum CostUsageScanner {
 
         init(
             codexSessionsRoot: URL? = nil,
+            includeOpenCodeLocalHistory: Bool = false,
             claudeProjectsRoots: [URL]? = nil,
             cacheRoot: URL? = nil,
             codexTraceDatabaseURL: URL? = nil,
@@ -215,6 +221,7 @@ enum CostUsageScanner {
             codexScanWorkRecorderForTesting: CodexScanWorkRecorder? = nil)
         {
             self.codexSessionsRoot = codexSessionsRoot
+            self.includeOpenCodeLocalHistory = includeOpenCodeLocalHistory
             self.claudeProjectsRoots = claudeProjectsRoots
             self.cacheRoot = cacheRoot
             self.codexTraceDatabaseURL = codexTraceDatabaseURL
@@ -386,6 +393,36 @@ enum CostUsageScanner {
         }
     }
 
+    enum CodexNativePricingTier: Codable, Equatable {
+        case standard, priority, ultrafast, unknown
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let value = try? container.decode(Bool.self) {
+                self = value ? .priority : .standard
+            } else {
+                guard try container.decode(String.self) == "ultrafast" else {
+                    throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown pricing tier")
+                }
+                self = .ultrafast
+            }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            if self == .ultrafast {
+                try "ultrafast".encode(to: encoder)
+            } else {
+                try (self == .priority).encode(to: encoder)
+            }
+        }
+    }
+
+    struct CodexRequestPricingEvidence {
+        var turnID: String?
+        var nativeTier: CodexNativePricingTier?
+        var hasCreatorAccount: Bool
+    }
+
     struct CodexRequestLedgerState: Codable, Equatable {
         var responseIDs: Set<String> = []
         var mirroredResponses: [String: String]? = [:]
@@ -395,6 +432,9 @@ enum CostUsageScanner {
         /// Thread settings persist until replaced, including across resumed turns.
         var threadPriority: Bool?
         var priorityTurnIDs: Set<String>?
+        var threadUltrafast: Bool?
+        var ultrafastTurnIDs: Set<String>?
+        var resumedTurnPriority: Bool?
         var sessionID: String?
         var pendingLedgerMirrors: Set<String>?
         var pendingLedgerResponseID: String?
@@ -1325,7 +1365,7 @@ enum CostUsageScanner {
 
         private func cachedFileURL(for sessionId: String) -> URL? {
             guard let path = self.discovery.filePathBySessionId[sessionId] else { return nil }
-            guard FileManager.default.fileExists(atPath: path) else {
+            guard FileManager.default.fileExists(atPath: path) || CostUsageScanner.isArchivedCodexRollout(path) else {
                 self.discovery.filePathBySessionId.removeValue(forKey: sessionId)
                 return nil
             }
@@ -1334,7 +1374,8 @@ enum CostUsageScanner {
 
         private func cachedSessionFiles() -> [String: URL] {
             self.discovery.filePathBySessionId.reduce(into: [:]) { result, entry in
-                guard FileManager.default.fileExists(atPath: entry.value) else { return }
+                guard FileManager.default.fileExists(atPath: entry.value) || CostUsageScanner
+                    .isArchivedCodexRollout(entry.value) else { return }
                 result[entry.key] = URL(fileURLWithPath: entry.value)
             }
         }
@@ -2060,8 +2101,9 @@ enum CostUsageScanner {
             guard let usage = cachedUsage,
                   usage.hasCurrentCodexParser,
                   usage.sessionId == sessionId,
-                  usage.codexScanFileId == nil || usage.codexScanFileId == metadata.fileId,
-                  let cachedSnapshots = usage.codexTokenSnapshots
+                  usage.codexArchived == true || usage.codexScanFileId == nil || usage.codexScanFileId == metadata
+                      .fileId,
+                      let cachedSnapshots = usage.codexTokenSnapshots
             else { return nil }
 
             let metadataMatches = usage.mtimeUnixMs == metadata.mtimeUnixMs
@@ -2074,11 +2116,12 @@ enum CostUsageScanner {
                         fileURL: fileURL,
                         metadata: metadata)
                 } == true
-            guard metadataMatches || appendSafePrefixMatches else { return nil }
+            guard usage.codexArchived == true || metadataMatches || appendSafePrefixMatches else { return nil }
             let missingParent = CostUsageScanner.isUnresolvedMissingParentFork(usage)
-            if let parentID = usage.codexForkAccountingState?.metadata.forkedFromId
-                ?? (missingParent ? usage.forkedFromId : nil),
-                try usage.forkBaselineDependencyKey != self.currentDependencyKey(for: parentID)
+            if usage.codexArchived != true,
+               let parentID = usage.codexForkAccountingState?.metadata.forkedFromId
+               ?? (missingParent ? usage.forkedFromId : nil),
+               try usage.forkBaselineDependencyKey != self.currentDependencyKey(for: parentID)
             {
                 return nil
             }
@@ -2282,6 +2325,14 @@ enum CostUsageScanner {
         }
     }
 
+    static func isArchivedCodexRollout(_ path: String) -> Bool {
+        guard path.lowercased().hasSuffix(".jsonl"), !FileManager.default.fileExists(atPath: path) else {
+            return false
+        }
+        var directory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path + ".zst", isDirectory: &directory) && !directory.boolValue
+    }
+
     private static func cachedCodexSessionFiles(
         cache: CostUsageCache,
         range: CostUsageDayRange,
@@ -2307,16 +2358,18 @@ enum CostUsageScanner {
     private static func cachedCodexSessionIndex(
         cache: CostUsageCache,
         roots: [URL],
-        knownExistingPaths: Set<String>) -> [String: URL]
+        knownExistingPaths: Set<String>,
+        archivedOnly: Bool) -> [String: URL]
     {
         var out: [String: URL] = [:]
         for (path, usage) in cache.files {
+            guard !archivedOnly || usage.codexArchived == true else { continue }
             guard let sessionId = usage.sessionId, !sessionId.isEmpty else { continue }
             if knownExistingPaths.contains(Self.codexPathKey(URL(fileURLWithPath: path))) {
                 out[sessionId] = URL(fileURLWithPath: path)
                 continue
             }
-            guard FileManager.default.fileExists(atPath: path) else { continue }
+            guard FileManager.default.fileExists(atPath: path) || usage.codexArchived == true else { continue }
             let fileURL = URL(fileURLWithPath: path)
             guard Self.isWithinCodexRoots(fileURL: fileURL, roots: roots) else { continue }
             out[sessionId] = fileURL
@@ -2327,7 +2380,8 @@ enum CostUsageScanner {
     private static func codexRootsFingerprint(_ roots: [URL]) -> [String: Int64] {
         var out: [String: Int64] = [:]
         for root in roots {
-            out[root.standardizedFileURL.path] = 0
+            // Rediscover inventories that previously skipped a symlinked enumeration root.
+            out[Self.codexResolvedPath(root)] = 0
         }
         return out
     }
@@ -2587,14 +2641,14 @@ enum CostUsageScanner {
         return CostUsageDayRange.dayKey(from: shifted, calendar: calendar)
     }
 
-    private static func localStartOfDay(_ dayKey: String, calendar: Calendar) -> Date? {
+    static func localStartOfDay(_ dayKey: String, calendar: Calendar) -> Date? {
         let calendar = CostUsageDayRange.localGregorianCalendar(matching: calendar)
         return self.parseDayKey(dayKey, calendar: calendar).map { calendar.startOfDay(for: $0) }
     }
 
     private static func listCodexRecentlyModifiedFilesRecursive(root: URL, modifiedSince: Date) -> [URL] {
         guard let enumerator = FileManager.default.enumerator(
-            at: root,
+            at: root.resolvingSymlinksInPath(),
             includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
             options: [.skipsHiddenFiles, .skipsPackageDescendants])
         else { return [] }
@@ -3379,7 +3433,7 @@ enum CostUsageScanner {
     private static func listCodexSessionFilesFlat(root: URL, scanSinceKey: String, scanUntilKey: String) -> [URL] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
         guard let items = try? FileManager.default.contentsOfDirectory(
-            at: root,
+            at: root.resolvingSymlinksInPath(),
             includingPropertiesForKeys: [.isRegularFileKey],
             options: [.skipsHiddenFiles, .skipsPackageDescendants])
         else { return [] }
@@ -3398,9 +3452,10 @@ enum CostUsageScanner {
 
     private static func listCodexLegacySessionFilesRecursive(root: URL) -> [URL] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
-        let rootPath = root.path
+        let resolvedRoot = root.resolvingSymlinksInPath()
+        let rootPath = Self.codexPathKey(resolvedRoot)
         guard let enumerator = FileManager.default.enumerator(
-            at: root,
+            at: resolvedRoot,
             includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey],
             options: [.skipsHiddenFiles, .skipsPackageDescendants])
         else { return [] }
@@ -3418,7 +3473,7 @@ enum CostUsageScanner {
     }
 
     private static func isCodexDatePartitionAncestor(_ url: URL, rootPath: String) -> Bool {
-        let path = url.path
+        let path = Self.codexPathKey(standardizedPath: url.path)
         guard path.hasPrefix(rootPath + "/") else { return false }
         let relative = path.dropFirst(rootPath.count + 1)
         return !relative.contains("/") && Self.isDatePartitionComponent(String(relative), length: 4)
@@ -3481,7 +3536,7 @@ enum CostUsageScanner {
         case sessionMeta(CodexSessionMetadata)
         case turnContext(CodexTurnContextMetadata)
         case interAgentCommunication(triggerTurn: Bool)
-        case threadSettingsApplied(priority: Bool)
+        case threadSettingsApplied(priority: CodexNativePricingTier)
         case taskStarted(turnID: String?)
         case taskCompleted(CodexTurnPerformanceCompletion)
         case tokenCount(CodexTokenCountRecord)
@@ -3765,8 +3820,14 @@ enum CostUsageScanner {
         case "event_msg":
             if payload["type"] as? String == "thread_settings_applied" {
                 let settings = payload["thread_settings"] as? [String: Any]
-                return .threadSettingsApplied(
-                    priority: Self.codexModelEvidence(settings?["service_tier"] as? String) == "priority")
+                let suppliedTier = settings?["service_tier"]
+                let tier: CodexNativePricingTier = switch Self.codexModelEvidence(suppliedTier as? String) {
+                case "default": .standard
+                case "priority": .priority
+                case "ultrafast": .ultrafast
+                default: settings != nil && suppliedTier == nil ? .standard : .unknown
+                }
+                return .threadSettingsApplied(priority: tier)
             }
             if payload["type"] as? String == "task_started" {
                 return .taskStarted(turnID: Self.codexTurnID(from: payload))
@@ -4086,7 +4147,7 @@ enum CostUsageScanner {
         maxBytesToRead: Int64? = nil,
         shouldStopReading: ((Int64) -> Bool)? = nil,
         inheritedTotalsResolver: ((String, String) throws -> CodexForkBaseline)? = nil,
-        ownedRequestObserver: ((CodexRequestUsageRecord, String) -> Void)? = nil,
+        ownedRequestObserver: ((CodexRequestUsageRecord, String, CodexRequestPricingEvidence) -> Void)? = nil,
         rejectedRequestObserver: ((CodexInvalidRequestUsage) -> Void)? = nil,
         scanIssueObserver: (() -> Void)? = nil,
         checkCancellation: CancellationCheck? = nil) throws -> CodexParseResult
@@ -4133,6 +4194,10 @@ enum CostUsageScanner {
         var tokenSnapshots: [CostUsageCodexTokenSnapshot] = []
         var lastAcceptedTokenTimestamp: String?
         var requestLedger = initialRequestLedgerState ?? CodexRequestLedgerState()
+        var nativeThreadTier: CodexNativePricingTier?
+        // A nil value is a started turn without a record; a missing key is an unobserved turn.
+        var nativeTiersByTurn: [String: CodexNativePricingTier?] = [:]
+        var pendingTierTurn: String?
         var replacedLegacyRowIndices: Set<Int> = []
         var ledgerLegacyPricingKeys: [Int: CodexSourcePricingKey] = [:]
         let retainedRows = Dictionary(initialRequestLedgerRows.compactMap { row in
@@ -4250,7 +4315,11 @@ enum CostUsageScanner {
                 ?? (turnID == currentTurnID || turnID == requestLedger.activeTurnID
                     ? Self.codexModelEvidence(currentModel) : nil)
                 ?? CostUsagePricing.codexUnattributedModel
-            ownedRequestObserver?(record, model)
+            if pendingTierTurn == turnID { pendingTierTurn = nil }
+            ownedRequestObserver?(record, model, CodexRequestPricingEvidence(
+                turnID: turnID,
+                nativeTier: turnID.map { nativeTiersByTurn[$0] ?? .unknown } ?? nativeThreadTier,
+                hasCreatorAccount: codexSession.hasCreatorAccount == true))
             // Identity, rather than cumulative counters, proves that a reset is a new request.
             // Copied parent records fail the ownership check above even if the parent is unavailable.
             let isReplay = requestLedger.responseIDs.contains(responseID)
@@ -4400,6 +4469,18 @@ enum CostUsageScanner {
             else { return index }
             // A typed mirror changes request identity, not the matching row's saved billing evidence.
             let pricing = retainedPricing.flatMap { $0.model == normalizedModel ? $0 : nil }
+            let isPriority = requestLedger.priorityTurnIDs?.contains(turnID ?? "") == true
+            let observedMode: String? = if requestLedger.ultrafastTurnIDs?.contains(turnID ?? "") == true {
+                "ultrafast"
+            } else if isPriority {
+                "priority"
+            } else if requestLedger.resumedTurnPriority == false,
+                      turnID == (currentTurnID ?? requestLedger.activeTurnID)
+            {
+                "standard"
+            } else {
+                nil
+            }
             rows.append(CodexUsageRow(
                 day: day,
                 model: normalizedModel,
@@ -4414,8 +4495,7 @@ enum CostUsageScanner {
                 knownCostNanos: pricing?.knownCostNanos,
                 unpricedTokens: pricing?.unpricedTokens,
                 pricingModel: pricing?.pricingModel,
-                pricingMode: pricing?.pricingMode
-                    ?? (requestLedger.priorityTurnIDs?.contains(turnID ?? "") == true ? "priority" : nil),
+                pricingMode: pricing?.pricingMode ?? observedMode,
                 responseID: responseID,
                 requestMirrorKeys: mirrorKeys))
             rowSourceEndOffsets[index] = endOffset
@@ -4871,6 +4951,35 @@ enum CostUsageScanner {
             requestLedger.turnPerformance?[turnID] = performance
         }
 
+        func applyRequestPricingSettings(_ tier: CodexNativePricingTier) {
+            guard ownedRequestObserver != nil else { return }
+            nativeThreadTier = tier
+            guard let turnID = pendingTierTurn else { return }
+            let prior = nativeTiersByTurn[turnID].flatMap(\.self)
+            nativeTiersByTurn.updateValue(prior.map { $0 == tier ? tier : .unknown } ?? tier, forKey: turnID)
+        }
+
+        func startRequestPricingTurn(_ turnID: String?) {
+            guard ownedRequestObserver != nil else { return }
+            pendingTierTurn = turnID
+            if let turnID { nativeTiersByTurn.updateValue(nativeThreadTier, forKey: turnID) }
+        }
+
+        func observeThreadPriority(for turnID: String?) {
+            if requestLedger.threadUltrafast == true {
+                if requestLedger.ultrafastTurnIDs == nil { requestLedger.ultrafastTurnIDs = [] }
+                requestLedger.ultrafastTurnIDs?.insert(turnID ?? "")
+            } else {
+                requestLedger.ultrafastTurnIDs?.remove(turnID ?? "")
+            }
+            if requestLedger.threadPriority == true {
+                if requestLedger.priorityTurnIDs == nil { requestLedger.priorityTurnIDs = [] }
+                requestLedger.priorityTurnIDs?.insert(turnID ?? "")
+            } else {
+                requestLedger.priorityTurnIDs?.remove(turnID ?? "")
+            }
+        }
+
         @discardableResult
         func processFastLine(
             _ fastLine: CodexFastLine,
@@ -4887,6 +4996,17 @@ enum CostUsageScanner {
                 if let title = Self.codexModelEvidence(metadata.title) { codexSession.title = title }
                 if let turnID = metadata.turnID {
                     requestLedger.activeTurnID = turnID
+                    // Resuming a turn can refresh its context without another task_started event.
+                    if let priority = requestLedger.threadPriority, currentTurnID == nil || currentTurnID == turnID {
+                        // An unchanged default cannot disprove saved request-level Priority evidence.
+                        if priority != (requestLedger.priorityTurnIDs?.contains(turnID) == true)
+                            || (requestLedger.threadUltrafast == true)
+                            != (requestLedger.ultrafastTurnIDs?.contains(turnID) == true)
+                        {
+                            requestLedger.resumedTurnPriority = priority
+                        }
+                        observeThreadPriority(for: turnID)
+                    }
                 }
                 if let model = metadata.model {
                     // An explicitly blank context clears stale model evidence; an omitted field preserves it.
@@ -4898,19 +5018,18 @@ enum CostUsageScanner {
                 observePerformanceEffort(metadata)
             case .interAgentCommunication:
                 break
-            case let .threadSettingsApplied(priority):
-                requestLedger.threadPriority = priority
+            case let .threadSettingsApplied(tier):
+                requestLedger.threadPriority = tier == .priority
+                requestLedger.threadUltrafast = tier == .ultrafast ? true : nil
+                applyRequestPricingSettings(tier)
             case .mirrorBoundary:
                 requestLedger.clearPendingMirrors()
             case let .taskStarted(turnID):
                 requestLedger.clearPendingMirrors()
                 currentTurnID = turnID
-                if requestLedger.threadPriority == true {
-                    if requestLedger.priorityTurnIDs == nil { requestLedger.priorityTurnIDs = [] }
-                    requestLedger.priorityTurnIDs?.insert(turnID ?? "")
-                } else {
-                    requestLedger.priorityTurnIDs?.remove(turnID ?? "")
-                }
+                startRequestPricingTurn(turnID)
+                requestLedger.resumedTurnPriority = nil
+                observeThreadPriority(for: turnID)
                 if let turnID { requestLedger.turnPerformance?[turnID]?.completion = nil }
             case let .taskCompleted(completion):
                 guard !suppressUnownedCopiedPrefix else { return nil }
@@ -5442,6 +5561,8 @@ enum CostUsageScanner {
                 && requestLedger.turnModels.isEmpty && requestLedger.activeTurnID == nil
                 && requestLedger.sessionID == sessionId && requestLedger.threadPriority == nil
                 && requestLedger.priorityTurnIDs?.isEmpty != false
+                && requestLedger.threadUltrafast != true
+                && requestLedger.ultrafastTurnIDs?.isEmpty != false
                 && requestLedger.lastLedgerTotal == nil && requestLedger.lastLegacyTotal == nil
                 && (requestLedger.turnPerformance?.isEmpty ?? true)
                 ? nil : requestLedger,
@@ -5480,6 +5601,18 @@ enum CostUsageScanner {
         return context.resources.scanHistoryHydrator.isHydrated(for: [fileURL], cache: cache)
     }
 
+    private static func canReadCodexRecoverySource(
+        fileURL: URL,
+        metadata: CodexFileMetadata,
+        context: CodexFileScanContext,
+        cache: CostUsageCache) -> Bool
+    {
+        let needsRecovery = context.sourceRowRecoveryPathKeys.contains(self.codexPathKey(fileURL))
+            || cache.files[metadata.path]?.codexPendingSourcePricing != nil
+        guard needsRecovery else { return true }
+        return metadata.fileId != nil && FileManager.default.isReadableFile(atPath: metadata.path)
+    }
+
     private static func scanCodexFile(
         fileURL: URL,
         context: CodexFileScanContext,
@@ -5488,14 +5621,12 @@ enum CostUsageScanner {
         loadHistoryBeforeFreshness: Bool = false) throws -> CodexFileScanOutcome
     {
         try context.checkCancellation?()
+        if cache.files[fileURL.path]?.codexArchived == true { return .processed }
         let metadata = Self.codexFileMetadata(fileURL: fileURL)
-        if context.sourceRowRecoveryPathKeys.contains(Self.codexPathKey(fileURL))
-            || cache.files[metadata.path]?.codexPendingSourcePricing != nil
-        {
-            guard metadata.fileId != nil, FileManager.default.isReadableFile(atPath: metadata.path) else {
-                state.deferredCachePaths.insert(metadata.path)
-                return .deferred
-            }
+        guard Self.canReadCodexRecoverySource(fileURL: fileURL, metadata: metadata, context: context, cache: cache)
+        else {
+            state.deferredCachePaths.insert(metadata.path)
+            return .deferred
         }
         defer {
             context.resources.cachePathAliasIndex.update(
@@ -5685,7 +5816,7 @@ enum CostUsageScanner {
                 $0.codexPendingSourcePricing != nil
             })
         let pricingMetadataMigrationPathKeys = Set(cache.files.compactMap { path, usage in
-            Self.needsCodexPricingMetadata(usage, range: range)
+            usage.codexArchived != true && Self.needsCodexPricingMetadata(usage, range: range)
                 ? Self.codexPathKey(URL(fileURLWithPath: path))
                 : nil
         })
@@ -5704,7 +5835,7 @@ enum CostUsageScanner {
             old: cache.codexPriorityMetadataKey,
             new: codexPriorityMetadataKey)
         let turnIDCacheMigrationPathKeys = hasPriorityMetadata ? Set(cache.files.compactMap { path, usage in
-            usage.codexTurnIDs == nil && usage.touchesCodexScanWindow(
+            usage.codexArchived != true && usage.codexTurnIDs == nil && usage.touchesCodexScanWindow(
                 sinceKey: range.scanSinceKey,
                 untilKey: range.scanUntilKey,
                 calendar: range.calendar)
@@ -5824,7 +5955,10 @@ enum CostUsageScanner {
         options: Options,
         range: CostUsageDayRange) -> CostUsageStoreLoad
     {
-        CostUsageStoreAccess.load(cacheRoot: options.cacheRoot, calendar: range.calendar)
+        CostUsageStoreAccess.load(
+            cacheRoot: options.cacheRoot,
+            home: CodexHomeCostStoreScope.key(options: options),
+            calendar: range.calendar)
     }
 
     final class CodexScanHistoryHydrator {
@@ -5843,14 +5977,6 @@ enum CostUsageScanner {
             for (path, usage) in load.cache.files {
                 self.update(path: path, usage: usage)
             }
-        }
-
-        func reset() {
-            self.unloadedTokenPaths.removeAll()
-            self.pathsByKey.removeAll()
-            self.pathsBySessionID.removeAll()
-            self.keyByPath.removeAll()
-            self.sessionIDByPath.removeAll()
         }
 
         func update(path: String, usage: CostUsageFileUsage?) {
@@ -6082,8 +6208,15 @@ enum CostUsageScanner {
             let range = scanRange
             try checkCancellation?()
             if options.forceRescan {
+                let archived = cache.files.filter { $0.value.codexArchived == true }
+                for path in cache.files.keys where archived[path] == nil {
+                    history.removeHistory(path: path)
+                }
                 cache = CostUsageCache()
-                history.reset()
+                cache.files = archived
+                for usage in archived.values {
+                    Self.applyFileDays(cache: &cache, fileDays: usage.days, sign: 1)
+                }
             }
 
             // Bookkeeping shares one snapshot; parsing and completion still revalidate live files.
@@ -6318,12 +6451,11 @@ enum CostUsageScanner {
             let fileIndex = CodexSessionFileIndex(
                 files: files,
                 roots: plan.roots,
-                cachedSessionFiles: shouldPageDiscovery
-                    ? [:]
-                    : Self.cachedCodexSessionIndex(
-                        cache: cache,
-                        roots: plan.roots,
-                        knownExistingPaths: filePathsInScan),
+                cachedSessionFiles: Self.cachedCodexSessionIndex(
+                    cache: cache,
+                    roots: plan.roots,
+                    knownExistingPaths: filePathsInScan,
+                    archivedOnly: shouldPageDiscovery),
                 cachedDiscovery: plan.rootsChanged ? nil : cache.codexSessionDiscovery,
                 scanBudget: scanBudget,
                 headParseObserver: self.codexSessionHeadParseObserverStore?.observer,
@@ -6437,7 +6569,7 @@ enum CostUsageScanner {
                 for key in cache.files.keys
                     where !filePathsInScan.contains(Self.codexPathKey(URL(fileURLWithPath: key)))
                 {
-                    guard let old = cache.files[key] else { continue }
+                    guard let old = cache.files[key], old.codexArchived != true else { continue }
                     if plan.preserveUnavailableHistoryDuringRecovery,
                        !FileManager.default.fileExists(atPath: key) { continue }
                     let shouldDrop = shouldDropAllUnscannedFiles ||
@@ -6453,7 +6585,7 @@ enum CostUsageScanner {
                 for key in cache.files.keys {
                     guard !shouldDropAllUnscannedFiles else { break }
                     guard !scanResult.deferredCachePaths.contains(key) else { continue }
-                    guard let old = cache.files[key] else { continue }
+                    guard let old = cache.files[key], old.codexArchived != true else { continue }
                     guard old.touchesCodexScanWindow(
                         sinceKey: range.scanSinceKey,
                         untilKey: range.scanUntilKey,
@@ -6486,6 +6618,14 @@ enum CostUsageScanner {
                 && cachedSinceKey == retainedSinceKey
                 && cachedUntilKey == retainedUntilKey
             Self.pruneDays(cache: &cache, sinceKey: retainedSinceKey, untilKey: retainedUntilKey)
+            for usage in cache.files.values where usage.codexArchived == true {
+                Self.applyFileDays(
+                    cache: &cache,
+                    fileDays: usage.days.filter {
+                        !CostUsageDayRange.isInRange(dayKey: $0.key, since: retainedSinceKey, until: retainedUntilKey)
+                    },
+                    sign: 1)
+            }
             cache.roots = plan.rootsFingerprint
             cache.scanSinceKey = retainedSinceKey
             cache.scanUntilKey = retainedUntilKey
@@ -6689,7 +6829,8 @@ enum CostUsageScanner {
         metadata: CodexFileMetadata,
         usage: CostUsageFileUsage) -> Int64?
     {
-        let identityMatches = usage.codexScanFileId == nil || usage.codexScanFileId == metadata.fileId
+        let identityMatches = usage.codexArchived == true
+            || usage.codexScanFileId == nil || usage.codexScanFileId == metadata.fileId
         guard !usage.hasPendingCodexScanWork,
               usage.codexJSONLResumeState == nil,
               identityMatches
@@ -6697,11 +6838,11 @@ enum CostUsageScanner {
         let parsedBytes = max(0, usage.parsedBytes ?? usage.size)
         let targetSize = max(0, usage.codexScanTargetSize ?? usage.size)
         guard targetSize <= usage.size,
-              targetSize <= metadata.size,
+              usage.codexArchived == true || targetSize <= metadata.size,
               parsedBytes >= targetSize
         else { return nil }
 
-        if usage.mtimeUnixMs == metadata.mtimeUnixMs, usage.size == metadata.size {
+        if usage.codexArchived == true || (usage.mtimeUnixMs == metadata.mtimeUnixMs && usage.size == metadata.size) {
             return targetSize
         }
         guard usage.codexScanFileId != nil,

@@ -122,12 +122,13 @@ struct CostUsageCodexSessionTierTests {
             codexTraceDatabaseURL: env.root.appendingPathComponent("missing-traces.sqlite"))
         options.refreshMinIntervalSeconds = 0
         _ = CostUsageScanner.loadDailyReport(provider: .codex, since: day, until: day, now: day, options: options)
-        let stored = CostUsageStore(cacheRoot: env.cacheRoot)
+        let stored = CostUsageStore(cacheRoot: env.cacheRoot, home: env.codexStoreHome)
         let before = try #require(await stored.fetchFile(path: file.path))
         #expect(before.parsedBytes == before.size)
         await stored.closeConnectionForTesting()
         #expect(await stored.fetchFile(path: file.path) == before)
-        let checkpoint = CostUsageStore(cacheRoot: env.cacheRoot).syncLoadCodexCache(calendar: .current)
+        let checkpoint = CostUsageStore(cacheRoot: env.cacheRoot, home: env.codexStoreHome)
+            .syncLoadCodexCache(calendar: .current)
         let tierState = try #require(checkpoint.files[file.path]?.codexRequestLedgerState)
         #expect(tierState.threadPriority == (prefixCount != 7))
         #expect(tierState.priorityTurnIDs == (prefixCount == 2 ? nil : ["priority-turn"]))
@@ -137,7 +138,8 @@ struct CostUsageCodexSessionTierTests {
         try handle.close()
         let resumed = CostUsageScanner.loadDailyReport(
             provider: .codex, since: day, until: day, now: day.addingTimeInterval(1), options: options)
-        let reopened = CostUsageStore(cacheRoot: env.cacheRoot).syncLoadCodexCache(calendar: .current)
+        let reopened = CostUsageStore(cacheRoot: env.cacheRoot, home: env.codexStoreHome)
+            .syncLoadCodexCache(calendar: .current)
         let rows = try #require(reopened.files[file.path]?.codexRows)
         #expect(rows.map(\.pricingMode) == ["priority", "priority", "standard", "standard", "standard"])
         #expect(resumed.summary?.totalTokens == 1_050_000)
@@ -197,7 +199,86 @@ struct CostUsageCodexSessionTierTests {
         #expect(parsed.rows.allSatisfy { $0.pricingMode == "priority" })
     }
 
-    private static func cost(serviceTier: String, usageKind: String) throws -> Double {
+    @Test(arguments: [0, 6, 10], [12, 13])
+    func `resumed turn contexts refresh the tier without repricing earlier requests`(
+        prefixCount: Int, previousRevision: Int) throws
+    {
+        let env = try CostUsageTestEnvironment()
+        defer { env.cleanup() }
+        let day = try env.makeLocalNoon(year: 2026, month: 10, day: 1)
+        func record(_ type: String, _ payload: [String: Any], second: Int) -> [String: Any] {
+            ["type": type, "timestamp": env.isoString(for: day.addingTimeInterval(Double(second))), "payload": payload]
+        }
+        func settings(_ tier: String, second: Int) -> [String: Any] {
+            record(
+                "event_msg",
+                ["type": "thread_settings_applied", "thread_settings": ["service_tier": tier]],
+                second: second)
+        }
+        func context(second: Int) -> [String: Any] {
+            record("turn_context", ["model": "gpt-6.1-sol", "turn_id": "resumed-turn"], second: second)
+        }
+        func usage(second: Int) -> [String: Any] {
+            record(
+                "event_msg",
+                ["type": "token_count", "turn_id": "resumed-turn", "info": ["last_token_usage": [
+                    "input_tokens": 1000, "cached_input_tokens": 800, "output_tokens": 100,
+                ]]],
+                second: second)
+        }
+        let records = [
+            record("session_meta", ["id": "synthetic-resumed-tier"], second: 0),
+            settings("default", second: 1),
+            record("event_msg", ["type": "task_started", "turn_id": "resumed-turn"], second: 2),
+            context(second: 3), usage(second: 4), settings("priority", second: 5),
+            context(second: 6), usage(second: 7), settings("default", second: 8),
+            context(second: 9), usage(second: 10),
+        ]
+        let file = try env.writeCodexSessionFile(
+            day: day,
+            filename: "resumed-tier.jsonl",
+            contents: env.jsonl(prefixCount > 0 ? Array(records.prefix(prefixCount)) : records))
+        var options = CostUsageScanner.Options(
+            codexSessionsRoot: env.codexSessionsRoot,
+            cacheRoot: env.cacheRoot,
+            codexTraceDatabaseURL: env.root.appendingPathComponent("missing-traces.sqlite"))
+        options.refreshMinIntervalSeconds = 0
+        if prefixCount > 0 {
+            _ = CostUsageScanner.loadDailyReport(provider: .codex, since: day, until: day, now: day, options: options)
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.seekToEnd()
+            try handle.write(contentsOf: Data(env.jsonl(Array(records.dropFirst(prefixCount))).utf8))
+            try handle.close()
+        }
+        let report = CostUsageScanner.loadDailyReport(
+            provider: .codex, since: day, until: day, now: day.addingTimeInterval(20), options: options)
+        var cache = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot, home: env.codexStoreHome)
+        #expect(cache.files[file.path]?.codexRows?.map(\.pricingMode) == ["standard", "priority", "standard"])
+        #expect(report.summary?.totalTokens == 3300)
+        #expect(try abs(#require(report.summary?.totalCostUSD) - 0.00592) < 1e-12)
+
+        // Older parsers pinned each row to the tier observed at task_started.
+        cache.files[file.path]?.codexParserRevision = previousRevision
+        for (index, mode) in ["standard", "standard", "priority"].enumerated() {
+            cache.files[file.path]?.codexRows?[index].pricingMode = mode
+        }
+        _ = CostUsageStoreAccess.replace(cacheRoot: env.cacheRoot, home: env.codexStoreHome, cache: cache)
+        let migrated = CostUsageScanner.loadDailyReport(
+            provider: .codex, since: day, until: day, now: day.addingTimeInterval(40), options: options)
+        let restored = CostUsageStoreAccess.read(cacheRoot: env.cacheRoot, home: env.codexStoreHome)
+        #expect(restored.files[file.path]?.codexRows?.map(\.pricingMode) == ["standard", "priority", "standard"])
+        #expect(migrated.summary?.totalTokens == 3300)
+        #expect(try abs(#require(migrated.summary?.totalCostUSD) - 0.00592) < 1e-12)
+    }
+
+    @Test
+    func `reported Ultrafast session tier uses the published sixfold rate`() throws {
+        let standard = try Self.cost(serviceTier: "default", usageKind: "ledger", model: "gpt-6.1-sol")
+        let ultrafast = try Self.cost(serviceTier: "ultrafast", usageKind: "ledger", model: "gpt-6.1-sol")
+        #expect(abs(ultrafast - standard * 6) < 1e-9)
+    }
+
+    private static func cost(serviceTier: String, usageKind: String, model: String = "gpt-5.4") throws -> Double {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
         let day = try env.makeLocalNoon(year: 2026, month: 9, day: 10)
@@ -207,10 +288,10 @@ struct CostUsageCodexSessionTierTests {
             ["type": "event_msg", "timestamp": timestamp, "payload": [
                 "type": "thread_settings_applied",
                 "thread_id": "tier-\(serviceTier)",
-                "thread_settings": ["model": "gpt-5.4", "service_tier": serviceTier],
+                "thread_settings": ["model": model, "service_tier": serviceTier],
             ]],
             ["type": "event_msg", "timestamp": timestamp, "payload": ["type": "task_started", "turn_id": "tier-turn"]],
-            ["type": "turn_context", "timestamp": timestamp, "payload": ["model": "gpt-5.4", "turn_id": "tier-turn"]],
+            ["type": "turn_context", "timestamp": timestamp, "payload": ["model": model, "turn_id": "tier-turn"]],
             ["type": "event_msg", "timestamp": timestamp, "payload": [
                 "type": "token_count", "turn_id": "tier-turn",
                 "info": ["last_token_usage": [
@@ -224,10 +305,10 @@ struct CostUsageCodexSessionTierTests {
         if usageKind == "ledger" {
             records[records.count - 1] = ["type": "token_usage_record", "timestamp": timestamp, "payload": [
                 "thread_id": "tier-\(serviceTier)", "response_id": "synthetic-response", "turn_id": "tier-turn",
-                "model": "gpt-5.4", "usage": usage, "thread_token_usage": usage,
+                "model": model, "usage": usage, "thread_token_usage": usage,
             ]]
         } else if usageKind == "bare" {
-            records[records.count - 1] = ["timestamp": timestamp, "model": "gpt-5.4", "usage": usage]
+            records[records.count - 1] = ["timestamp": timestamp, "model": model, "usage": usage]
         }
         _ = try env.writeCodexSessionFile(day: day, filename: "tier.jsonl", contents: env.jsonl(records))
         var options = CostUsageScanner.Options(

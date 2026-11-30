@@ -1,4 +1,5 @@
 /* Turkish localization for CodexBar */
+"Copilot subscription ended" = "Copilot aboneliği sona erdi";
 
 /* iCloud Sync */
 "+ %d more" = "+ %d daha";
@@ -151,7 +152,7 @@
 "Local token history is unavailable or incomplete." = "Yerel token geçmişi mevcut değil veya eksik.";
 "Could not add Codex account" = "Codex hesabı eklenemedi";
 "Could not open Terminal for Gemini" = "Gemini için Terminal açılamadı";
-"Could not start claude /login" = "claude /login başlatılamadı";
+"Claude OAuth credentials read failed: CodexBar's Claude OAuth cache is temporarily unavailable in macOS Keychain. Check that the login keychain is unlocked in Keychain Access, then retry Refresh." = "Claude OAuth kimlik bilgileri okunamadı: CodexBar’ın Claude OAuth önbelleği macOS Anahtar Zinciri’nde geçici olarak kullanılamıyor. Anahtar Zinciri Erişimi’nde oturum açma anahtar zincirinin kilidinin açık olduğunu kontrol edip yeniden yenileyin.";
 "Could not start codex login" = "codex login başlatılamadı";
 "Could not switch system account" = "Sistem hesabı değiştirilemedi";
 "Credits" = "Krediler";
@@ -160,6 +161,7 @@
 "Individual credits" = "Bireysel krediler";
 "Workspace" = "Çalışma alanı";
 "Credits history" = "Kredi geçmişi";
+"Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser." = "Cursor uygulama oturumunun süresi doldu — yeniden giriş yapmak için Cursor’ı açın veya tarayıcınızda cursor.com’a giriş yapın.";
 "Cursor login failed" = "Cursor girişi başarısız";
 "Custom" = "Özel";
 "Custom Path" = "Özel yol";
@@ -627,7 +629,6 @@
 
 /* Display Pane */
 "menu_bar_style_title" = "Menü çubuğu stili";
-"menu_bar_style_subtitle" = "Menü çubuğu öğesinin nasıl çizileceğini belirler.";
 "menu_bar_inactive_display_contrast_title" = "Etkin olmayan ekranlarda görünürlüğü artır";
 "menu_bar_inactive_display_contrast_subtitle" = "Simge ve ölçümün diğer ekranlarda okunabilir kalması için yüksek kontrastlı işleme kullanır.";
 "menu_bar_style_critters" = "Canavarlar";
@@ -741,6 +742,8 @@
 "acknowledgements_authors" = "Yazarlar";
 "acknowledgements_license" = "Lisans";
 "check_updates_auto" = "Güncellemeleri otomatik denetle";
+"install_updates_auto" = "Güncellemeleri otomatik indir ve yükle";
+"install_updates_auto_subtitle" = "Kapalıyken, yeni bir sürüm yüklenmeden önce size sorulur.";
 "update_channel" = "Güncelleme kanalı";
 "check_for_updates" = "Güncellemeleri denetle…";
 "updates_unavailable" = "Bu derlemede güncellemeler kullanılamıyor.";
@@ -1057,11 +1060,8 @@
 "Today cash" = "Bugünkü nakit";
 "DeepSeek 30 day token usage trend" = "DeepSeek 30 günlük token kullanım trendi";
 "DeepSeek this month token usage trend" = "DeepSeek bu ayki token kullanım trendi";
-"Chrome profile" = "Chrome profili";
 "Choose which signed-in DeepSeek Platform session supplies detailed usage." = "Ayrıntılı kullanımı sağlayacak oturum açılmış DeepSeek Platform hesabını seçin.";
 "Detailed usage unavailable." = "Ayrıntılı kullanım kullanılamıyor.";
-"Sign in to DeepSeek Platform in Chrome for detailed usage." = "Ayrıntılı kullanım için Chrome'da DeepSeek Platform'a giriş yapın.";
-"Select a DeepSeek Chrome profile in Settings." = "Ayarlarda bir DeepSeek Chrome profili seçin.";
 "Select profile…" = "Profil seç…";
 "cache-hit input" = "önbellekten alınan girdi";
 "cache-miss input" = "önbellekte bulunmayan girdi";
@@ -1234,6 +1234,7 @@
 "Password" = "Parola";
 "%@ authentication is disabled." = "%@ kimlik doğrulaması devre dışı.";
 "%@ cookies are disabled." = "%@ çerezleri devre dışı.";
+"%@ is unavailable. Edit the widget to choose a provider." = "%@ kullanılamıyor. Bir sağlayıcı seçmek için widget’ı düzenleyin.";
 "%@ web API access is disabled." = "%@ web API erişimi devre dışı.";
 "Disable %@ dashboard cookie usage." = "%@ panel çerez kullanımını devre dışı bırak.";
 "Keychain access is disabled in Advanced, so browser cookie import is unavailable." = "Anahtar Zinciri erişimi Gelişmiş bölümünde devre dışı bırakıldı, bu nedenle tarayıcı çerezleri içe aktarılamıyor.";
@@ -1298,7 +1299,6 @@
 "Windsurf session JSON bundle" = "Windsurf oturum JSON paketi";
 "Workspace ID" = "Çalışma alanı kimliği";
 "Your StepFun platform password. Used to login and obtain a session token." = "StepFun platform parolanız. Oturum açmak ve oturum tokenı almak için kullanılır.";
-"claude /login exited with status %d." = "claude /login %d durum koduyla sonlandı.";
 "codex login exited with status %d." = "codex login %d durum koduyla sonlandı.";
 "Cookie: …\n\nor paste a cURL capture from the Abacus AI dashboard" = "Çerez: …\n\nveya Abacus AI panelinden bir cURL yakalaması yapıştırın";
 "Cookie: …\n\nor paste the __Secure-next-auth.session-token value" = "Çerez: …\n\nveya __Secure-next-auth.session-token değerini yapıştırın";
@@ -1306,7 +1306,8 @@
 "session_id=...\n\nor paste just the session_id value" = "session_id=...\n\nveya yalnızca session_id değerini yapıştırın";
 "Clear" = "Temizle";
 "No matching providers" = "Eşleşen sağlayıcı yok";
-"Search providers" = "Sağlayıcı ara";
+"No matching settings or providers" = "Eşleşen ayar veya sağlayıcı yok";
+"Search settings" = "Ayarlarda ara";
 "Re-login at claude.ai" = "claude.ai'da yeniden oturum aç";
 "Request quota: %@ / %@" = "İstek kotası: %@ / %@";
 "display_mode_reset_time" = "Sıfırlama zamanı";
@@ -1412,6 +1413,7 @@
 /* Menu bar layout editor */
 "menu_bar_layout_title" = "Düzen";
 "menu_bar_layout_footer" = "Menü çubuğunu düzenlemek için öğeleri sürükleyin. Eklemek için bir öğeye tıklayın; yerleştirilmiş bir öğeyi seçip silmek için Delete tuşuna basın.";
+"menu_bar_layout_footer_requires_icon_and_percent" = "Düzen yalnızca “%@” menü çubuğu stili için geçerlidir. Düzenlemek için yukarıdan bu stili seçin.";
 "menu_bar_layout_group_identity" = "Kimlik";
 "menu_bar_layout_group_usage" = "Kullanım";
 "menu_bar_layout_group_time" = "Zaman";
@@ -1572,7 +1574,7 @@
 "7-day usage" = "7 günlük kullanım";
 "Total usage" = "Toplam kullanım";
 "claude_oauth_keychain_access_disabled" = "Keychain erişimi devre dışı olduğundan CodexBar, Claude oturum açma bilgilerini okuyamıyor.";
-"claude_oauth_keychain_access_revoked" = "Claude Anahtar Zinciri erişimi, Claude Code'un token yenilemesi nedeniyle iptal edildi. Erişimi yeniden vermek için Yenile'ye tıklayın veya Claude kullanım kaynağını CLI/Web olarak değiştirin.";
+"claude_oauth_keychain_access_revoked" = "CodexBar şu anda Claude OAuth kimlik bilgilerine erişemiyor. Erişimi yeniden denemek için Yenile'ye tıklayın veya Claude kullanım kaynağını CLI/Web olarak değiştirin.";
 "claude_showing_last_known_usage" = "Bilinen son kullanım gösteriliyor (yakalanma zamanı: %@).";
 "claude_limited_usage_detail" = "Kullanım ayrıntıları sınırlı";
 /* Spend dashboard cost analysis */
@@ -1716,7 +1718,7 @@
 "mobile_sync_status_syncing" = "Eşitleniyor…";
 "mobile_sync_status_syncing_elapsed_format" = "Eşzamanlanıyor — %@ · %d sn";
 "mobile_sync_status_syncing_phase_format" = "Eşzamanlanıyor — %@";
-"mobile_toggle_mock_subtitle" = "Her eşzamanlamada 111 sağlayıcı kimliğini kapsayan 121 kararlı sahte anlık görüntü gönderir; çoklu hesap, sub2api, Wayfinder ve bilinmeyen sağlayıcı geri dönüş durumları buna dahildir. Sahte e-postalar `.test` üst düzey alan adını kullandığından iPhone MOCK rozeti gösterir. Bu seçenek kapatıldığında CloudKit sahte kayıtları yaklaşık bir eşzamanlama döngüsünde kaldırır. Varsayılan olarak kapalıdır.";
+"mobile_toggle_mock_subtitle" = "Her eşzamanlamada 115 sağlayıcı kimliğini kapsayan 125 kararlı sahte anlık görüntü gönderir; çoklu hesap, sub2api, Wayfinder ve bilinmeyen sağlayıcı geri dönüş durumları buna dahildir. Sahte e-postalar `.test` üst düzey alan adını kullandığından iPhone MOCK rozeti gösterir. Bu seçenek kapatıldığında CloudKit sahte kayıtları yaklaşık bir eşzamanlama döngüsünde kaldırır. Varsayılan olarak kapalıdır.";
 "mobile_toggle_mock_title" = "Mock sağlayıcı verisi ekle";
 "mobile_toggle_push_subtitle" = "Bir oturum kotası tükendiğinde veya geri yüklendiğinde, iCloud üzerinden iOS yardımcı uygulamasına görünür bir uyarı push bildirimi gönder. Bu, Mac yerel bildirimlerinden bağımsızdır — Mac'i sessiz tutup iPhone'da uyarı almaya devam edebilirsiniz.";
 "mobile_toggle_push_title" = "iOS'a push bildirimleri";
@@ -1833,7 +1835,7 @@
 "Automatic imports longcat.chat cookies from your browser." = "longcat.chat cookies tarayıcınızdan otomatik olarak içe aktarılır.";
 "Automatically imports browser cookies for budget extras." = "Bütçe ekstraları için cookies tarayıcısını otomatik olarak içe aktarır.";
 "Automatically imports browser cookies for github.com budget extras." = "github.com bütçe ekstraları için cookies tarayıcısını otomatik olarak içe aktarır.";
-"Automatically imports the app.devin.ai session from Chromium browsers." = "app.devin.ai oturumunu Chromium tarayıcılarından otomatik olarak içe aktarır.";
+"Automatically imports the app.devin.ai session from the Devin app or Chromium browsers." = "app.devin.ai oturumunu Devin uygulamasından veya Chromium tarayıcılarından otomatik olarak içe aktarır.";
 "Automatically imports the browser session cookie." = "cookie tarayıcı oturumunu otomatik olarak içe aktarır.";
 "Automatically signs in using your ZoomMate session cookies from Chrome." = "Chrome'den ZoomMate cookies oturumunuzu kullanarak otomatik olarak oturum açın.";
 "BY USAGE" = "Kullanıma göre sıralanmıştır";
@@ -1888,6 +1890,7 @@
 "Details for %@" = "%@ için ayrıntılar";
 "EST. %@" = "Tahmini %@";
 "Enable Antigravity provider" = "Antigravity sağlayıcısını etkinleştirin";
+"Enable a provider in CodexBar → Settings → Providers." = "CodexBar → Ayarlar → Sağlayıcılar’da bir sağlayıcıyı etkinleştirin.";
 "Enable account widgets in CodexBar → Settings → Menu → Widgets. Then edit this widget to choose an account." = "CodexBar → Ayarlar → Menü → Widget'lar bölümünde hesap widget'larını etkinleştirin. Daha sonra bir hesap seçmek için bu widget'ı düzenleyin.";
 "Error: %@" = "Hata: %@";
 "Examples: alt+cmd+2, shift+right. Refresh (cmd+r), Settings (cmd+,) and Quit (cmd+q) are reserved." = "Örnekler: alt+cmd+2, shift+right. Yenile (cmd+r), Ayarlar (cmd+,) ve Çık (cmd+q) ayrılmıştır.";
@@ -2102,10 +2105,7 @@
 "Top models:" = "En iyi modeller:";
 "Two quota burn-down charts in one tile." = "Tek bir kutucukta iki Kota yanma grafiği.";
 "Usage & spend come from your console.groq.com browser session automatically. An API key is optional and only adds Enterprise Prometheus metrics." = "Kullanım ve harcama, console.groq.com tarayıcı oturumunuzdan otomatik olarak gelir. API anahtarı isteğe bağlıdır ve yalnızca Enterprise Prometheus Metrik'yi ekler.";
-"Usage data appears after a refresh." = "Kullanım verileri yenileme sonrasında görünür.";
-"Usage data will appear once the app refreshes." = "Uygulama yenilendiğinde kullanım verileri görünecektir.";
 "Usage history chart with recent totals." = "Son toplamları içeren kullanım geçmişi grafiği.";
-"Usage history will appear after a refresh." = "Kullanım geçmişi yenileme sonrasında görünecektir.";
 "Usage limit" = "Kullanım sınırı";
 "Usage limits and reset countdowns for one saved account." = "Kayıtlı bir hesap için kullanım sınırları ve geri sayımları sıfırlama.";
 "Usage widget with a provider switcher." = "Sağlayıcı değiştiricili kullanım widget'ı.";
@@ -2203,6 +2203,8 @@
 "Poe usage history is unavailable." = "Poe kullanım geçmişi mevcut değil.";
 "Stored in ~/.codexbar/config.json. Get your key from poe.com/api/keys." = "~/.codexbar/config.json konumunda saklanır. Anahtarınızı poe.com/api/keys adresinden alın.";
 "Billing" = "Faturalandırma";
+"Invoice billing" = "Faturalı ödeme";
+"Prepaid" = "Ön ödemeli";
 "Rate limit" = "Oran sınırı";
 "Billing and rate-limit data from the v0 Platform API" = "v0 Platformu API'den faturalandırma ve ücret sınırı verileri";
 "v0 cost history is not available via the Platform API." = "v0 maliyet geçmişi, API Platformu aracılığıyla mevcut değildir.";
@@ -2449,6 +2451,7 @@
 "Core Monthly" = "Çekirdek Aylık";
 "Bobcoin usage" = "Bobcoin kullanımı";
 "Code 7-day" = "Kod 7 günlük Kota";
+"Other features" = "Diğer özellikler";
 "Quota services" = "Kota hizmetleri";
 "Billing history" = "Faturalandırma geçmişi";
 "Renews" = "Yeniler";
@@ -2554,7 +2557,7 @@
 "spend_performance_cache_help" = "Uygun konuşma turlarındaki önbelleğe alınmış girdinin toplam girdiye oranı. Girdi tokenlarına göre ağırlıklandırılır ve ölçümlerin kapsamı gösterilir.";
 "spend_performance_metric_help" = "Bu gözlemler hakkında";
 "merged_icon_source_title" = "Birleşik simge kaynağı";
-"merged_icon_source_subtitle" = "Daraltılmış birleşik simgede gösterilecek sağlayıcıyı seçin.";
+"merged_icon_source_subtitle" = "“En yüksek kullanım” yalnızca kotaları karşılaştırır. Kotası olmayan sağlayıcılar için “Geçerli seçim” seçeneğini kullanın.";
 "merged_icon_source_current_selection" = "Geçerli seçim";
 "merged_icon_source_highest_usage" = "En yüksek kullanım";
 "merged_icon_source_frontmost_app" = "Öndeki sağlayıcı uygulaması";
@@ -2658,7 +2661,6 @@
 "Also restores the provider order in the menu bar. Can be undone." = "Menü çubuğundaki sağlayıcı sırasını da geri yükler. Geri alınabilir.";
 "Local Codex details; excluded from combined totals." = "Yerel Codex ayrıntıları; birleşik toplamlara dahil edilmez.";
 
-"Auto uses an API key when configured, otherwise browser cookies." = "Auto uses an API key when configured, otherwise browser cookies.";
 "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY." = "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY.";
 /* OpenAI organization rate limits and live usage */
 "%@ tokens · %@ requests" = "%@ token · %@ istek";
@@ -2790,3 +2792,173 @@
 "Leave blank to keep the saved credential." = "Kayıtlı kimlik bilgisini korumak için boş bırakın.";
 
 "No personal budget configured" = "Kişisel bütçe yapılandırılmadı";
+
+"monthly_daily_target_format" = "Sıfırlamaya kadar yetmesi için günde ≈ %@";
+
+"Trae CN" = "Trae CN";
+"Show Trae CN usage" = "Trae CN kullanımını göster";
+"Sign in to Trae CN at trae.cn, then refresh CodexBar." = "trae.cn üzerinden Trae CN’ye giriş yapıp CodexBar’ı yenileyin.";
+"Trae CN usage response format changed." = "Trae CN kullanım yanıtının biçimi değişti.";
+"Trae CN request failed. Try refreshing later." = "Trae CN isteği başarısız oldu. Daha sonra yeniden yenileyin.";
+"Use --provider copilot." = "--provider copilot kullanın.";
+"Config changed during login. Please try again." = "Giriş sırasında yapılandırma değişti. Lütfen tekrar deneyin.";
+
+// Session usage browser
+"Search sessions" = "Oturum ara";
+"No matching sessions" = "Eşleşen oturum yok";
+"Select a session" = "Bir oturum seçin";
+"Cached input is included in input; reasoning is included in output." = "Önbelleğe alınan girdi, girdiye dahildir; akıl yürütme tokenleri çıktıya dahildir.";
+"Recent activity" = "Son etkinlik";
+"Sort by" = "Sıralama ölçütü";
+"Ascending" = "Artan";
+"Descending" = "Azalan";
+"Each turn includes its recorded model calls within this period. Messages sharing a turn cannot be priced separately." = "Her tur, bu dönemde kaydedilen model isteklerini içerir. Aynı turdaki mesajlar ayrı ayrı fiyatlandırılamaz.";
+"No turn-level usage records are available." = "Tur düzeyinde kullanım kaydı yok.";
+"Unattributed usage" = "İlişkilendirilmemiş kullanım";
+"Turn %d" = "Tur %d";
+"Model requests" = "Model istekleri";
+"Tool activity has no separate recorded token or monetary cost." = "Araç çağrıları için ayrı token veya parasal maliyet kaydedilmez.";
+"Request %d" = "İstek %d";
+
+"Request details exceed the limit." = "İstek ayrıntıları sınırı aşıyor.";
+
+"Request details are unavailable. Refresh usage and try again." = "İstek ayrıntıları kullanılamıyor. Kullanımı yenileyip tekrar deneyin.";
+"Primary" = "Birincil";
+"Secondary" = "İkincil";
+"Tertiary" = "Üçüncül";
+
+/* Chatbox AI */
+"Chatbox AI" = "Chatbox AI";
+"Show Chatbox AI usage" = "Chatbox AI kullanımını göster";
+"Chatbox AI license key is invalid. Update it in Settings." = "Chatbox AI lisans anahtarı geçersiz. Ayarlar’dan güncelleyin.";
+"Chatbox AI denied access. Check your license." = "Chatbox AI erişimi reddetti. Lisansınızı kontrol edin.";
+"Chatbox AI is rate limiting requests. Try again later." = "Chatbox AI istek sıklığını sınırlıyor. Daha sonra tekrar deneyin.";
+"Chatbox AI request failed. Try refreshing later." = "Chatbox AI isteği başarısız oldu. Daha sonra yeniden yenileyin.";
+"Chatbox AI returned an unrecognized response. Update CodexBar and try again." = "Chatbox AI tanınmayan bir yanıt döndürdü. CodexBar’ı güncelleyip tekrar deneyin.";
+
+/* abliteration.ai */
+"abliteration.ai" = "abliteration.ai";
+"Show abliteration.ai usage" = "abliteration.ai kullanımını göster";
+"abliteration.ai is rate limiting requests. Try again later." = "abliteration.ai istek sıklığını sınırlıyor. Daha sonra tekrar deneyin.";
+"abliteration.ai request failed. Try refreshing later." = "abliteration.ai isteği başarısız oldu. Daha sonra yeniden yenileyin.";
+"abliteration.ai returned an unrecognized response. Update CodexBar and try again." = "abliteration.ai tanınmayan bir yanıt döndürdü. CodexBar’ı güncelleyip tekrar deneyin.";
+"Check your API key in Settings." = "Ayarlar’dan API anahtarınızı kontrol edin.";
+"Kimi Code" = "Kimi Code";
+
+"OpenCode local history" = "Yerel OpenCode geçmişi";
+
+"Show this Mac's recorded OpenCode usage in Codex history. Off by default; scoped or alternate CODEX_HOME locations always stay excluded." = "Bu Mac’te kaydedilen OpenCode kullanımını Codex geçmişinde gösterir. Varsayılan olarak kapalıdır; kapsamı sınırlandırılmış veya alternatif CODEX_HOME konumları her zaman hariç tutulur.";
+"Auto uses the active saved session, otherwise an API key or browser cookies." = "Otomatik, etkin kayıtlı oturumu kullanır; yoksa bir API anahtarı veya tarayıcı çerezlerini kullanır.";
+"Store multiple Command Code subscription sessions." = "Birden fazla Command Code abonelik oturumunu depolayın.";
+
+"codex_reset_credit_expiry_notifications_title" = "Codex sıfırlama kredisi süresi";
+
+"codex_reset_credit_expiry_notifications_subtitle" = "Kullanım yenilendiğinde, süre dolmadan 1 gün ve 1 saat önce hatırlatır.";
+/* OpenDesign */
+"OpenDesign" = "OpenDesign";
+"Show OpenDesign usage" = "OpenDesign kullanımını göster";
+"Sign in to OpenDesign, then refresh CodexBar." = "OpenDesign hesabınıza giriş yapın, ardından CodexBar’ı yenileyin.";
+"OpenDesign usage response format changed." = "OpenDesign kullanım yanıtının biçimi değişti.";
+"OpenDesign billing access was denied." = "OpenDesign fatura bilgilerine erişim reddedildi.";
+"OpenDesign request failed. Try again later." = "OpenDesign isteği başarısız oldu. Daha sonra tekrar deneyin.";
+"OpenDesign subscription usage is unavailable for this workspace." = "Bu çalışma alanı için OpenDesign abonelik kullanımı mevcut değil.";
+"upcoming_reset_notifications_title" = "Yaklaşan sıfırlama uyarıları";
+"upcoming_reset_notifications_subtitle" = "Codex için haftalık limit sıfırlanmadan önce, kota kullanılmamışken uyarır.";
+"upcoming_reset_notification_title" = "%1$@ %2$@ limiti yakında sıfırlanacak";
+"upcoming_reset_notification_body" = "Henüz %1$@ kota kullanılmadı. %2$@ içinde sıfırlanacak ve kullanılmayan kota kaybolacak.";
+"upcoming_reset_notification_body_with_account" = "Hesap %1$@. Henüz %2$@ kota kullanılmadı. %3$@ içinde sıfırlanacak ve kullanılmayan kota kaybolacak.";
+"Sign in to DeepSeek Platform in a Chromium-based browser for detailed usage." = "Ayrıntılı kullanım için Chromium tabanlı bir tarayıcıda DeepSeek Platform'a giriş yapın.";
+"Select a DeepSeek browser profile in Settings." = "Ayarlarda bir DeepSeek tarayıcı profili seçin.";
+"menu_bar_layout_token_separator_glyph_accessibility" = "Ayırıcı %@";
+"menu_bar_layout_separator_pipe" = "Dikey çizgi";
+"menu_bar_layout_separator_slash" = "Eğik çizgi";
+"menu_bar_layout_separator_hyphen" = "Kısa çizgi";
+"menu_bar_layout_separator_bullet" = "Madde imi";
+"menu_bar_layout_separator_diamond" = "Dolu baklava";
+"menu_bar_layout_separator_hollowDiamond" = "Boş baklava";
+"menu_bar_layout_separator_tilde" = "Yaklaşık işareti";
+"menu_bar_layout_separator_doubleBar" = "Çift dikey çizgi";
+"Rename" = "Yeniden adlandır";
+"Rename account" = "Hesabı yeniden adlandır";
+"Account name" = "Hesap adı";
+"Leave blank to use the default name." = "Varsayılan adı kullanmak için boş bırakın.";
+"Rewards" = "Ödüller";
+"Reward expiry" = "Ödüllerin son kullanma tarihi";
+"China (CNY) is the default. International accounts use https://api.siliconflow.com (USD)." = "Varsayılan Çin'dir (CNY). Uluslararası hesaplar https://api.siliconflow.com (USD) kullanır.";
+"https://api.siliconflow.cn" = "https://api.siliconflow.cn";
+"SiliconFlow API origin must be https://api.siliconflow.cn or https://api.siliconflow.com." = "SiliconFlow API kaynağı https://api.siliconflow.cn veya https://api.siliconflow.com olmalıdır.";
+"SiliconFlow refused the balance query. Check the balance in the SiliconFlow console." = "SiliconFlow bakiye sorgusunu reddetti. Bakiyeyi SiliconFlow konsolundan kontrol edin.";
+
+"SiliconFlow" = "SiliconFlow";
+"Show SiliconFlow usage" = "SiliconFlow kullanımını göster";
+"SiliconFlow is rate limiting requests. Try again later." = "SiliconFlow istek sıklığını sınırlıyor. Daha sonra tekrar deneyin.";
+"SiliconFlow request failed. Try refreshing later." = "SiliconFlow isteği başarısız oldu. Daha sonra yeniden yenileyin.";
+"SiliconFlow returned an unrecognized response. Update CodexBar and try again." = "SiliconFlow tanınmayan bir yanıt döndürdü. CodexBar’ı güncelleyip tekrar deneyin.";
+"Sign in to cloud.siliconflow.cn in your browser, then refresh CodexBar." = "Tarayıcınızda cloud.siliconflow.cn hesabınıza giriş yapın, ardından CodexBar’ı yenileyin.";
+"The SiliconFlow China balance API was retired. Switch SiliconFlow to Web and sign in to cloud.siliconflow.cn." = "SiliconFlow Çin bakiye API’si kullanımdan kaldırıldı. SiliconFlow kaynağını Web olarak ayarlayın ve cloud.siliconflow.cn’ye giriş yapın.";
+"SiliconFlow denied access to the console balance (HTTP 403). Open cloud.siliconflow.cn, check that this account can view billing, then refresh." = "SiliconFlow konsol bakiyesine erişimi reddetti (HTTP 403). cloud.siliconflow.cn’yi açın, bu hesabın faturalandırmayı görebildiğini doğrulayın ve yenileyin.";
+"Claude Platform session validated and saved." = "Claude Platform oturumu doğrulandı ve kaydedildi.";
+"Use %@ or %@." = "%@ veya %@ kullanın.";
+"Sign in at %@. Supply its Cookie header containing sessionKey privately to %@. Then run %@." = "%@ adresinde oturum açın. sessionKey içeren Cookie başlığını gizli olarak %@ komutuna iletin. Ardından %@ komutunu çalıştırın.";
+"Read cookie header from stdin" = "Çerez başlığını stdin üzerinden oku";
+"User-Agent" = "User-Agent";
+"Optional. Paste the User-Agent value from the same request as the Cookie." = "İsteğe bağlı. User-Agent değerini Cookie başlığıyla aynı istekten kopyalayıp yapıştırın.";
+"Paste the WorkBuddy User-Agent as a single request header value." = "WorkBuddy User-Agent değerini tek bir istek üst bilgisi değeri olarak yapıştırın.";
+"TypeSafe billing overview could not be read. Open https://console.typesafe.ai/billing to check access; if the page opens, report the integration failure." = "TypeSafe faturalandırma özeti okunamadı. Erişimi kontrol etmek için https://console.typesafe.ai/billing adresini açın. Sayfa açılıyorsa entegrasyon hatasını bildirin.";
+"No TypeSafe session cookies found. Sign in at console.typesafe.ai/billing or paste a Cookie header." = "TypeSafe oturum çerezleri bulunamadı. console.typesafe.ai/billing adresinde oturum açın veya bir Cookie başlığı yapıştırın.";
+
+"Tripo" = "Tripo";
+"Show Tripo usage" = "Tripo kullanımını göster";
+"Tripo is rate limiting requests. Try again later." = "Tripo istek sıklığını sınırlıyor. Daha sonra tekrar deneyin.";
+"Tripo request failed. Try refreshing later." = "Tripo isteği başarısız oldu. Daha sonra yeniden yenileyin.";
+"Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo tanınmayan bir yanıt döndürdü. CodexBar’ı güncelleyip tekrar deneyin.";
+
+/* Provider setup guidance. */
+"Authorize GitHub's device code to save a Copilot token account." = "Bir Copilot belirteç hesabı kaydetmek için GitHub cihaz kodunu onaylayın.";
+"Supply a GitHub token accepted by the Copilot usage API." = "Copilot kullanım API’sinin kabul ettiği bir GitHub belirteci sağlayın.";
+"Optional, best-effort budgets for public github.com only. Enable Budget extras in the macOS app; the browser session must match the token account. Quota usage does not need cookies." = "Yalnızca herkese açık github.com için isteğe bağlı, garantisiz bütçeler. macOS uygulamasında bütçe eklerini etkinleştirin; tarayıcı oturumu belirteç hesabıyla eşleşmelidir. Kotalar için çerez gerekmez.";
+"In the macOS app, select manual cookie source and supply the matching GitHub Cookie header." = "macOS uygulamasında elle çerez kaynağını seçin ve eşleşen GitHub Cookie başlığını sağlayın.";
+"Sign in to GitHub in a supported browser and select automatic cookie import in the macOS app." = "Desteklenen bir tarayıcıda GitHub’a giriş yapın ve macOS uygulamasında otomatik çerez içe aktarmayı seçin.";
+"Use an organization Admin API key for organization costs and usage. Project/service-account keys cannot read those endpoints." = "Kuruluş maliyetleri ve kullanımı için kuruluş Admin API anahtarı kullanın. Proje ve hizmet hesabı anahtarları bu uç noktaları okuyamaz.";
+"A normal API key supports only best-effort legacy balance fallback, not organization usage. Configured keys with project scoping do not use that fallback." = "Normal bir API anahtarı yalnızca garantisiz eski bakiye yedeğini destekler, kuruluş kullanımını değil. Proje kapsamlı yapılandırılmış anahtarlar bu yedeği kullanmaz.";
+"Supply a key, HTTPS resource endpoint, and deployment name. API version is optional. A usage refresh sends a potentially billable validation request, not a usage-history query." = "Anahtar, HTTPS kaynak uç noktası ve dağıtım adı sağlayın. API sürümü isteğe bağlıdır. Yenileme, kullanım geçmişi sorgusu yerine ücret doğurabilecek bir doğrulama isteği gönderir.";
+"Mistral session expired or invalid." = "Mistral oturumunun süresi doldu veya oturum geçersiz.";
+"The command reads a piped API key and saves it as a standalone key. A selected API token account overrides the standalone key." = "Komut, boru üzerinden iletilen bir API anahtarını okur ve bağımsız bir anahtar olarak kaydeder. Seçili bir API belirteci hesabı, bağımsız anahtardan önceliklidir.";
+"Use an API key with user_read permission for subscription usage. The command saves a standalone key; a selected API key account takes priority." = "Abonelik kullanımını görüntülemek için user_read iznine sahip bir API anahtarı kullanın. Komut bağımsız bir anahtar kaydeder; seçili API anahtarı hesabı önceliklidir.";
+"Web" = "Web";
+"Credits per million tokens" = "Milyon token başına kredi";
+"Paused during grace period" = "Ek süre boyunca duraklatıldı";
+"Google Developer Program exposes the current monthly Cloud credit, not local token cost history." = "Google Developer Program yerel token maliyet geçmişini değil, geçerli aylık Cloud kredisini gösterir.";
+"Paste a me.developers.google.com Cookie header from a signed-in Google account." = "Oturum açılmış bir Google hesabından me.developers.google.com Cookie başlığını yapıştırın.";
+"Billing account" = "Faturalandırma hesabı";
+"Granted" = "Verildi";
+"Not applied" = "Uygulanmadı";
+"%@ of %@ left" = "%@ / %@ kaldı";
+"No Cloud credit found. Check your Google Developer Program benefits." = "Cloud kredisi bulunamadı. Google Developer Program avantajlarınızı kontrol edin.";
+"Google Developer Program" = "Google Developer Program";
+"Browser session" = "Tarayıcı oturumu";
+"Google Developer Program is rate limiting requests. Try again later." = "Google Developer Program istek sıklığını sınırlıyor. Daha sonra tekrar deneyin.";
+"Google Developer Program request failed. Try refreshing later." = "Google Developer Program isteği başarısız oldu. Daha sonra yeniden yenileyin.";
+"Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program tanınmayan bir yanıt döndürdü. CodexBar’ı güncelleyip tekrar deneyin.";
+"Google session expired or invalid." = "Google oturumunun süresi doldu veya oturum geçersiz.";
+"No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "Google Developer Program oturum çerezleri bulunamadı. me.developers.google.com/benefits adresinde oturum açın veya bir Cookie başlığı yapıştırın.";
+
+"Enterprise" = "Enterprise";
+"Personal credits" = "Kişisel krediler";
+"Standard remaining" = "Kalan Standard";
+"Select remaining" = "Kalan Select";
+"Remaining credits" = "Kalan krediler";
+"Notion Credits" = "Notion kredileri";
+"Notion did not provide usable personal AI allowances for this workspace. Check AI usage for the selected workspace in Notion, then refresh CodexBar again." = "Notion bu çalışma alanı için kullanılabilir kişisel yapay zekâ kotaları sağlamadı. Notion’da seçili çalışma alanının yapay zekâ kullanımını kontrol edin, ardından CodexBar’ı yeniden yenileyin.";
+"Select" = "Select";
+"TrustedRouter" = "TrustedRouter";
+"Show TrustedRouter usage" = "TrustedRouter kullanımını göster";
+"TrustedRouter is rate limiting requests. Try again later." = "TrustedRouter istek sıklığını sınırlıyor. Daha sonra tekrar deneyin.";
+"TrustedRouter request failed. Try refreshing later." = "TrustedRouter isteği başarısız oldu. Daha sonra yeniden yenileyin.";
+"TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter tanınmayan bir yanıt döndürdü. CodexBar’ı güncelleyip tekrar deneyin.";
+"MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo tanınmayan bir yanıt döndürdü. CodexBar’ı güncelleyip tekrar deneyin.";
+"China mainland" = "Çin ana karası";
+"Singapore" = "Singapur";
+"MiMo is rate limiting requests. Try again later." = "MiMo istek sıklığını sınırlıyor. Daha sonra tekrar deneyin.";
+"MiMo request failed. Try refreshing later." = "MiMo isteği başarısız oldu. Daha sonra yeniden yenileyin.";
+"Skip cost refresh" = "Maliyet yenilemeyi atla";

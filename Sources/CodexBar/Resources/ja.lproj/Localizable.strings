@@ -1,4 +1,5 @@
 /* Japanese localization for CodexBar */
+"Copilot subscription ended" = "Copilotのサブスクリプションは終了しました";
 
 /* iCloud Sync */
 "+ %d more" = "他 %d 件";
@@ -168,7 +169,7 @@
 "Local token history is unavailable or incomplete." = "ローカルトークン履歴を取得できないか、履歴が不完全です。";
 "Could not add Codex account" = "Codex アカウントを追加できませんでした";
 "Could not open Terminal for Gemini" = "Gemini 用のターミナルを開けませんでした";
-"Could not start claude /login" = "claude /login を開始できませんでした";
+"Claude OAuth credentials read failed: CodexBar's Claude OAuth cache is temporarily unavailable in macOS Keychain. Check that the login keychain is unlocked in Keychain Access, then retry Refresh." = "Claude OAuth 認証情報を読み取れませんでした。CodexBar の Claude OAuth キャッシュは、macOS キーチェーンで一時的に利用できません。キーチェーンアクセスでログインキーチェーンのロックが解除されていることを確認し、もう一度更新してください。";
 "Could not start codex login" = "codex login を開始できませんでした";
 "Could not switch system account" = "システムアカウントを切り替えられませんでした";
 "Credits" = "クレジット";
@@ -177,6 +178,7 @@
 "Individual credits" = "個人クレジット";
 "Workspace" = "ワークスペース";
 "Credits history" = "クレジット履歴";
+"Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser." = "Cursorアプリのセッションの有効期限が切れました。Cursorを開いて再度ログインするか、ブラウザでcursor.comにログインしてください。";
 "Cursor login failed" = "Cursor のログインに失敗しました";
 "Custom" = "カスタム";
 "Custom Path" = "カスタムパス";
@@ -618,7 +620,6 @@
 
 /* Display Pane */
 "menu_bar_style_title" = "メニューバーのスタイル";
-"menu_bar_style_subtitle" = "メニューバー項目の表示方法です。";
 "menu_bar_inactive_display_contrast_title" = "非アクティブなディスプレイでの視認性を向上";
 "menu_bar_inactive_display_contrast_subtitle" = "高コントラスト表示を使用し、ほかのディスプレイでもアイコンと指標を読みやすくします。";
 "menu_bar_style_critters" = "クリッター";
@@ -732,6 +733,8 @@
 "acknowledgements_authors" = "作者";
 "acknowledgements_license" = "ライセンス";
 "check_updates_auto" = "アップデートを自動的に確認";
+"install_updates_auto" = "アップデートを自動的にダウンロードしてインストール";
+"install_updates_auto_subtitle" = "オフの場合、新しいバージョンをインストールする前に確認します。";
 "update_channel" = "アップデートチャンネル";
 "check_for_updates" = "アップデートを確認…";
 "updates_unavailable" = "このビルドではアップデートを利用できません。";
@@ -1005,7 +1008,7 @@
 "%@ / %@ (%@ remaining)" = "%@ / %@（残り %@）";
 "%@/%@ left" = "残り %@/%@";
 "Gemini Flash" = "Gemini Flash";
-"Regenerates %@" = "%@ に再生成";
+"Regenerates %@" = "%@に再生成";
 "used after next regen" = "次回再生成後の使用率";
 "after next regen" = "次回再生成後";
 "Near full" = "ほぼ満タン";
@@ -1219,6 +1222,7 @@
 "Password" = "パスワード";
 "%@ authentication is disabled." = "%@ の認証は無効になっています。";
 "%@ cookies are disabled." = "%@ の Cookie は無効になっています。";
+"%@ is unavailable. Edit the widget to choose a provider." = "%@ は利用できません。ウィジェットを編集してプロバイダーを選択してください。";
 "%@ web API access is disabled." = "%@ のウェブ API アクセスは無効になっています。";
 "Disable %@ dashboard cookie usage." = "%@ ダッシュボードの Cookie 使用を無効にします。";
 "Keychain access is disabled in Advanced, so browser cookie import is unavailable." = "詳細設定でキーチェーンへのアクセスが無効になっているため、ブラウザ Cookie の読み込みは利用できません。";
@@ -1284,7 +1288,6 @@
 "Windsurf session JSON bundle" = "Windsurf セッション JSON バンドル";
 "Workspace ID" = "ワークスペース ID";
 "Your StepFun platform password. Used to login and obtain a session token." = "StepFun プラットフォームのパスワード。ログインしてセッショントークンを取得するために使用されます。";
-"claude /login exited with status %d." = "claude /login がステータス %d で終了しました。";
 "codex login exited with status %d." = "codex login がステータス %d で終了しました。";
 "Cookie: …\n\nor paste a cURL capture from the Abacus AI dashboard" = "Cookie: …\n\nまたは Abacus AI ダッシュボードからの cURL キャプチャを貼り付けてください";
 "Cookie: …\n\nor paste the __Secure-next-auth.session-token value" = "Cookie: …\n\nまたは __Secure-next-auth.session-token の値を貼り付けてください";
@@ -1292,7 +1295,8 @@
 "session_id=...\n\nor paste just the session_id value" = "session_id=...\n\nまたは session_id の値のみを貼り付けてください";
 "Clear" = "消去";
 "No matching providers" = "一致するプロバイダがありません";
-"Search providers" = "プロバイダを検索";
+"No matching settings or providers" = "一致する設定またはプロバイダがありません";
+"Search settings" = "設定を検索";
 
 "language_vietnamese" = "ベトナム語";
 "language_turkish" = "トルコ語";
@@ -1305,7 +1309,7 @@
 "1 available" = "1件利用可能";
 "%d available" = "%d件利用可能";
 "Next expires %@" = "次回の有効期限：%@";
-"Expires %@" = "%@ に期限切れ";
+"Expires %@" = "%@に期限切れ";
 "No expiry" = "有効期限なし";
 "Other (%d items)" = "その他（%d項目）";
 "Expand" = "展開";
@@ -1345,11 +1349,8 @@
 "Share Stats…" = "統計を共有…";
 "Stats copied" = "統計をコピーしました";
 "DeepSeek this month token usage trend" = "今月の DeepSeek トークン使用量の推移";
-"Chrome profile" = "Chrome プロファイル";
 "Choose which signed-in DeepSeek Platform session supplies detailed usage." = "詳細な使用状況を取得する、ログイン済みの DeepSeek Platform セッションを選択します。";
 "Detailed usage unavailable." = "詳細な使用状況を取得できません。";
-"Sign in to DeepSeek Platform in Chrome for detailed usage." = "詳細な使用状況を確認するには、Chrome で DeepSeek Platform にログインしてください。";
-"Select a DeepSeek Chrome profile in Settings." = "設定で DeepSeek の Chrome プロファイルを選択してください。";
 "Select profile…" = "プロファイルを選択…";
 
 "%@: %@" = "%@: %@";
@@ -1411,6 +1412,7 @@
 /* Menu bar layout editor */
 "menu_bar_layout_title" = "レイアウト";
 "menu_bar_layout_footer" = "トークンをドラッグしてメニューバーを並べます。クリックすると追加でき、配置済みのトークンを選択して Delete キーを押すと削除できます。";
+"menu_bar_layout_footer_requires_icon_and_percent" = "レイアウトは「%@」メニューバーのスタイルにのみ適用されます。編集するには、上でそのスタイルを選択してください。";
 "menu_bar_layout_group_identity" = "識別情報";
 "menu_bar_layout_group_usage" = "使用量";
 "menu_bar_layout_group_time" = "時間";
@@ -1583,7 +1585,7 @@
 "mobile_dev_restored" = "Restored";
 "mobile_sync_status_last_attempt_format" = "Last attempt: %@";
 "mobile_section_dev_test" = "DEV — iOS Push Test";
-"mobile_toggle_mock_subtitle" = "同期のたびに、111 個の provider ID をカバーする 121 個の安定したモックスナップショットを送信します。複数アカウント、sub2api、Wayfinder、不明な provider のフォールバックを含みます。モックのメールアドレスは `.test` TLD を使用するため、iPhone には MOCK バッジが表示されます。オフにすると、CloudKit は約 1 回の同期サイクルでモックレコードを削除します。デフォルトはオフです。";
+"mobile_toggle_mock_subtitle" = "同期のたびに、120 個の provider ID をカバーする 130 個の安定したモックスナップショットを送信します。複数アカウント、sub2api、Wayfinder、不明な provider のフォールバックを含みます。モックのメールアドレスは `.test` TLD を使用するため、iPhone には MOCK バッジが表示されます。オフにすると、CloudKit は約 1 回の同期サイクルでモックレコードを削除します。デフォルトはオフです。";
 "mobile_dev_depleted" = "Depleted";
 "mobile_toggle_sync_subtitle" = "Pushes usage data to iCloud so the iOS companion app can display it.";
 "mobile_toggle_push_subtitle" = "When a session quota is depleted or restored, send a visible alert push to the iOS companion app via iCloud. This is independent of Mac local notifications — you can keep Mac quiet but still get alerts on your iPhone.";
@@ -1642,7 +1644,7 @@
 "7-day usage" = "7日間の使用量";
 "Total usage" = "合計使用量";
 "claude_oauth_keychain_access_disabled" = "Keychain へのアクセスが無効になっているため、CodexBar は Claude のサインイン情報を読み取れません。";
-"claude_oauth_keychain_access_revoked" = "Claude Code のトークン更新により、Claude キーチェーンへのアクセスが取り消されました。「更新」をクリックしてアクセスを再許可するか、Claude の使用量の取得元を CLI/Web に切り替えてください。";
+"claude_oauth_keychain_access_revoked" = "現在、CodexBar は Claude の OAuth 認証情報にアクセスできません。「更新」をクリックしてアクセスを再試行するか、Claude の使用量の取得元を CLI/Web に切り替えてください。";
 "claude_showing_last_known_usage" = "最後に取得した既知の使用量を表示しています（取得: %@）。";
 "claude_limited_usage_detail" = "使用量の詳細情報は限られています";
 /* Spend dashboard cost analysis */
@@ -1831,7 +1833,7 @@
 "Automatic imports longcat.chat cookies from your browser." = "ブラウザから longcat.chat cookies を自動的にインポートします。";
 "Automatically imports browser cookies for budget extras." = "予算追加のためにブラウザ cookies を自動的にインポートします。";
 "Automatically imports browser cookies for github.com budget extras." = "github.com 予算追加分のブラウザ cookies を自動的にインポートします。";
-"Automatically imports the app.devin.ai session from Chromium browsers." = "Chromium ブラウザから app.devin.ai セッションを自動的にインポートします。";
+"Automatically imports the app.devin.ai session from the Devin app or Chromium browsers." = "Devin アプリまたは Chromium ブラウザから app.devin.ai セッションを自動的にインポートします。";
 "Automatically imports the browser session cookie." = "ブラウザセッション cookie を自動的にインポートします。";
 "Automatically signs in using your ZoomMate session cookies from Chrome." = "Chrome からの ZoomMate セッション cookies を使用して自動的にサインインします。";
 "BY USAGE" = "使用量順";
@@ -1886,6 +1888,7 @@
 "Details for %@" = "%@の詳細";
 "EST. %@" = "推定%@";
 "Enable Antigravity provider" = "Antigravityプロバイダーを有効にする";
+"Enable a provider in CodexBar → Settings → Providers." = "CodexBar → 設定 → プロバイダーでプロバイダーを有効にしてください。";
 "Enable account widgets in CodexBar → Settings → Menu → Widgets. Then edit this widget to choose an account." = "CodexBar → 設定 → メニュー → ウィジェットでアカウント ウィジェットを有効にします。次に、このウィジェットを編集してアカウントを選択します。";
 "Error: %@" = "エラー: %@";
 "Examples: alt+cmd+2, shift+right. Refresh (cmd+r), Settings (cmd+,) and Quit (cmd+q) are reserved." = "例: alt+cmd+2、shift+right。更新 (cmd+r)、設定 (cmd+,)、および終了 (cmd+q) は予約されています。";
@@ -2100,10 +2103,7 @@
 "Top models:" = "トップモデル:";
 "Two quota burn-down charts in one tile." = "1 つのタイルに 2 つの クォータ バーンダウン チャート。";
 "Usage & spend come from your console.groq.com browser session automatically. An API key is optional and only adds Enterprise Prometheus metrics." = "使用量と支出は、console.groq.com ブラウザ セッションから自動的に取得されます。 API キーはオプションで、Enterprise Prometheus 指標 を追加するだけです。";
-"Usage data appears after a refresh." = "使用状況データは更新後に表示されます。";
-"Usage data will appear once the app refreshes." = "アプリが更新されると、使用状況データが表示されます。";
 "Usage history chart with recent totals." = "最近の合計を含む使用履歴グラフ。";
-"Usage history will appear after a refresh." = "更新後に使用履歴が表示されます。";
 "Usage limit" = "利用制限";
 "Usage limits and reset countdowns for one saved account." = "保存された 1 つのアカウントの使用制限とカウントダウンのリセット。";
 "Usage widget with a provider switcher." = "プロバイダースイッチャーを使用した使用状況ウィジェット。";
@@ -2144,12 +2144,12 @@
 "gsk_..." = "gsk_...";
 "https://openrouter.ai/api/v1" = "https://openrouter.ai/api/v1";
 "https://resource.openai.azure.com" = "https://resource.openai.azure.com";
-"in %@d" = "%@日で";
-"in %@d %@h" = "%1$@日 %2$@時間 で";
-"in %@d %@m" = "%1$@日 %2$@分 で";
-"in %@h" = "%@hで";
-"in %@h %@m" = "%1$@時間 %2$@分";
-"in %@m" = "%@mで";
+"in %@d" = "%@日後";
+"in %@d %@h" = "%1$@日%2$@時間後";
+"in %@d %@m" = "%1$@日%2$@分後";
+"in %@h" = "%@時間後";
+"in %@h %@m" = "%1$@時間%2$@分後";
+"in %@m" = "%@分後";
 "kilo_..." = "kilo_...";
 "left" = "残り";
 "now" = "今";
@@ -2201,6 +2201,8 @@
 "Poe usage history is unavailable." = "Poe の使用履歴は利用できません。";
 "Stored in ~/.codexbar/config.json. Get your key from poe.com/api/keys." = "~/.codexbar/config.json に保存されます。 poe.com/api/keys からキーを取得します。";
 "Billing" = "請求";
+"Invoice billing" = "請求書払い";
+"Prepaid" = "前払い";
 "Rate limit" = "レート制限";
 "Billing and rate-limit data from the v0 Platform API" = "v0 プラットフォーム API からの請求およびレート制限データ";
 "v0 cost history is not available via the Platform API." = "v0 のコスト履歴は、プラットフォーム API からは利用できません。";
@@ -2447,6 +2449,7 @@
 "Core Monthly" = "コアマンスリー";
 "Bobcoin usage" = "ボブコインの使用法";
 "Code 7-day" = "コード 7 日間 クォータ";
+"Other features" = "その他の機能";
 "Quota services" = "クォータ サービス";
 "Billing history" = "請求履歴";
 "Renews" = "更新します";
@@ -2552,7 +2555,7 @@
 "spend_performance_cache_help" = "対象ターンのキャッシュ済み入力を総入力で割った値です。入力トークン数で重み付けし、サンプルの対象範囲も表示します。";
 "spend_performance_metric_help" = "観測値について";
 "merged_icon_source_title" = "結合アイコンの表示元";
-"merged_icon_source_subtitle" = "折りたたまれた結合アイコンに表示するプロバイダーを選択します。";
+"merged_icon_source_subtitle" = "「使用率が最も高いプロバイダー」はクォータのみを比較します。クォータのないプロバイダーには「現在の選択」を使用してください。";
 "merged_icon_source_current_selection" = "現在の選択";
 "merged_icon_source_highest_usage" = "使用率が最も高いプロバイダー";
 "merged_icon_source_frontmost_app" = "最前面のプロバイダーアプリ";
@@ -2656,7 +2659,6 @@
 "Also restores the provider order in the menu bar. Can be undone." = "メニューバーのプロバイダー順序も戻します。取り消し可能です。";
 "Local Codex details; excluded from combined totals." = "ローカルの Codex 詳細。合計には含まれません。";
 
-"Auto uses an API key when configured, otherwise browser cookies." = "Auto uses an API key when configured, otherwise browser cookies.";
 "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY." = "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY.";
 /* OpenAI organization rate limits and live usage */
 "%@ tokens · %@ requests" = "%@ トークン · %@ リクエスト";
@@ -2788,3 +2790,173 @@
 "Leave blank to keep the saved credential." = "保存済みの認証情報を維持するには空欄にしてください。";
 
 "No personal budget configured" = "個人予算が設定されていません";
+
+"monthly_daily_target_format" = "リセットまで持たせる目安：1日あたり約 %@";
+
+"Trae CN" = "Trae CN";
+"Show Trae CN usage" = "Trae CN の使用状況を表示";
+"Sign in to Trae CN at trae.cn, then refresh CodexBar." = "trae.cn で Trae CN にサインインし、CodexBar を更新してください。";
+"Trae CN usage response format changed." = "Trae CN の使用状況の応答形式が変更されました。";
+"Trae CN request failed. Try refreshing later." = "Trae CN へのリクエストに失敗しました。後でもう一度更新してください。";
+"Use --provider copilot." = "--provider copilot を使用してください。";
+"Config changed during login. Please try again." = "ログイン中に設定が変更されました。もう一度お試しください。";
+
+// Session usage browser
+"Search sessions" = "セッションを検索";
+"No matching sessions" = "一致するセッションがありません";
+"Select a session" = "セッションを選択";
+"Cached input is included in input; reasoning is included in output." = "キャッシュ入力は入力に、推論トークンは出力に含まれます。";
+"Recent activity" = "最近のアクティビティ";
+"Sort by" = "並べ替え";
+"Ascending" = "昇順";
+"Descending" = "降順";
+"Each turn includes its recorded model calls within this period. Messages sharing a turn cannot be priced separately." = "各ターンには、この期間に記録されたモデルリクエストが含まれます。同じターン内のメッセージを個別に料金計算することはできません。";
+"No turn-level usage records are available." = "ターン単位の使用量記録はありません。";
+"Unattributed usage" = "未割り当ての使用量";
+"Turn %d" = "ターン %d";
+"Model requests" = "モデルリクエスト";
+"Tool activity has no separate recorded token or monetary cost." = "ツール呼び出しのトークン数や料金は個別には記録されていません。";
+"Request %d" = "リクエスト %d";
+
+"Request details exceed the limit." = "リクエストの詳細が上限を超えています。";
+
+"Request details are unavailable. Refresh usage and try again." = "リクエストの詳細を取得できません。使用状況を更新して、もう一度お試しください。";
+"Primary" = "プライマリ";
+"Secondary" = "セカンダリ";
+"Tertiary" = "ターシャリ";
+
+/* Chatbox AI */
+"Chatbox AI" = "Chatbox AI";
+"Show Chatbox AI usage" = "Chatbox AI の使用状況を表示";
+"Chatbox AI license key is invalid. Update it in Settings." = "Chatbox AI のライセンスキーが無効です。設定で更新してください。";
+"Chatbox AI denied access. Check your license." = "Chatbox AI がアクセスを拒否しました。ライセンスを確認してください。";
+"Chatbox AI is rate limiting requests. Try again later." = "Chatbox AI がリクエストの頻度を制限しています。後でもう一度お試しください。";
+"Chatbox AI request failed. Try refreshing later." = "Chatbox AI へのリクエストに失敗しました。後でもう一度更新してください。";
+"Chatbox AI returned an unrecognized response. Update CodexBar and try again." = "Chatbox AI から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
+
+/* abliteration.ai */
+"abliteration.ai" = "abliteration.ai";
+"Show abliteration.ai usage" = "abliteration.ai の使用状況を表示";
+"abliteration.ai is rate limiting requests. Try again later." = "abliteration.ai がリクエストの頻度を制限しています。後でもう一度お試しください。";
+"abliteration.ai request failed. Try refreshing later." = "abliteration.ai へのリクエストに失敗しました。後でもう一度更新してください。";
+"abliteration.ai returned an unrecognized response. Update CodexBar and try again." = "abliteration.ai から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
+"Check your API key in Settings." = "設定でAPIキーを確認してください。";
+"Kimi Code" = "Kimi Code";
+
+"OpenCode local history" = "OpenCode のローカル履歴";
+
+"Show this Mac's recorded OpenCode usage in Codex history. Off by default; scoped or alternate CODEX_HOME locations always stay excluded." = "この Mac に記録された OpenCode の使用状況を Codex の履歴に表示します。デフォルトではオフです。スコープが限定された場所や代替の CODEX_HOME の場所は常に除外されます。";
+"Auto uses the active saved session, otherwise an API key or browser cookies." = "自動では使用中の保存済みセッションを使用し、それ以外の場合は API キーまたはブラウザの Cookie を使用します。";
+"Store multiple Command Code subscription sessions." = "Command Code サブスクリプションのセッションを複数保存します。";
+
+"codex_reset_credit_expiry_notifications_title" = "Codex リセットクレジットの有効期限";
+
+"codex_reset_credit_expiry_notifications_subtitle" = "使用状況の更新時に、有効期限の1日前と1時間前にリマインダーを通知します。";
+/* OpenDesign */
+"OpenDesign" = "OpenDesign";
+"Show OpenDesign usage" = "OpenDesignの使用状況を表示";
+"Sign in to OpenDesign, then refresh CodexBar." = "OpenDesignにサインインしてから、CodexBarを更新してください。";
+"OpenDesign usage response format changed." = "OpenDesignの使用状況の応答形式が変更されました。";
+"OpenDesign billing access was denied." = "OpenDesignの請求情報へのアクセスが拒否されました。";
+"OpenDesign request failed. Try again later." = "OpenDesignへのリクエストに失敗しました。後でもう一度お試しください。";
+"OpenDesign subscription usage is unavailable for this workspace." = "このワークスペースではOpenDesignのサブスクリプション使用状況を取得できません。";
+"upcoming_reset_notifications_title" = "リセット前の警告";
+"upcoming_reset_notifications_subtitle" = "週間上限のリセット前に、クォータがまだ残っている場合にCodexに警告します。";
+"upcoming_reset_notification_title" = "%1$@ の%2$@上限がまもなくリセットされます";
+"upcoming_reset_notification_body" = "クォータの%1$@がまだ未使用です。%2$@後にリセットされ、未使用のクォータは失われます。";
+"upcoming_reset_notification_body_with_account" = "アカウント %1$@。クォータの%2$@がまだ未使用です。%3$@後にリセットされ、未使用のクォータは失われます。";
+"Sign in to DeepSeek Platform in a Chromium-based browser for detailed usage." = "詳細な使用状況を確認するには、Chromium ベースのブラウザーで DeepSeek Platform にログインしてください。";
+"Select a DeepSeek browser profile in Settings." = "設定で DeepSeek のブラウザープロファイルを選択してください。";
+"menu_bar_layout_token_separator_glyph_accessibility" = "区切り %@";
+"menu_bar_layout_separator_pipe" = "縦棒";
+"menu_bar_layout_separator_slash" = "スラッシュ";
+"menu_bar_layout_separator_hyphen" = "ハイフン";
+"menu_bar_layout_separator_bullet" = "中黒";
+"menu_bar_layout_separator_diamond" = "黒ひし形";
+"menu_bar_layout_separator_hollowDiamond" = "白ひし形";
+"menu_bar_layout_separator_tilde" = "チルダ";
+"menu_bar_layout_separator_doubleBar" = "二重縦棒";
+"Rename" = "名前を変更";
+"Rename account" = "アカウント名を変更";
+"Account name" = "アカウント名";
+"Leave blank to use the default name." = "空欄にするとデフォルトの名前を使用します。";
+"Rewards" = "報酬";
+"Reward expiry" = "報酬の有効期限";
+"China (CNY) is the default. International accounts use https://api.siliconflow.com (USD)." = "既定は中国（CNY）です。海外アカウントは https://api.siliconflow.com（USD）を使います。";
+"https://api.siliconflow.cn" = "https://api.siliconflow.cn";
+"SiliconFlow API origin must be https://api.siliconflow.cn or https://api.siliconflow.com." = "SiliconFlow API のオリジンは https://api.siliconflow.cn または https://api.siliconflow.com である必要があります。";
+"SiliconFlow refused the balance query. Check the balance in the SiliconFlow console." = "SiliconFlow が残高の照会を拒否しました。SiliconFlow コンソールで残高を確認してください。";
+
+"SiliconFlow" = "SiliconFlow";
+"Show SiliconFlow usage" = "SiliconFlow の使用状況を表示";
+"SiliconFlow is rate limiting requests. Try again later." = "SiliconFlow がリクエストの頻度を制限しています。後でもう一度お試しください。";
+"SiliconFlow request failed. Try refreshing later." = "SiliconFlow へのリクエストに失敗しました。後でもう一度更新してください。";
+"SiliconFlow returned an unrecognized response. Update CodexBar and try again." = "SiliconFlow から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
+"Sign in to cloud.siliconflow.cn in your browser, then refresh CodexBar." = "ブラウザでcloud.siliconflow.cnにサインインしてから、CodexBarを更新してください。";
+"The SiliconFlow China balance API was retired. Switch SiliconFlow to Web and sign in to cloud.siliconflow.cn." = "SiliconFlow中国版の残高APIは廃止されました。SiliconFlowのソースをWebに切り替え、cloud.siliconflow.cnにサインインしてください。";
+"SiliconFlow denied access to the console balance (HTTP 403). Open cloud.siliconflow.cn, check that this account can view billing, then refresh." = "SiliconFlowがコンソール残高へのアクセスを拒否しました（HTTP 403）。cloud.siliconflow.cnを開き、このアカウントで請求情報を表示できることを確認してから更新してください。";
+"Claude Platform session validated and saved." = "Claude Platform のセッションを検証して保存しました。";
+"Use %@ or %@." = "%@ または %@ を使用してください。";
+"Sign in at %@. Supply its Cookie header containing sessionKey privately to %@. Then run %@." = "%@ にサインインしてください。sessionKey を含む Cookie ヘッダーを %@ に非公開で渡してください。その後、%@ を実行してください。";
+"Read cookie header from stdin" = "stdin から Cookie ヘッダーを読み取る";
+"User-Agent" = "User-Agent";
+"Optional. Paste the User-Agent value from the same request as the Cookie." = "任意。Cookie ヘッダーと同じリクエストの User-Agent 値を貼り付けてください。";
+"Paste the WorkBuddy User-Agent as a single request header value." = "WorkBuddy の User-Agent を単一のリクエストヘッダー値として貼り付けてください。";
+"TypeSafe billing overview could not be read. Open https://console.typesafe.ai/billing to check access; if the page opens, report the integration failure." = "TypeSafeの請求概要を読み取れませんでした。https://console.typesafe.ai/billing を開いてアクセスを確認してください。ページが開く場合は、連携の不具合を報告してください。";
+"No TypeSafe session cookies found. Sign in at console.typesafe.ai/billing or paste a Cookie header." = "TypeSafeのセッションCookieが見つかりません。console.typesafe.ai/billing にサインインするか、Cookieヘッダーを貼り付けてください。";
+
+"Tripo" = "Tripo";
+"Show Tripo usage" = "Tripo の使用状況を表示";
+"Tripo is rate limiting requests. Try again later." = "Tripo がリクエストの頻度を制限しています。後でもう一度お試しください。";
+"Tripo request failed. Try refreshing later." = "Tripo へのリクエストに失敗しました。後でもう一度更新してください。";
+"Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
+
+/* Provider setup guidance. */
+"Authorize GitHub's device code to save a Copilot token account." = "GitHubのデバイスコードを承認して、Copilotトークンアカウントを保存します。";
+"Supply a GitHub token accepted by the Copilot usage API." = "Copilotの使用量APIで受け付けられるGitHubトークンを指定してください。";
+"Optional, best-effort budgets for public github.com only. Enable Budget extras in the macOS app; the browser session must match the token account. Quota usage does not need cookies." = "公開のgithub.com専用の任意の予算取得です。取得は保証されません。macOSアプリで予算の追加情報を有効にし、ブラウザのセッションとトークンのアカウントを一致させてください。利用枠の取得にCookieは不要です。";
+"In the macOS app, select manual cookie source and supply the matching GitHub Cookie header." = "macOSアプリで手動のCookieソースを選び、対応するGitHubのCookieヘッダーを指定してください。";
+"Sign in to GitHub in a supported browser and select automatic cookie import in the macOS app." = "対応ブラウザでGitHubにサインインし、macOSアプリでCookieの自動インポートを選択してください。";
+"Use an organization Admin API key for organization costs and usage. Project/service-account keys cannot read those endpoints." = "組織のコストと使用量には、組織のAdmin APIキーを使用してください。プロジェクトやサービスアカウントのキーではこれらのエンドポイントを読み取れません。";
+"A normal API key supports only best-effort legacy balance fallback, not organization usage. Configured keys with project scoping do not use that fallback." = "通常のAPIキーでは、従来の残高を代替手段として取得できる場合があります。組織の使用量には対応しません。プロジェクト範囲を設定したキーでは、この代替手段は使われません。";
+"Supply a key, HTTPS resource endpoint, and deployment name. API version is optional. A usage refresh sends a potentially billable validation request, not a usage-history query." = "キー、HTTPSリソースエンドポイント、デプロイ名を指定してください。APIバージョンは任意です。更新では使用履歴の照会ではなく、課金される可能性がある検証リクエストを送信します。";
+"Mistral session expired or invalid." = "Mistralのセッションが期限切れか無効です。";
+"The command reads a piped API key and saves it as a standalone key. A selected API token account overrides the standalone key." = "このコマンドはパイプで渡された API キーを読み取り、単独のキーとして保存します。選択された API トークンアカウントは、単独のキーより優先されます。";
+"Use an API key with user_read permission for subscription usage. The command saves a standalone key; a selected API key account takes priority." = "サブスクリプションの使用状況を取得するには、user_read 権限のある API キーを使用します。このコマンドは単独のキーを保存します。選択中の API キーアカウントが優先されます。";
+"Web" = "Web";
+"Credits per million tokens" = "100万トークンあたりのクレジット";
+"Paused during grace period" = "猶予期間中は一時停止";
+"Google Developer Program exposes the current monthly Cloud credit, not local token cost history." = "Google Developer Program は今月の Cloud クレジットを表示します。ローカルのトークン費用履歴ではありません。";
+"Paste a me.developers.google.com Cookie header from a signed-in Google account." = "ログイン済みの Google アカウントの me.developers.google.com Cookie ヘッダーを貼り付けてください。";
+"Billing account" = "請求先アカウント";
+"Granted" = "付与日";
+"Not applied" = "未適用";
+"%@ of %@ left" = "残り %@ / %@";
+"No Cloud credit found. Check your Google Developer Program benefits." = "Cloud クレジットが見つかりません。Google Developer Program の特典を確認してください。";
+"Google Developer Program" = "Google Developer Program";
+"Browser session" = "ブラウザセッション";
+"Google Developer Program is rate limiting requests. Try again later." = "Google Developer Program がリクエストの頻度を制限しています。後でもう一度お試しください。";
+"Google Developer Program request failed. Try refreshing later." = "Google Developer Program へのリクエストに失敗しました。後でもう一度更新してください。";
+"Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
+"Google session expired or invalid." = "Googleのセッションが期限切れか無効です。";
+"No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "Google Developer ProgramのセッションCookieが見つかりません。me.developers.google.com/benefits にサインインするか、Cookieヘッダーを貼り付けてください。";
+
+"Enterprise" = "Enterprise";
+"Personal credits" = "個人クレジット";
+"Standard remaining" = "Standard 残量";
+"Select remaining" = "Select 残量";
+"Remaining credits" = "残りのクレジット";
+"Notion Credits" = "Notion クレジット";
+"Notion did not provide usable personal AI allowances for this workspace. Check AI usage for the selected workspace in Notion, then refresh CodexBar again." = "Notion はこのワークスペースで利用できる個人 AI 利用枠を返しませんでした。Notion で選択したワークスペースの AI 使用量を確認してから、CodexBar を再度更新してください。";
+"Select" = "Select";
+"TrustedRouter" = "TrustedRouter";
+"Show TrustedRouter usage" = "TrustedRouter の使用状況を表示";
+"TrustedRouter is rate limiting requests. Try again later." = "TrustedRouter がリクエストの頻度を制限しています。後でもう一度お試しください。";
+"TrustedRouter request failed. Try refreshing later." = "TrustedRouter へのリクエストに失敗しました。後でもう一度更新してください。";
+"TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
+"MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
+"China mainland" = "中国本土";
+"Singapore" = "シンガポール";
+"MiMo is rate limiting requests. Try again later." = "MiMo がリクエストの頻度を制限しています。後でもう一度お試しください。";
+"MiMo request failed. Try refreshing later." = "MiMo へのリクエストに失敗しました。後でもう一度更新してください。";
+"Skip cost refresh" = "コストの更新をスキップ";

@@ -1,4 +1,5 @@
 /* English localization for CodexBar (base/fallback) */
+"Copilot subscription ended" = "Copilot subscription ended";
 
 "+ %d more" = "+ %d more";
 "Conversations (%@)" = "Conversations (%@)";
@@ -7,7 +8,7 @@
 "ollama_browser_cookie_decryption_denied" = "%@ cookie decryption was declined in Keychain; retry with a manual refresh.";
 "ollama_browser_cookie_decryption_disabled" = "%@ cookie decryption is disabled in CodexBar; enable Keychain access and refresh.";
 "claude_oauth_keychain_access_disabled" = "Keychain access is disabled, so CodexBar can't read Claude's sign-in.";
-"claude_oauth_keychain_access_revoked" = "Claude Keychain access was revoked by Claude Code's token rotation. Click Refresh to re-grant access, or switch Claude Usage source to CLI/Web.";
+"claude_oauth_keychain_access_revoked" = "Claude OAuth credentials are currently unavailable to CodexBar. Click Refresh to retry access, or switch Claude Usage source to CLI/Web.";
 "claude_showing_last_known_usage" = "Showing last-known usage captured %@.";
 "claude_limited_usage_detail" = "Limited usage detail";
 
@@ -128,7 +129,7 @@
 "Local token history is unavailable or incomplete." = "Local token history is unavailable or incomplete.";
 "Could not add Codex account" = "Could not add Codex account";
 "Could not open Terminal for Gemini" = "Could not open Terminal for Gemini";
-"Could not start claude /login" = "Could not start claude /login";
+"Claude OAuth credentials read failed: CodexBar's Claude OAuth cache is temporarily unavailable in macOS Keychain. Check that the login keychain is unlocked in Keychain Access, then retry Refresh." = "Claude OAuth credentials read failed: CodexBar's Claude OAuth cache is temporarily unavailable in macOS Keychain. Check that the login keychain is unlocked in Keychain Access, then retry Refresh.";
 "Could not start codex login" = "Could not start codex login";
 "Could not switch system account" = "Could not switch system account";
 "Credits" = "Credits";
@@ -142,6 +143,7 @@
 "Show less" = "Show less";
 "Workspace" = "Workspace";
 "Credits history" = "Credits history";
+"Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser." = "Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser.";
 "Cursor login failed" = "Cursor login failed";
 "Custom" = "Custom";
 "Custom Path" = "Custom Path";
@@ -332,6 +334,7 @@
 "Store multiple Abacus AI Cookie headers." = "Store multiple Abacus AI Cookie headers.";
 "Store multiple Augment Cookie headers." = "Store multiple Augment Cookie headers.";
 "Store multiple Cursor Cookie headers." = "Store multiple Cursor Cookie headers.";
+"Store multiple Command Code subscription sessions." = "Store multiple Command Code subscription sessions.";
 "Store multiple Factory Cookie headers." = "Store multiple Factory Cookie headers.";
 "Store multiple MiniMax Cookie headers." = "Store multiple MiniMax Cookie headers.";
 "Store multiple Mistral Cookie headers." = "Store multiple Mistral Cookie headers.";
@@ -609,7 +612,6 @@
 
 /* Display Pane */
 "menu_bar_style_title" = "Menu bar style";
-"menu_bar_style_subtitle" = "How the menu bar item is drawn.";
 "menu_bar_inactive_display_contrast_title" = "Improve visibility on inactive displays";
 "menu_bar_inactive_display_contrast_subtitle" = "Use high-contrast rendering to keep the icon and metric readable on other displays.";
 "menu_bar_style_critters" = "Critters";
@@ -725,6 +727,8 @@
 "acknowledgements_authors" = "Authors";
 "acknowledgements_license" = "License";
 "check_updates_auto" = "Check for updates automatically";
+"install_updates_auto" = "Download and install updates automatically";
+"install_updates_auto_subtitle" = "When off, you're asked before a new version is installed.";
 "update_channel" = "Update channel";
 "check_for_updates" = "Check for Updates…";
 "updates_unavailable" = "Updates unavailable in this build.";
@@ -1045,11 +1049,8 @@
 "Today cash" = "Today cash";
 "DeepSeek 30 day token usage trend" = "DeepSeek 30 day token usage trend";
 "DeepSeek this month token usage trend" = "DeepSeek this month token usage trend";
-"Chrome profile" = "Chrome profile";
 "Choose which signed-in DeepSeek Platform session supplies detailed usage." = "Choose which signed-in DeepSeek Platform session supplies detailed usage.";
 "Detailed usage unavailable." = "Detailed usage unavailable.";
-"Sign in to DeepSeek Platform in Chrome for detailed usage." = "Sign in to DeepSeek Platform in Chrome for detailed usage.";
-"Select a DeepSeek Chrome profile in Settings." = "Select a DeepSeek Chrome profile in Settings.";
 "Select profile…" = "Select profile…";
 "cache-hit input" = "cache-hit input";
 "cache-miss input" = "cache-miss input";
@@ -1223,6 +1224,7 @@
 "Password" = "Password";
 "%@ authentication is disabled." = "%@ authentication is disabled.";
 "%@ cookies are disabled." = "%@ cookies are disabled.";
+"%@ is unavailable. Edit the widget to choose a provider." = "%@ is unavailable. Edit the widget to choose a provider.";
 "%@ web API access is disabled." = "%@ web API access is disabled.";
 "Disable %@ dashboard cookie usage." = "Disable %@ dashboard cookie usage.";
 "Keychain access is disabled in Advanced, so browser cookie import is unavailable." = "Keychain access is disabled in Advanced, so browser cookie import is unavailable.";
@@ -1288,7 +1290,6 @@
 "Windsurf session JSON bundle" = "Windsurf session JSON bundle";
 "Workspace ID" = "Workspace ID";
 "Your StepFun platform password. Used to login and obtain a session token." = "Your StepFun platform password. Used to login and obtain a session token.";
-"claude /login exited with status %d." = "claude /login exited with status %d.";
 "codex login exited with status %d." = "codex login exited with status %d.";
 "Cookie: …\n\nor paste a cURL capture from the Abacus AI dashboard" = "Cookie: …\n\nor paste a cURL capture from the Abacus AI dashboard";
 "Cookie: …\n\nor paste the __Secure-next-auth.session-token value" = "Cookie: …\n\nor paste the __Secure-next-auth.session-token value";
@@ -1296,7 +1297,8 @@
 "session_id=...\n\nor paste just the session_id value" = "session_id=...\n\nor paste just the session_id value";
 "Clear" = "Clear";
 "No matching providers" = "No matching providers";
-"Search providers" = "Search providers";
+"No matching settings or providers" = "No matching settings or providers";
+"Search settings" = "Search settings";
 
 "language_vietnamese" = "Vietnamese";
 "language_indonesian" = "Bahasa Indonesia";
@@ -1422,6 +1424,7 @@
 /* Menu bar layout editor */
 "menu_bar_layout_title" = "Layout";
 "menu_bar_layout_footer" = "Drag tokens to arrange the menu bar. Click a token to append it; select a placed token and press Delete to remove it.";
+"menu_bar_layout_footer_requires_icon_and_percent" = "Layout applies only to the “%@” menu bar style. Choose that style above to edit it.";
 "menu_bar_layout_group_identity" = "Identity";
 "menu_bar_layout_group_usage" = "Usage";
 "menu_bar_layout_group_time" = "Time";
@@ -1593,7 +1596,7 @@
 "mobile_sync_status_syncing" = "Syncing…";
 "mobile_sync_status_syncing_elapsed_format" = "Syncing — %@ · %ds";
 "mobile_sync_status_syncing_phase_format" = "Syncing — %@…";
-"mobile_toggle_mock_subtitle" = "Pushes 121 stable mock snapshots across 111 provider IDs on every sync, including multi-account, sub2api, Wayfinder, and unknown-provider fallback cases. Mock emails use the `.test` TLD so iPhone shows a MOCK badge. Turning this off lets CloudKit remove the mock records within about one sync cycle. Off by default.";
+"mobile_toggle_mock_subtitle" = "Pushes 130 stable mock snapshots across 120 provider IDs on every sync, including multi-account, sub2api, Wayfinder, and unknown-provider fallback cases. Mock emails use the `.test` TLD so iPhone shows a MOCK badge. Turning this off lets CloudKit remove the mock records within about one sync cycle. Off by default.";
 "mobile_toggle_mock_title" = "Inject mock provider data";
 "mobile_toggle_push_subtitle" = "When a session quota is depleted or restored, send a visible alert push to the iOS companion app via iCloud. This is independent of Mac local notifications — you can keep Mac quiet but still get alerts on your iPhone.";
 "mobile_toggle_push_title" = "Push notifications to iOS";
@@ -1835,7 +1838,7 @@
 "Automatic imports longcat.chat cookies from your browser." = "Automatic imports longcat.chat cookies from your browser.";
 "Automatically imports browser cookies for budget extras." = "Automatically imports browser cookies for budget extras.";
 "Automatically imports browser cookies for github.com budget extras." = "Automatically imports browser cookies for github.com budget extras.";
-"Automatically imports the app.devin.ai session from Chromium browsers." = "Automatically imports the app.devin.ai session from Chromium browsers.";
+"Automatically imports the app.devin.ai session from the Devin app or Chromium browsers." = "Automatically imports the app.devin.ai session from the Devin app or Chromium browsers.";
 "Automatically imports the browser session cookie." = "Automatically imports the browser session cookie.";
 "Automatically signs in using your ZoomMate session cookies from Chrome." = "Automatically signs in using your ZoomMate session cookies from Chrome.";
 "BY USAGE" = "BY USAGE";
@@ -1890,6 +1893,7 @@
 "Details for %@" = "Details for %@";
 "EST. %@" = "EST. %@";
 "Enable Antigravity provider" = "Enable Antigravity provider";
+"Enable a provider in CodexBar → Settings → Providers." = "Enable a provider in CodexBar → Settings → Providers.";
 "Enable account widgets in CodexBar → Settings → Menu → Widgets. Then edit this widget to choose an account." = "Enable account widgets in CodexBar → Settings → Menu → Widgets. Then edit this widget to choose an account.";
 "Error: %@" = "Error: %@";
 "Examples: alt+cmd+2, shift+right. Refresh (cmd+r), Settings (cmd+,) and Quit (cmd+q) are reserved." = "Examples: alt+cmd+2, shift+right. Refresh (cmd+r), Settings (cmd+,) and Quit (cmd+q) are reserved.";
@@ -2104,10 +2108,7 @@
 "Top models:" = "Top models:";
 "Two quota burn-down charts in one tile." = "Two quota burn-down charts in one tile.";
 "Usage & spend come from your console.groq.com browser session automatically. An API key is optional and only adds Enterprise Prometheus metrics." = "Usage & spend come from your console.groq.com browser session automatically. An API key is optional and only adds Enterprise Prometheus metrics.";
-"Usage data appears after a refresh." = "Usage data appears after a refresh.";
-"Usage data will appear once the app refreshes." = "Usage data will appear once the app refreshes.";
 "Usage history chart with recent totals." = "Usage history chart with recent totals.";
-"Usage history will appear after a refresh." = "Usage history will appear after a refresh.";
 "Usage limit" = "Usage limit";
 "Usage limits and reset countdowns for one saved account." = "Usage limits and reset countdowns for one saved account.";
 "Usage widget with a provider switcher." = "Usage widget with a provider switcher.";
@@ -2205,6 +2206,8 @@
 "Poe usage history is unavailable." = "Poe usage history is unavailable.";
 "Stored in ~/.codexbar/config.json. Get your key from poe.com/api/keys." = "Stored in ~/.codexbar/config.json. Get your key from poe.com/api/keys.";
 "Billing" = "Billing";
+"Invoice billing" = "Invoice billing";
+"Prepaid" = "Prepaid";
 "Rate limit" = "Rate limit";
 "Billing and rate-limit data from the v0 Platform API" = "Billing and rate-limit data from the v0 Platform API";
 "v0 cost history is not available via the Platform API." = "v0 cost history is not available via the Platform API.";
@@ -2451,6 +2454,7 @@
 "Core Monthly" = "Core Monthly";
 "Bobcoin usage" = "Bobcoin usage";
 "Code 7-day" = "Code 7-day";
+"Other features" = "Other features";
 "Quota services" = "Quota services";
 "Billing history" = "Billing history";
 "Renews" = "Renews";
@@ -2556,7 +2560,7 @@
 "spend_performance_cache_help" = "Cached input divided by total input across eligible turns. Weighted by input tokens, with sample coverage shown.";
 "spend_performance_metric_help" = "About these observations";
 "merged_icon_source_title" = "Combined icon source";
-"merged_icon_source_subtitle" = "Choose which provider the collapsed combined icon shows.";
+"merged_icon_source_subtitle" = "Highest usage compares quotas only. For providers without quotas, use Current selection.";
 "merged_icon_source_current_selection" = "Current selection";
 "merged_icon_source_highest_usage" = "Highest usage";
 "merged_icon_source_frontmost_app" = "Frontmost provider app";
@@ -2659,7 +2663,7 @@
 "Also restores the provider order in the menu bar. Can be undone." = "Also restores the provider order in the menu bar. Can be undone.";
 "Local Codex details; excluded from combined totals." = "Local Codex details; excluded from combined totals.";
 
-"Auto uses an API key when configured, otherwise browser cookies." = "Auto uses an API key when configured, otherwise browser cookies.";
+"Auto uses the active saved session, otherwise an API key or browser cookies." = "Auto uses the active saved session, otherwise an API key or browser cookies.";
 "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY." = "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY.";
 /* OpenAI Live Usage */
 "%@ tokens · %@ requests" = "%@ tokens · %@ requests";
@@ -2793,3 +2797,171 @@
 "Leave blank to keep the saved credential." = "Leave blank to keep the saved credential.";
 
 "No personal budget configured" = "No personal budget configured";
+
+"monthly_daily_target_format" = "≈ %@ / day to last until reset";
+
+"Trae CN" = "Trae CN";
+"Show Trae CN usage" = "Show Trae CN usage";
+"Sign in to Trae CN at trae.cn, then refresh CodexBar." = "Sign in to Trae CN at trae.cn, then refresh CodexBar.";
+"Trae CN usage response format changed." = "Trae CN usage response format changed.";
+"Trae CN request failed. Try refreshing later." = "Trae CN request failed. Try refreshing later.";
+"Use --provider copilot." = "Use --provider copilot.";
+"Config changed during login. Please try again." = "Config changed during login. Please try again.";
+
+// Session usage browser
+"Search sessions" = "Search sessions";
+"No matching sessions" = "No matching sessions";
+"Select a session" = "Select a session";
+"Cached input is included in input; reasoning is included in output." = "Cached input is included in input; reasoning is included in output.";
+"Recent activity" = "Recent activity";
+"Sort by" = "Sort by";
+"Ascending" = "Ascending";
+"Descending" = "Descending";
+"Each turn includes its recorded model calls within this period. Messages sharing a turn cannot be priced separately." = "Each turn includes its recorded model calls within this period. Messages sharing a turn cannot be priced separately.";
+"No turn-level usage records are available." = "No turn-level usage records are available.";
+"Unattributed usage" = "Unattributed usage";
+"Turn %d" = "Turn %d";
+"Model requests" = "Model requests";
+"Tool activity has no separate recorded token or monetary cost." = "Tool activity has no separate recorded token or monetary cost.";
+"Request %d" = "Request %d";
+
+"Request details exceed the limit." = "Request details exceed the limit.";
+
+"Request details are unavailable. Refresh usage and try again." = "Request details are unavailable. Refresh usage and try again.";
+"Primary" = "Primary";
+"Secondary" = "Secondary";
+"Tertiary" = "Tertiary";
+
+/* Chatbox AI */
+"Chatbox AI" = "Chatbox AI";
+"Show Chatbox AI usage" = "Show Chatbox AI usage";
+"Chatbox AI license key is invalid. Update it in Settings." = "Chatbox AI license key is invalid. Update it in Settings.";
+"Chatbox AI denied access. Check your license." = "Chatbox AI denied access. Check your license.";
+"Chatbox AI is rate limiting requests. Try again later." = "Chatbox AI is rate limiting requests. Try again later.";
+"Chatbox AI request failed. Try refreshing later." = "Chatbox AI request failed. Try refreshing later.";
+"Chatbox AI returned an unrecognized response. Update CodexBar and try again." = "Chatbox AI returned an unrecognized response. Update CodexBar and try again.";
+
+/* abliteration.ai */
+"abliteration.ai" = "abliteration.ai";
+"Show abliteration.ai usage" = "Show abliteration.ai usage";
+"abliteration.ai is rate limiting requests. Try again later." = "abliteration.ai is rate limiting requests. Try again later.";
+"abliteration.ai request failed. Try refreshing later." = "abliteration.ai request failed. Try refreshing later.";
+"abliteration.ai returned an unrecognized response. Update CodexBar and try again." = "abliteration.ai returned an unrecognized response. Update CodexBar and try again.";
+"Check your API key in Settings." = "Check your API key in Settings.";
+"Kimi Code" = "Kimi Code";
+
+"OpenCode local history" = "OpenCode local history";
+
+"Show this Mac's recorded OpenCode usage in Codex history. Off by default; scoped or alternate CODEX_HOME locations always stay excluded." = "Show this Mac's recorded OpenCode usage in Codex history. Off by default; scoped or alternate CODEX_HOME locations always stay excluded.";
+
+"codex_reset_credit_expiry_notifications_title" = "Codex reset credit expiry";
+
+"codex_reset_credit_expiry_notifications_subtitle" = "Adds reminders on usage refresh 1 day and 1 hour before expiry.";
+/* OpenDesign */
+"OpenDesign" = "OpenDesign";
+"Show OpenDesign usage" = "Show OpenDesign usage";
+"Sign in to OpenDesign, then refresh CodexBar." = "Sign in to OpenDesign, then refresh CodexBar.";
+"OpenDesign usage response format changed." = "OpenDesign usage response format changed.";
+"OpenDesign billing access was denied." = "OpenDesign billing access was denied.";
+"OpenDesign request failed. Try again later." = "OpenDesign request failed. Try again later.";
+"OpenDesign subscription usage is unavailable for this workspace." = "OpenDesign subscription usage is unavailable for this workspace.";
+"upcoming_reset_notifications_title" = "Upcoming reset warnings";
+"upcoming_reset_notifications_subtitle" = "Warns for Codex before the weekly limit resets while quota is unused.";
+"upcoming_reset_notification_title" = "%1$@ %2$@ reset soon";
+"upcoming_reset_notification_body" = "%1$@ of the quota is still unused. It resets in %2$@ and unused quota is lost.";
+"upcoming_reset_notification_body_with_account" = "Account %1$@. %2$@ of the quota is still unused. It resets in %3$@ and unused quota is lost.";
+"Sign in to DeepSeek Platform in a Chromium-based browser for detailed usage." = "Sign in to DeepSeek Platform in a Chromium-based browser for detailed usage.";
+"Select a DeepSeek browser profile in Settings." = "Select a DeepSeek browser profile in Settings.";
+"menu_bar_layout_token_separator_glyph_accessibility" = "Separator %@";
+"menu_bar_layout_separator_pipe" = "Vertical bar";
+"menu_bar_layout_separator_slash" = "Slash";
+"menu_bar_layout_separator_hyphen" = "Hyphen";
+"menu_bar_layout_separator_bullet" = "Bullet";
+"menu_bar_layout_separator_diamond" = "Solid diamond";
+"menu_bar_layout_separator_hollowDiamond" = "Hollow diamond";
+"menu_bar_layout_separator_tilde" = "Tilde";
+"menu_bar_layout_separator_doubleBar" = "Double vertical bar";
+"Rename" = "Rename";
+"Rename account" = "Rename account";
+"Account name" = "Account name";
+"Leave blank to use the default name." = "Leave blank to use the default name.";
+"Rewards" = "Rewards";
+"Reward expiry" = "Reward expiry";
+"China (CNY) is the default. International accounts use https://api.siliconflow.com (USD)." = "China (CNY) is the default. International accounts use https://api.siliconflow.com (USD).";
+"https://api.siliconflow.cn" = "https://api.siliconflow.cn";
+"SiliconFlow API origin must be https://api.siliconflow.cn or https://api.siliconflow.com." = "SiliconFlow API origin must be https://api.siliconflow.cn or https://api.siliconflow.com.";
+"SiliconFlow refused the balance query. Check the balance in the SiliconFlow console." = "SiliconFlow refused the balance query. Check the balance in the SiliconFlow console.";
+
+"SiliconFlow" = "SiliconFlow";
+"Show SiliconFlow usage" = "Show SiliconFlow usage";
+"SiliconFlow is rate limiting requests. Try again later." = "SiliconFlow is rate limiting requests. Try again later.";
+"SiliconFlow request failed. Try refreshing later." = "SiliconFlow request failed. Try refreshing later.";
+"SiliconFlow returned an unrecognized response. Update CodexBar and try again." = "SiliconFlow returned an unrecognized response. Update CodexBar and try again.";
+"Sign in to cloud.siliconflow.cn in your browser, then refresh CodexBar." = "Sign in to cloud.siliconflow.cn in your browser, then refresh CodexBar.";
+"The SiliconFlow China balance API was retired. Switch SiliconFlow to Web and sign in to cloud.siliconflow.cn." = "The SiliconFlow China balance API was retired. Switch SiliconFlow to Web and sign in to cloud.siliconflow.cn.";
+"SiliconFlow denied access to the console balance (HTTP 403). Open cloud.siliconflow.cn, check that this account can view billing, then refresh." = "SiliconFlow denied access to the console balance (HTTP 403). Open cloud.siliconflow.cn, check that this account can view billing, then refresh.";
+"Claude Platform session validated and saved." = "Claude Platform session validated and saved.";
+"Use %@ or %@." = "Use %@ or %@.";
+"Sign in at %@. Supply its Cookie header containing sessionKey privately to %@. Then run %@." = "Sign in at %@. Supply its Cookie header containing sessionKey privately to %@. Then run %@.";
+"Read cookie header from stdin" = "Read cookie header from stdin";
+"User-Agent" = "User-Agent";
+"Optional. Paste the User-Agent value from the same request as the Cookie." = "Optional. Paste the User-Agent value from the same request as the Cookie.";
+"Paste the WorkBuddy User-Agent as a single request header value." = "Paste the WorkBuddy User-Agent as a single request header value.";
+"TypeSafe billing overview could not be read. Open https://console.typesafe.ai/billing to check access; if the page opens, report the integration failure." = "TypeSafe billing overview could not be read. Open https://console.typesafe.ai/billing to check access; if the page opens, report the integration failure.";
+"No TypeSafe session cookies found. Sign in at console.typesafe.ai/billing or paste a Cookie header." = "No TypeSafe session cookies found. Sign in at console.typesafe.ai/billing or paste a Cookie header.";
+
+"Tripo" = "Tripo";
+"Show Tripo usage" = "Show Tripo usage";
+"Tripo is rate limiting requests. Try again later." = "Tripo is rate limiting requests. Try again later.";
+"Tripo request failed. Try refreshing later." = "Tripo request failed. Try refreshing later.";
+"Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo returned an unrecognized response. Update CodexBar and try again.";
+
+/* Provider setup guidance. */
+"Authorize GitHub's device code to save a Copilot token account." = "Authorize GitHub's device code to save a Copilot token account.";
+"Supply a GitHub token accepted by the Copilot usage API." = "Supply a GitHub token accepted by the Copilot usage API.";
+"Optional, best-effort budgets for public github.com only. Enable Budget extras in the macOS app; the browser session must match the token account. Quota usage does not need cookies." = "Optional, best-effort budgets for public github.com only. Enable Budget extras in the macOS app; the browser session must match the token account. Quota usage does not need cookies.";
+"In the macOS app, select manual cookie source and supply the matching GitHub Cookie header." = "In the macOS app, select manual cookie source and supply the matching GitHub Cookie header.";
+"Sign in to GitHub in a supported browser and select automatic cookie import in the macOS app." = "Sign in to GitHub in a supported browser and select automatic cookie import in the macOS app.";
+"Use an organization Admin API key for organization costs and usage. Project/service-account keys cannot read those endpoints." = "Use an organization Admin API key for organization costs and usage. Project/service-account keys cannot read those endpoints.";
+"A normal API key supports only best-effort legacy balance fallback, not organization usage. Configured keys with project scoping do not use that fallback." = "A normal API key supports only best-effort legacy balance fallback, not organization usage. Configured keys with project scoping do not use that fallback.";
+"Supply a key, HTTPS resource endpoint, and deployment name. API version is optional. A usage refresh sends a potentially billable validation request, not a usage-history query." = "Supply a key, HTTPS resource endpoint, and deployment name. API version is optional. A usage refresh sends a potentially billable validation request, not a usage-history query.";
+"Mistral session expired or invalid." = "Mistral session expired or invalid.";
+"The command reads a piped API key and saves it as a standalone key. A selected API token account overrides the standalone key." = "The command reads a piped API key and saves it as a standalone key. A selected API token account overrides the standalone key.";
+"Use an API key with user_read permission for subscription usage. The command saves a standalone key; a selected API key account takes priority." = "Use an API key with user_read permission for subscription usage. The command saves a standalone key; a selected API key account takes priority.";
+"Web" = "Web";
+"Credits per million tokens" = "Credits per million tokens";
+"Paused during grace period" = "Paused during grace period";
+"Google Developer Program exposes the current monthly Cloud credit, not local token cost history." = "Google Developer Program exposes the current monthly Cloud credit, not local token cost history.";
+"Paste a me.developers.google.com Cookie header from a signed-in Google account." = "Paste a me.developers.google.com Cookie header from a signed-in Google account.";
+"Billing account" = "Billing account";
+"Granted" = "Granted";
+"Not applied" = "Not applied";
+"%@ of %@ left" = "%@ of %@ left";
+"No Cloud credit found. Check your Google Developer Program benefits." = "No Cloud credit found. Check your Google Developer Program benefits.";
+"Google Developer Program" = "Google Developer Program";
+"Browser session" = "Browser session";
+"Google Developer Program is rate limiting requests. Try again later." = "Google Developer Program is rate limiting requests. Try again later.";
+"Google Developer Program request failed. Try refreshing later." = "Google Developer Program request failed. Try refreshing later.";
+"Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program returned an unrecognized response. Update CodexBar and try again.";
+"Google session expired or invalid." = "Google session expired or invalid.";
+"No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header.";
+
+"Enterprise" = "Enterprise";
+"Personal credits" = "Personal credits";
+"Standard remaining" = "Standard remaining";
+"Select remaining" = "Select remaining";
+"Remaining credits" = "Remaining credits";
+"Notion Credits" = "Notion Credits";
+"Notion did not provide usable personal AI allowances for this workspace. Check AI usage for the selected workspace in Notion, then refresh CodexBar again." = "Notion did not provide usable personal AI allowances for this workspace. Check AI usage for the selected workspace in Notion, then refresh CodexBar again.";
+"Select" = "Select";
+"TrustedRouter" = "TrustedRouter";
+"Show TrustedRouter usage" = "Show TrustedRouter usage";
+"TrustedRouter is rate limiting requests. Try again later." = "TrustedRouter is rate limiting requests. Try again later.";
+"TrustedRouter request failed. Try refreshing later." = "TrustedRouter request failed. Try refreshing later.";
+"TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter returned an unrecognized response. Update CodexBar and try again.";
+"MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo returned an unrecognized response. Update CodexBar and try again.";
+"China mainland" = "China mainland";
+"Singapore" = "Singapore";
+"MiMo is rate limiting requests. Try again later." = "MiMo is rate limiting requests. Try again later.";
+"MiMo request failed. Try refreshing later." = "MiMo request failed. Try refreshing later.";
+"Skip cost refresh" = "Skip cost refresh";

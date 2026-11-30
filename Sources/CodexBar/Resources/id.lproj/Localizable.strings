@@ -1,4 +1,5 @@
 /* Indonesian localization for CodexBar */
+"Copilot subscription ended" = "Langganan Copilot telah berakhir";
 
 /* iCloud Sync */
 "+ %d more" = "+ %d lainnya";
@@ -151,7 +152,7 @@
 "Local token history is unavailable or incomplete." = "Riwayat token lokal tidak tersedia atau tidak lengkap.";
 "Could not add Codex account" = "Tidak dapat menambahkan akun Codex";
 "Could not open Terminal for Gemini" = "Tidak dapat membuka Terminal untuk Gemini";
-"Could not start claude /login" = "Tidak dapat memulai claude /login";
+"Claude OAuth credentials read failed: CodexBar's Claude OAuth cache is temporarily unavailable in macOS Keychain. Check that the login keychain is unlocked in Keychain Access, then retry Refresh." = "Gagal membaca kredensial Claude OAuth: cache Claude OAuth CodexBar untuk sementara tidak tersedia di Rantai Kunci macOS. Pastikan rantai kunci masuk sudah dibuka di Akses Rantai Kunci, lalu coba segarkan lagi.";
 "Could not start codex login" = "Tidak dapat memulai codex login";
 "Could not switch system account" = "Tidak dapat beralih akun sistem";
 "Credits" = "Kredit";
@@ -160,6 +161,7 @@
 "Individual credits" = "Kredit individual";
 "Workspace" = "Ruang kerja";
 "Credits history" = "Riwayat kredit";
+"Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser." = "Sesi aplikasi Cursor telah kedaluwarsa — buka Cursor untuk masuk kembali, atau masuk ke cursor.com di browser Anda.";
 "Cursor login failed" = "Login Cursor gagal";
 "Custom" = "Kustom";
 "Custom Path" = "Path Kustom";
@@ -629,7 +631,6 @@
 
 /* Display Pane */
 "menu_bar_style_title" = "Gaya menu bar";
-"menu_bar_style_subtitle" = "Cara item menu bar digambar.";
 "menu_bar_inactive_display_contrast_title" = "Tingkatkan visibilitas di layar tidak aktif";
 "menu_bar_inactive_display_contrast_subtitle" = "Gunakan rendering kontras tinggi agar ikon dan metrik tetap terbaca di layar lain.";
 "menu_bar_style_critters" = "Critter";
@@ -743,6 +744,8 @@
 "acknowledgements_authors" = "Penulis";
 "acknowledgements_license" = "Lisensi";
 "check_updates_auto" = "Periksa pembaruan secara otomatis";
+"install_updates_auto" = "Unduh dan instal pembaruan secara otomatis";
+"install_updates_auto_subtitle" = "Jika nonaktif, Anda akan ditanya sebelum versi baru diinstal.";
 "update_channel" = "Saluran Pembaruan";
 "check_for_updates" = "Periksa Pembaruan…";
 "updates_unavailable" = "Pembaruan tidak tersedia di build ini.";
@@ -1063,11 +1066,8 @@
 "Today cash" = "Kas hari ini";
 "DeepSeek 30 day token usage trend" = "Tren penggunaan token 30 hari DeepSeek";
 "DeepSeek this month token usage trend" = "Tren penggunaan token DeepSeek bulan ini";
-"Chrome profile" = "Profil Chrome";
 "Choose which signed-in DeepSeek Platform session supplies detailed usage." = "Pilih sesi DeepSeek Platform yang telah masuk untuk menyediakan rincian penggunaan.";
 "Detailed usage unavailable." = "Rincian penggunaan tidak tersedia.";
-"Sign in to DeepSeek Platform in Chrome for detailed usage." = "Masuk ke DeepSeek Platform di Chrome untuk melihat rincian penggunaan.";
-"Select a DeepSeek Chrome profile in Settings." = "Pilih profil Chrome DeepSeek di Pengaturan.";
 "Select profile…" = "Pilih profil…";
 "cache-hit input" = "input cache-hit";
 "cache-miss input" = "input cache-miss";
@@ -1242,6 +1242,7 @@
 "Password" = "Kata sandi";
 "%@ authentication is disabled." = "Autentikasi %@ dinonaktifkan.";
 "%@ cookies are disabled." = "Cookie %@ dinonaktifkan.";
+"%@ is unavailable. Edit the widget to choose a provider." = "%@ tidak tersedia. Edit widget untuk memilih penyedia.";
 "%@ web API access is disabled." = "Akses web API %@ dinonaktifkan.";
 "Disable %@ dashboard cookie usage." = "Nonaktifkan penggunaan cookie dasbor %@.";
 "Keychain access is disabled in Advanced, so browser cookie import is unavailable." = "Akses Keychain dinonaktifkan di Lanjutan, jadi impor cookie browser tidak tersedia.";
@@ -1307,7 +1308,6 @@
 "Windsurf session JSON bundle" = "Bundel JSON sesi Windsurf";
 "Workspace ID" = "ID Workspace";
 "Your StepFun platform password. Used to login and obtain a session token." = "Kata sandi platform StepFun Anda. Digunakan untuk login dan mendapatkan token sesi.";
-"claude /login exited with status %d." = "claude /login keluar dengan status %d.";
 "codex login exited with status %d." = "codex login keluar dengan status %d.";
 "Cookie: …\n\nor paste a cURL capture from the Abacus AI dashboard" = "Cookie: …\n\natau tempel tangkapan cURL dari dasbor Abacus AI";
 "Cookie: …\n\nor paste the __Secure-next-auth.session-token value" = "Cookie: …\n\natau tempel nilai __Secure-next-auth.session-token";
@@ -1315,7 +1315,8 @@
 "session_id=...\n\nor paste just the session_id value" = "session_id=...\n\natau tempel hanya nilai session_id";
 "Clear" = "Hapus";
 "No matching providers" = "Tidak ada penyedia cocok";
-"Search providers" = "Cari penyedia";
+"No matching settings or providers" = "Tidak ada pengaturan atau penyedia yang cocok";
+"Search settings" = "Cari pengaturan";
 
 "Request quota: %@ / %@" = "Kuota permintaan: %@ / %@";
 "language_arabic" = "العربية";
@@ -1415,6 +1416,7 @@
 /* Menu bar layout editor */
 "menu_bar_layout_title" = "Tata letak";
 "menu_bar_layout_footer" = "Seret token untuk mengatur bar menu. Klik token untuk menambahkannya; pilih token yang sudah ditempatkan lalu tekan Delete untuk menghapusnya.";
+"menu_bar_layout_footer_requires_icon_and_percent" = "Tata letak hanya berlaku untuk gaya menu bar “%@”. Pilih gaya tersebut di atas untuk mengeditnya.";
 "menu_bar_layout_group_identity" = "Identitas";
 "menu_bar_layout_group_usage" = "Penggunaan";
 "menu_bar_layout_group_time" = "Waktu";
@@ -1563,7 +1565,7 @@
 "mobile_sync_status_syncing" = "Menyinkronkan…";
 "mobile_sync_status_syncing_elapsed_format" = "Menyinkronkan — %@ · %d dtk";
 "mobile_sync_status_syncing_phase_format" = "Menyinkronkan — %@";
-"mobile_toggle_mock_subtitle" = "Mendorong 121 snapshot tiruan stabil untuk 111 ID penyedia pada setiap sinkronisasi, termasuk kasus multiakun, sub2api, Wayfinder, dan fallback penyedia yang tidak dikenal. Email tiruan menggunakan TLD `.test` agar iPhone menampilkan lencana MOCK. Menonaktifkannya memungkinkan CloudKit menghapus rekaman tiruan dalam sekitar satu siklus sinkronisasi. Nonaktif secara default.";
+"mobile_toggle_mock_subtitle" = "Mendorong 125 snapshot tiruan stabil untuk 115 ID penyedia pada setiap sinkronisasi, termasuk kasus multiakun, sub2api, Wayfinder, dan fallback penyedia yang tidak dikenal. Email tiruan menggunakan TLD `.test` agar iPhone menampilkan lencana MOCK. Menonaktifkannya memungkinkan CloudKit menghapus rekaman tiruan dalam sekitar satu siklus sinkronisasi. Nonaktif secara default.";
 "mobile_toggle_mock_title" = "Suntikkan data penyedia tiruan";
 "mobile_toggle_push_subtitle" = "Saat kuota sesi habis atau dipulihkan, kirim peringatan push yang terlihat ke aplikasi pendamping iOS melalui iCloud. Ini terpisah dari notifikasi lokal Mac — Anda dapat membisukan Mac tetapi tetap menerima peringatan di iPhone.";
 "mobile_toggle_push_title" = "Notifikasi push ke iOS";
@@ -1646,7 +1648,7 @@
 "7-day usage" = "Penggunaan 7 hari";
 "Total usage" = "Total penggunaan";
 "claude_oauth_keychain_access_disabled" = "Akses Keychain dinonaktifkan, sehingga CodexBar tidak dapat membaca informasi masuk Claude.";
-"claude_oauth_keychain_access_revoked" = "Akses Rantai Kunci Claude dicabut akibat rotasi token Claude Code. Klik Segarkan untuk memberikan akses lagi, atau ubah sumber penggunaan Claude ke CLI/Web.";
+"claude_oauth_keychain_access_revoked" = "Kredensial OAuth Claude saat ini tidak dapat diakses oleh CodexBar. Klik Segarkan untuk mencoba mengaksesnya lagi, atau ubah sumber penggunaan Claude ke CLI/Web.";
 "claude_showing_last_known_usage" = "Menampilkan penggunaan terakhir yang diketahui, diambil %@.";
 "claude_limited_usage_detail" = "Rincian penggunaan terbatas";
 /* Spend dashboard cost analysis */
@@ -1833,7 +1835,7 @@
 "Automatic imports longcat.chat cookies from your browser." = "Impor otomatis longcat.chat cookies dari browser Anda.";
 "Automatically imports browser cookies for budget extras." = "Secara otomatis mengimpor browser cookies untuk tambahan anggaran.";
 "Automatically imports browser cookies for github.com budget extras." = "Secara otomatis mengimpor browser cookies untuk tambahan anggaran github.com.";
-"Automatically imports the app.devin.ai session from Chromium browsers." = "Secara otomatis mengimpor sesi app.devin.ai dari browser Chromium.";
+"Automatically imports the app.devin.ai session from the Devin app or Chromium browsers." = "Secara otomatis mengimpor sesi app.devin.ai dari aplikasi Devin atau browser Chromium.";
 "Automatically imports the browser session cookie." = "Secara otomatis mengimpor sesi browser cookie.";
 "Automatically signs in using your ZoomMate session cookies from Chrome." = "Masuk secara otomatis menggunakan sesi ZoomMate Anda cookies dari Chrome.";
 "BY USAGE" = "Diberi peringkat berdasarkan penggunaan";
@@ -1888,6 +1890,7 @@
 "Details for %@" = "Detail untuk %@";
 "EST. %@" = "Perkiraan %@";
 "Enable Antigravity provider" = "Aktifkan penyedia Antigravity";
+"Enable a provider in CodexBar → Settings → Providers." = "Aktifkan penyedia di CodexBar → Pengaturan → Penyedia.";
 "Enable account widgets in CodexBar → Settings → Menu → Widgets. Then edit this widget to choose an account." = "Aktifkan widget akun di CodexBar → Pengaturan → Menu → Widget. Kemudian edit widget ini untuk memilih akun.";
 "Error: %@" = "Kesalahan: %@";
 "Examples: alt+cmd+2, shift+right. Refresh (cmd+r), Settings (cmd+,) and Quit (cmd+q) are reserved." = "Contoh: alt+cmd+2, shift+right. Refresh (cmd+r), Pengaturan (cmd+,) dan Keluar (cmd+q) dicadangkan.";
@@ -2102,10 +2105,7 @@
 "Top models:" = "Model teratas:";
 "Two quota burn-down charts in one tile." = "Dua grafik burn-down Kuota dalam satu ubin.";
 "Usage & spend come from your console.groq.com browser session automatically. An API key is optional and only adds Enterprise Prometheus metrics." = "Penggunaan & pembelanjaan berasal dari sesi browser console.groq.com Anda secara otomatis. Kunci API bersifat opsional dan hanya menambahkan Enterprise Prometheus Metrik.";
-"Usage data appears after a refresh." = "Data penggunaan muncul setelah penyegaran.";
-"Usage data will appear once the app refreshes." = "Data penggunaan akan muncul setelah aplikasi disegarkan.";
 "Usage history chart with recent totals." = "Bagan riwayat penggunaan dengan total terkini.";
-"Usage history will appear after a refresh." = "Riwayat penggunaan akan muncul setelah penyegaran.";
 "Usage limit" = "Batas penggunaan";
 "Usage limits and reset countdowns for one saved account." = "Batas penggunaan dan setel ulang hitungan mundur untuk satu akun tersimpan.";
 "Usage widget with a provider switcher." = "Widget penggunaan dengan pengalih penyedia.";
@@ -2203,6 +2203,8 @@
 "Poe usage history is unavailable." = "Riwayat penggunaan Poe tidak tersedia.";
 "Stored in ~/.codexbar/config.json. Get your key from poe.com/api/keys." = "Disimpan di ~/.codexbar/config.json. Dapatkan kunci Anda dari poe.com/api/keys.";
 "Billing" = "Penagihan";
+"Invoice billing" = "Pembayaran dengan faktur";
+"Prepaid" = "Prabayar";
 "Rate limit" = "Batas frekuensi permintaan";
 "Billing and rate-limit data from the v0 Platform API" = "Data penagihan dan batas frekuensi permintaan dari Platform v0 API";
 "v0 cost history is not available via the Platform API." = "Riwayat biaya v0 tidak tersedia melalui Platform API.";
@@ -2449,6 +2451,7 @@
 "Core Monthly" = "Inti Bulanan";
 "Bobcoin usage" = "Penggunaan Bobcoin";
 "Code 7-day" = "Kode 7 hari Kuota";
+"Other features" = "Fitur lainnya";
 "Quota services" = "Layanan Kuota";
 "Billing history" = "Riwayat penagihan";
 "Renews" = "Memperbarui";
@@ -2554,7 +2557,7 @@
 "spend_performance_cache_help" = "Input yang di-cache dibagi total input dari giliran yang memenuhi syarat. Dibobot berdasarkan token input, dengan cakupan sampel ditampilkan.";
 "spend_performance_metric_help" = "Tentang pengamatan ini";
 "merged_icon_source_title" = "Sumber ikon gabungan";
-"merged_icon_source_subtitle" = "Pilih penyedia yang ditampilkan ikon gabungan saat diciutkan.";
+"merged_icon_source_subtitle" = "“Penggunaan tertinggi” hanya membandingkan kuota. Untuk penyedia tanpa kuota, gunakan “Pilihan saat ini”.";
 "merged_icon_source_current_selection" = "Pilihan saat ini";
 "merged_icon_source_highest_usage" = "Penggunaan tertinggi";
 "merged_icon_source_frontmost_app" = "Aplikasi penyedia di depan";
@@ -2658,7 +2661,6 @@
 "Also restores the provider order in the menu bar. Can be undone." = "Juga memulihkan urutan penyedia di bar menu. Dapat diurungkan.";
 "Local Codex details; excluded from combined totals." = "Detail Codex lokal; tidak termasuk dalam total gabungan.";
 
-"Auto uses an API key when configured, otherwise browser cookies." = "Auto uses an API key when configured, otherwise browser cookies.";
 "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY." = "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY.";
 /* OpenAI organization rate limits and live usage */
 "%@ tokens · %@ requests" = "%@ token · %@ permintaan";
@@ -2788,3 +2790,173 @@
 "Leave blank to keep the saved credential." = "Biarkan kosong untuk mempertahankan kredensial tersimpan.";
 
 "No personal budget configured" = "Belum ada anggaran pribadi yang dikonfigurasi";
+
+"monthly_daily_target_format" = "≈ %@ / hari agar cukup hingga reset";
+
+"Trae CN" = "Trae CN";
+"Show Trae CN usage" = "Tampilkan penggunaan Trae CN";
+"Sign in to Trae CN at trae.cn, then refresh CodexBar." = "Masuk ke Trae CN di trae.cn, lalu segarkan CodexBar.";
+"Trae CN usage response format changed." = "Format respons penggunaan Trae CN telah berubah.";
+"Trae CN request failed. Try refreshing later." = "Permintaan Trae CN gagal. Coba segarkan lagi nanti.";
+"Use --provider copilot." = "Gunakan --provider copilot.";
+"Config changed during login. Please try again." = "Konfigurasi berubah saat masuk. Silakan coba lagi.";
+
+// Session usage browser
+"Search sessions" = "Cari sesi";
+"No matching sessions" = "Tidak ada sesi yang cocok";
+"Select a session" = "Pilih sesi";
+"Cached input is included in input; reasoning is included in output." = "Input cache sudah termasuk dalam input; token penalaran sudah termasuk dalam output.";
+"Recent activity" = "Aktivitas terbaru";
+"Sort by" = "Urutkan berdasarkan";
+"Ascending" = "Menaik";
+"Descending" = "Menurun";
+"Each turn includes its recorded model calls within this period. Messages sharing a turn cannot be priced separately." = "Setiap giliran mencakup permintaan model yang tercatat dalam periode ini. Pesan dalam giliran yang sama tidak dapat dihitung biayanya secara terpisah.";
+"No turn-level usage records are available." = "Tidak ada catatan penggunaan per giliran.";
+"Unattributed usage" = "Penggunaan tanpa atribusi";
+"Turn %d" = "Giliran %d";
+"Model requests" = "Permintaan model";
+"Tool activity has no separate recorded token or monetary cost." = "Panggilan alat tidak memiliki biaya token atau uang yang tercatat secara terpisah.";
+"Request %d" = "Permintaan %d";
+
+"Request details exceed the limit." = "Detail permintaan melebihi batas.";
+
+"Request details are unavailable. Refresh usage and try again." = "Detail permintaan tidak tersedia. Muat ulang penggunaan dan coba lagi.";
+"Primary" = "Utama";
+"Secondary" = "Sekunder";
+"Tertiary" = "Tersier";
+
+/* Chatbox AI */
+"Chatbox AI" = "Chatbox AI";
+"Show Chatbox AI usage" = "Tampilkan penggunaan Chatbox AI";
+"Chatbox AI license key is invalid. Update it in Settings." = "Kunci lisensi Chatbox AI tidak valid. Perbarui di Pengaturan.";
+"Chatbox AI denied access. Check your license." = "Chatbox AI menolak akses. Periksa lisensi Anda.";
+"Chatbox AI is rate limiting requests. Try again later." = "Chatbox AI membatasi frekuensi permintaan. Coba lagi nanti.";
+"Chatbox AI request failed. Try refreshing later." = "Permintaan Chatbox AI gagal. Coba segarkan lagi nanti.";
+"Chatbox AI returned an unrecognized response. Update CodexBar and try again." = "Chatbox AI mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
+
+/* abliteration.ai */
+"abliteration.ai" = "abliteration.ai";
+"Show abliteration.ai usage" = "Tampilkan penggunaan abliteration.ai";
+"abliteration.ai is rate limiting requests. Try again later." = "abliteration.ai membatasi frekuensi permintaan. Coba lagi nanti.";
+"abliteration.ai request failed. Try refreshing later." = "Permintaan abliteration.ai gagal. Coba segarkan lagi nanti.";
+"abliteration.ai returned an unrecognized response. Update CodexBar and try again." = "abliteration.ai mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
+"Check your API key in Settings." = "Periksa kunci API Anda di Pengaturan.";
+"Kimi Code" = "Kimi Code";
+
+"OpenCode local history" = "Riwayat lokal OpenCode";
+
+"Show this Mac's recorded OpenCode usage in Codex history. Off by default; scoped or alternate CODEX_HOME locations always stay excluded." = "Menampilkan penggunaan OpenCode yang tercatat di Mac ini dalam riwayat Codex. Nonaktif secara bawaan; lokasi CODEX_HOME dengan cakupan terbatas atau lokasi alternatif selalu dikecualikan.";
+"Auto uses the active saved session, otherwise an API key or browser cookies." = "Otomatis menggunakan sesi tersimpan yang aktif, atau kunci API atau cookie browser jika tidak ada sesi yang aktif.";
+"Store multiple Command Code subscription sessions." = "Simpan beberapa sesi langganan Command Code.";
+
+"codex_reset_credit_expiry_notifications_title" = "Kedaluwarsa kredit reset Codex";
+
+"codex_reset_credit_expiry_notifications_subtitle" = "Menambahkan pengingat saat penggunaan diperbarui, 1 hari dan 1 jam sebelum kedaluwarsa.";
+/* OpenDesign */
+"OpenDesign" = "OpenDesign";
+"Show OpenDesign usage" = "Tampilkan penggunaan OpenDesign";
+"Sign in to OpenDesign, then refresh CodexBar." = "Masuk ke OpenDesign, lalu segarkan CodexBar.";
+"OpenDesign usage response format changed." = "Format respons penggunaan OpenDesign telah berubah.";
+"OpenDesign billing access was denied." = "Akses penagihan OpenDesign ditolak.";
+"OpenDesign request failed. Try again later." = "Permintaan OpenDesign gagal. Coba lagi nanti.";
+"OpenDesign subscription usage is unavailable for this workspace." = "Penggunaan langganan OpenDesign tidak tersedia untuk ruang kerja ini.";
+"upcoming_reset_notifications_title" = "Peringatan reset mendatang";
+"upcoming_reset_notifications_subtitle" = "Memperingatkan Codex sebelum batas mingguan direset selagi kuota masih ada yang belum terpakai.";
+"upcoming_reset_notification_title" = "Batas %2$@ %1$@ segera direset";
+"upcoming_reset_notification_body" = "%1$@ kuota masih belum terpakai. Batas direset dalam %2$@ dan kuota yang belum terpakai akan hilang.";
+"upcoming_reset_notification_body_with_account" = "Akun %1$@. %2$@ kuota masih belum terpakai. Batas direset dalam %3$@ dan kuota yang belum terpakai akan hilang.";
+"Sign in to DeepSeek Platform in a Chromium-based browser for detailed usage." = "Masuk ke DeepSeek Platform di browser berbasis Chromium untuk melihat rincian penggunaan.";
+"Select a DeepSeek browser profile in Settings." = "Pilih profil browser DeepSeek di Pengaturan.";
+"menu_bar_layout_token_separator_glyph_accessibility" = "Pemisah %@";
+"menu_bar_layout_separator_pipe" = "Garis vertikal";
+"menu_bar_layout_separator_slash" = "Garis miring";
+"menu_bar_layout_separator_hyphen" = "Tanda hubung";
+"menu_bar_layout_separator_bullet" = "Bulatan";
+"menu_bar_layout_separator_diamond" = "Wajik terisi";
+"menu_bar_layout_separator_hollowDiamond" = "Wajik kosong";
+"menu_bar_layout_separator_tilde" = "Tilde";
+"menu_bar_layout_separator_doubleBar" = "Garis vertikal ganda";
+"Rename" = "Ubah nama";
+"Rename account" = "Ubah nama akun";
+"Account name" = "Nama akun";
+"Leave blank to use the default name." = "Biarkan kosong untuk menggunakan nama bawaan.";
+"Rewards" = "Hadiah";
+"Reward expiry" = "Kedaluwarsa hadiah";
+"China (CNY) is the default. International accounts use https://api.siliconflow.com (USD)." = "Default adalah Tiongkok (CNY). Akun internasional memakai https://api.siliconflow.com (USD).";
+"https://api.siliconflow.cn" = "https://api.siliconflow.cn";
+"SiliconFlow API origin must be https://api.siliconflow.cn or https://api.siliconflow.com." = "Asal API SiliconFlow harus https://api.siliconflow.cn atau https://api.siliconflow.com.";
+"SiliconFlow refused the balance query. Check the balance in the SiliconFlow console." = "SiliconFlow menolak kueri saldo. Periksa saldo di konsol SiliconFlow.";
+
+"SiliconFlow" = "SiliconFlow";
+"Show SiliconFlow usage" = "Tampilkan penggunaan SiliconFlow";
+"SiliconFlow is rate limiting requests. Try again later." = "SiliconFlow membatasi frekuensi permintaan. Coba lagi nanti.";
+"SiliconFlow request failed. Try refreshing later." = "Permintaan SiliconFlow gagal. Coba segarkan lagi nanti.";
+"SiliconFlow returned an unrecognized response. Update CodexBar and try again." = "SiliconFlow mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
+"Sign in to cloud.siliconflow.cn in your browser, then refresh CodexBar." = "Masuk ke cloud.siliconflow.cn di browser Anda, lalu segarkan CodexBar.";
+"The SiliconFlow China balance API was retired. Switch SiliconFlow to Web and sign in to cloud.siliconflow.cn." = "API saldo SiliconFlow China telah dihentikan. Ubah sumber SiliconFlow ke Web dan masuk ke cloud.siliconflow.cn.";
+"SiliconFlow denied access to the console balance (HTTP 403). Open cloud.siliconflow.cn, check that this account can view billing, then refresh." = "SiliconFlow menolak akses ke saldo konsol (HTTP 403). Buka cloud.siliconflow.cn, pastikan akun ini dapat melihat penagihan, lalu segarkan.";
+"Claude Platform session validated and saved." = "Sesi Claude Platform telah divalidasi dan disimpan.";
+"Use %@ or %@." = "Gunakan %@ atau %@.";
+"Sign in at %@. Supply its Cookie header containing sessionKey privately to %@. Then run %@." = "Masuk di %@. Berikan header Cookie yang berisi sessionKey secara privat ke %@. Lalu jalankan %@.";
+"Read cookie header from stdin" = "Baca header cookie dari stdin";
+"User-Agent" = "User-Agent";
+"Optional. Paste the User-Agent value from the same request as the Cookie." = "Opsional. Tempel nilai User-Agent dari permintaan yang sama dengan header Cookie.";
+"Paste the WorkBuddy User-Agent as a single request header value." = "Tempel User-Agent WorkBuddy sebagai satu nilai header permintaan.";
+"TypeSafe billing overview could not be read. Open https://console.typesafe.ai/billing to check access; if the page opens, report the integration failure." = "Ringkasan penagihan TypeSafe tidak dapat dibaca. Buka https://console.typesafe.ai/billing untuk memeriksa akses; jika halaman terbuka, laporkan kegagalan integrasi.";
+"No TypeSafe session cookies found. Sign in at console.typesafe.ai/billing or paste a Cookie header." = "Cookie sesi TypeSafe tidak ditemukan. Masuk di console.typesafe.ai/billing atau tempel header Cookie.";
+
+"Tripo" = "Tripo";
+"Show Tripo usage" = "Tampilkan penggunaan Tripo";
+"Tripo is rate limiting requests. Try again later." = "Tripo membatasi frekuensi permintaan. Coba lagi nanti.";
+"Tripo request failed. Try refreshing later." = "Permintaan Tripo gagal. Coba segarkan lagi nanti.";
+"Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
+
+/* Provider setup guidance. */
+"Authorize GitHub's device code to save a Copilot token account." = "Otorisasi kode perangkat GitHub untuk menyimpan akun token Copilot.";
+"Supply a GitHub token accepted by the Copilot usage API." = "Berikan token GitHub yang diterima API penggunaan Copilot.";
+"Optional, best-effort budgets for public github.com only. Enable Budget extras in the macOS app; the browser session must match the token account. Quota usage does not need cookies." = "Anggaran opsional tanpa jaminan, hanya untuk github.com publik. Aktifkan tambahan anggaran di app macOS; sesi browser harus cocok dengan akun token. Kuota tidak memerlukan cookie.";
+"In the macOS app, select manual cookie source and supply the matching GitHub Cookie header." = "Di app macOS, pilih sumber cookie manual dan berikan header Cookie GitHub yang sesuai.";
+"Sign in to GitHub in a supported browser and select automatic cookie import in the macOS app." = "Masuk ke GitHub di browser yang didukung dan pilih impor cookie otomatis di app macOS.";
+"Use an organization Admin API key for organization costs and usage. Project/service-account keys cannot read those endpoints." = "Gunakan kunci API Admin organisasi untuk biaya dan penggunaan organisasi. Kunci proyek atau akun layanan tidak dapat membaca endpoint tersebut.";
+"A normal API key supports only best-effort legacy balance fallback, not organization usage. Configured keys with project scoping do not use that fallback." = "Kunci API biasa hanya mendukung cadangan saldo lama tanpa jaminan, bukan penggunaan organisasi. Kunci yang dikonfigurasi dengan cakupan proyek tidak memakai cadangan ini.";
+"Supply a key, HTTPS resource endpoint, and deployment name. API version is optional. A usage refresh sends a potentially billable validation request, not a usage-history query." = "Berikan kunci, endpoint sumber daya HTTPS, dan nama deployment. Versi API opsional. Penyegaran mengirim permintaan validasi yang mungkin dikenakan biaya, bukan kueri riwayat penggunaan.";
+"Mistral session expired or invalid." = "Sesi Mistral telah kedaluwarsa atau tidak valid.";
+"The command reads a piped API key and saves it as a standalone key. A selected API token account overrides the standalone key." = "Perintah ini membaca kunci API yang disalurkan melalui pipe dan menyimpannya sebagai kunci mandiri. Akun token API yang dipilih mengesampingkan kunci mandiri tersebut.";
+"Use an API key with user_read permission for subscription usage. The command saves a standalone key; a selected API key account takes priority." = "Gunakan kunci API dengan izin user_read untuk melihat penggunaan langganan. Perintah ini menyimpan kunci terpisah; akun kunci API yang dipilih diprioritaskan.";
+"Web" = "Web";
+"Credits per million tokens" = "Kredit per juta token";
+"Paused during grace period" = "Dijeda selama masa tenggang";
+"Google Developer Program exposes the current monthly Cloud credit, not local token cost history." = "Google Developer Program menampilkan kredit Cloud bulanan saat ini, bukan riwayat biaya token lokal.";
+"Paste a me.developers.google.com Cookie header from a signed-in Google account." = "Tempel header Cookie me.developers.google.com dari akun Google yang sudah masuk.";
+"Billing account" = "Akun penagihan";
+"Granted" = "Diberikan";
+"Not applied" = "Belum diterapkan";
+"%@ of %@ left" = "%@ dari %@ tersisa";
+"No Cloud credit found. Check your Google Developer Program benefits." = "Kredit Cloud tidak ditemukan. Periksa manfaat Google Developer Program Anda.";
+"Google Developer Program" = "Google Developer Program";
+"Browser session" = "Sesi browser";
+"Google Developer Program is rate limiting requests. Try again later." = "Google Developer Program membatasi frekuensi permintaan. Coba lagi nanti.";
+"Google Developer Program request failed. Try refreshing later." = "Permintaan Google Developer Program gagal. Coba segarkan lagi nanti.";
+"Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
+"Google session expired or invalid." = "Sesi Google telah kedaluwarsa atau tidak valid.";
+"No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "Cookie sesi Google Developer Program tidak ditemukan. Masuk di me.developers.google.com/benefits atau tempel header Cookie.";
+
+"Enterprise" = "Enterprise";
+"Personal credits" = "Kredit pribadi";
+"Standard remaining" = "Sisa Standard";
+"Select remaining" = "Sisa Select";
+"Remaining credits" = "Sisa kredit";
+"Notion Credits" = "Kredit Notion";
+"Notion did not provide usable personal AI allowances for this workspace. Check AI usage for the selected workspace in Notion, then refresh CodexBar again." = "Notion tidak menyediakan kuota AI pribadi yang dapat digunakan untuk ruang kerja ini. Periksa penggunaan AI untuk ruang kerja yang dipilih di Notion, lalu segarkan CodexBar kembali.";
+"Select" = "Select";
+"TrustedRouter" = "TrustedRouter";
+"Show TrustedRouter usage" = "Tampilkan penggunaan TrustedRouter";
+"TrustedRouter is rate limiting requests. Try again later." = "TrustedRouter membatasi frekuensi permintaan. Coba lagi nanti.";
+"TrustedRouter request failed. Try refreshing later." = "Permintaan TrustedRouter gagal. Coba segarkan lagi nanti.";
+"TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
+"MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
+"China mainland" = "Tiongkok daratan";
+"Singapore" = "Singapura";
+"MiMo is rate limiting requests. Try again later." = "MiMo membatasi frekuensi permintaan. Coba lagi nanti.";
+"MiMo request failed. Try refreshing later." = "Permintaan MiMo gagal. Coba segarkan lagi nanti.";
+"Skip cost refresh" = "Lewati pembaruan biaya";

@@ -1,6 +1,822 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Personal credits": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Personal credits"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "个人额度"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "個人額度"}}, "ja": {"stringUnit": {"state": "translated", "value": "個人クレジット"}}}},
+    "Standard remaining": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Standard remaining"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Standard 剩余额度"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Standard 剩餘額度"}}, "ja": {"stringUnit": {"state": "translated", "value": "Standard の残り"}}}},
+    "Select remaining": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Select remaining"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Select 剩余额度"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Select 剩餘額度"}}, "ja": {"stringUnit": {"state": "translated", "value": "Select の残り"}}}},
+    "Notion Credits": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Notion Credits"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Notion 额度"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Notion 額度"}}, "ja": {"stringUnit": {"state": "translated", "value": "Notion クレジット"}}}},
+    "Remaining credits": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Remaining credits"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余额度"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "剩餘額度"}}, "ja": {"stringUnit": {"state": "translated", "value": "残りのクレジット"}}}},
+    "Billing account": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Billing account"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "结算账号"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "帳單帳戶"}}, "ja": {"stringUnit": {"state": "translated", "value": "請求先アカウント"}}}},
+    "Bonus": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Bonus"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "赠送额度"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "贈送額度"}}, "ja": {"stringUnit": {"state": "translated", "value": "ボーナスクレジット"}}}},
+    "Credits per million tokens": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Credits per million tokens"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"每百万 token 的额度"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"每百萬 token 的額度"}},"ja":{"stringUnit":{"state":"translated","value":"100万トークンあたりのクレジット"}}}},
+    "Paused during grace period": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Paused during grace period"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"宽限期内已暂停"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"寬限期內已暫停"}},"ja":{"stringUnit":{"state":"translated","value":"猶予期間中は一時停止"}}}},
+    "Not applied": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Not applied"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "未领取"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "未領取"}}, "ja": {"stringUnit": {"state": "translated", "value": "未適用"}}}},
+    "More services and updated cost estimates": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More services and updated cost estimates"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多服务与更新后的费用估算"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多服務與更新後的費用估算"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対応サービスの追加と費用見積もりの更新"
+          }
+        }
+      }
+    },
+    "See SiliconFlow, Tripo, Google Developer Program and TrustedRouter usage from your Mac. Credit details follow your phone’s language, and Codex and Claude cost estimates are updated.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See SiliconFlow, Tripo, Google Developer Program and TrustedRouter usage from your Mac. Credit details follow your phone’s language, and Codex and Claude cost estimates are updated."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看从 Mac 同步的 SiliconFlow、Tripo、Google Developer Program 和 TrustedRouter 用量。额度详情使用手机的语言，Codex 和 Claude 的费用估算也已更新。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看從 Mac 同步的 SiliconFlow、Tripo、Google Developer Program 和 TrustedRouter 用量。額度詳情使用手機的語言，Codex 和 Claude 的費用估算也已更新。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac から同期した SiliconFlow、Tripo、Google Developer Program、TrustedRouter の使用状況を確認できます。クレジットの詳細は iPhone の言語で表示され、Codex と Claude の費用見積もりも更新されました。"
+          }
+        }
+      }
+    },
+    "Rewards": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rewards"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "奖励额度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "獎勵額度"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "報酬クレジット"
+          }
+        }
+      }
+    },
+    "Reward expiry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reward expiry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "奖励到期日"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "獎勵到期日"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "報酬の有効期限"
+          }
+        }
+      }
+    },
+    "More services and clearer credits": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More services and clearer credits"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多服务，更清晰的额度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多服務，更清晰的額度"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対応サービスとクレジット表示を改善"
+          }
+        }
+      }
+    },
+    "See OpenDesign usage, organization credits, rewards and updated MiniMax quotas from your Mac. Cost history now keeps every day across daylight-saving changes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See OpenDesign usage, organization credits, rewards and updated MiniMax quotas from your Mac. Cost history now keeps every day across daylight-saving changes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看从 Mac 同步的 OpenDesign 用量、组织额度、奖励和更新的 MiniMax 额度。费用历史在夏令时切换时也会保留每一天。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看從 Mac 同步的 OpenDesign 用量、組織額度、獎勵和更新的 MiniMax 額度。費用歷史在夏令時間切換時也會保留每一天。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac から OpenDesign の使用状況、組織クレジット、報酬、更新された MiniMax のクォータを確認できます。夏時間の切り替え時も費用履歴の日付が欠けなくなりました。"
+          }
+        }
+      }
+    },
+    "Choose the limit each widget tile shows": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the limit each widget tile shows"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウィジェットの各タイルに表示する上限を選べます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自选每个小组件格子显示的额度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自選每個小工具格子顯示的額度"
+          }
+        }
+      }
+    },
+    "Pick a limit per provider": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a limit per provider"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロバイダーごとに上限を選択"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为每个服务商选择额度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為每個服務商選擇額度"
+          }
+        }
+      }
+    },
+    "In the CodexBar widget’s overview, choose Session or Weekly for each provider, show used or remaining quota, and see which limit every tile shows.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the CodexBar widget’s overview, choose Session or Weekly for each provider, show used or remaining quota, and see which limit every tile shows."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CodexBar ウィジェットの概要で、プロバイダーごとにセッションか週間かを選び、使用済みまたは残りを表示できます。各タイルには表示中の上限が示されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 CodexBar 小组件的概览中，为每个服务商分别选择当前周期或每周额度，可显示已用或剩余，每个格子都会标明显示的是哪项额度。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 CodexBar 小工具的概覽中，為每個服務商分別選擇當前週期或每週額度，可顯示已用或剩餘，每個格子都會標明顯示的是哪項額度。"
+          }
+        }
+      }
+    },
+    "Grok usage history": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grok usage history"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grok の使用履歴"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grok 用量历史"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grok 用量歷史"
+          }
+        }
+      }
+    },
+    "The Summary quota chart and the Quota pace widget now chart Grok’s usage over time, even when your Mac reads Grok from the browser.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Summary quota chart and the Quota pace widget now chart Grok’s usage over time, even when your Mac reads Grok from the browser."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac がブラウザから Grok を読み取る場合でも、サマリーの利用枠グラフと「クォータ消費の推移」ウィジェットに Grok の使用量の推移が表示されるようになりました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使 Mac 通过浏览器读取 Grok，摘要页的额度图表和“额度消耗趋势”小组件现在也会画出 Grok 的用量变化。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使 Mac 透過瀏覽器讀取 Grok，摘要頁的額度圖表和「額度消耗趨勢」小工具現在也會畫出 Grok 的用量變化。"
+          }
+        }
+      }
+    },
+    "%@ used": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ used"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用 %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 使用済み"
+          }
+        }
+      }
+    },
+    "Clearer provider details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clearer provider details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更清晰的服务详情"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更清楚的服務詳情"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サービスの詳細がより明確に"
+          }
+        }
+      }
+    },
+    "Daily target: %@ per day": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily target: %@ per day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日目标：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日目標：%@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1日あたりの目安：%@"
+          }
+        }
+      }
+    },
+    "Expected usage: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expected usage: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预期用量：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預期用量：%@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "想定使用量：%@"
+          }
+        }
+      }
+    },
+    "Image Generation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image Generation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图像生成"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影像生成"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像生成"
+          }
+        }
+      }
+    },
+    "Invoice billing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invoice billing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发票结算"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "發票結算"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請求書払い"
+          }
+        }
+      }
+    },
+    "Kimi Code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kimi Code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kimi Code"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kimi Code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kimi Code"
+          }
+        }
+      }
+    },
+    "Monthly budget": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly budget"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每月预算"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每月預算"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "月間予算"
+          }
+        }
+      }
+    },
+    "More services, clearer allowance details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More services, clearer allowance details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多服务，更清晰的额度详情"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多服務，更清楚的額度詳情"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対応サービスと利用枠の詳細が充実"
+          }
+        }
+      }
+    },
+    "Other features": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other features"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他功能"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他功能"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他の機能"
+          }
+        }
+      }
+    },
+    "Plan your monthly allowance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan your monthly allowance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "规划每月额度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "規劃每月額度"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "月間利用枠を計画"
+          }
+        }
+      }
+    },
+    "Prepaid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prepaid"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预付费"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預付費"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前払い"
+          }
+        }
+      }
+    },
+    "See Cursor’s weekly allowance and extra spend, Kimi’s breakdown and expiring gifts, and expected-use markers. Cost details distinguish source records from estimates.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See Cursor’s weekly allowance and extra spend, Kimi’s breakdown and expiring gifts, and expected-use markers. Cost details distinguish source records from estimates."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Cursor 每周额度与额外费用、Kimi 用量明细与即将到期的赠送额度，以及预期用量标记。费用详情会区分来源记录与估算。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Cursor 每週額度與額外費用、Kimi 用量明細與即將到期的贈送額度，以及預期用量標記。費用詳情會區分來源記錄與估算。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cursor の週間上限と追加費用、Kimi の内訳と期限のある特典、使用量の目安を確認できます。費用詳細では記録元の金額と推定額を区別します。"
+          }
+        }
+      }
+    },
+    "See Soniox, Trae CN, abliteration.ai and Chatbox AI usage and balances synced from your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See Soniox, Trae CN, abliteration.ai and Chatbox AI usage and balances synced from your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看从 Mac 同步的 Soniox、Trae CN、abliteration.ai 和 Chatbox AI 用量与余额。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看從 Mac 同步的 Soniox、Trae CN、abliteration.ai 和 Chatbox AI 用量與餘額。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macから同期されたSoniox、Trae CN、abliteration.ai、Chatbox AIの使用量と残高を確認できます。"
+          }
+        }
+      }
+    },
+    "See four more services": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See four more services"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看四个新增服务"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看四個新增服務"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4つの新しいサービスを表示"
+          }
+        }
+      }
+    },
+    "See how much you can use each day until reset, in the allowance’s own units.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See how much you can use each day until reset, in the allowance’s own units."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按额度原有单位查看重置前每天可使用的目标用量。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以額度原有單位查看重置前每天可使用的目標用量。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リセットまでの1日あたりの目安を、利用枠本来の単位で確認できます。"
+          }
+        }
+      }
+    },
+    "Update CodexBar on your Mac to receive these new details.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update CodexBar on your Mac to receive these new details."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请更新 Mac 上的 CodexBar 以接收这些新增详情。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請更新 Mac 上的 CodexBar 以接收這些新增詳情。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい詳細を受け取るには、MacのCodexBarを更新してください。"
+          }
+        }
+      }
+    },
   "Latest observations": {
     "extractionState": "manual",
     "localizations": {
@@ -30,30 +846,30 @@
       }
     }
   },
-    "Blank intervals have no observations. Displayed values retain their original observation times.": {
+    "Lines connect recorded points. Intervals without observations have no measured values; displayed readings retain their original observation times.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Blank intervals have no observations. Displayed values retain their original observation times."
+            "value": "Lines connect recorded points. Intervals without observations have no measured values; displayed readings retain their original observation times."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "空白区间没有观测记录。显示的读数保留其原始观测时间。"
+            "value": "曲线连接真实记录点。没有记录的时段没有实测值；显示的读数保留原始记录时间。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "空白區間沒有觀測記錄。顯示的讀數保留其原始觀測時間。"
+            "value": "曲線連接真實記錄點。沒有記錄的時段沒有實測值；顯示的讀數保留原始記錄時間。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "空白の期間には観測記録がありません。表示値には元の記録時刻が保持されます。"
+            "value": "線は実際の記録点を結びます。記録のない区間には実測値がなく、表示される値には元の記録時刻が保持されます。"
           }
         }
       }
@@ -310,30 +1126,30 @@
         }
       }
     },
-    "Add Remaining Quota to Summary as a four-cell chart. Tap it to inspect real history, focus on a line and open account details. Compare up to five quotas with custom colors and an updating weekly timeline. Move or remove the chart alongside your other cards.": {
+    "Add Remaining Quota to Summary as a four-cell chart. Tap it to inspect real history, focus on a line and open account details. Compare up to five quotas with custom colors and an updating weekly timeline. Move or remove the chart alongside your other cards. Opening and exploring longer histories is faster, with clearer lines connecting recorded points within each quota cycle.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Remaining Quota to Summary as a four-cell chart. Tap it to inspect real history, focus on a line and open account details. Compare up to five quotas with custom colors and an updating weekly timeline. Move or remove the chart alongside your other cards."
+            "value": "Add Remaining Quota to Summary as a four-cell chart. Tap it to inspect real history, focus on a line and open account details. Compare up to five quotas with custom colors and an updating weekly timeline. Move or remove the chart alongside your other cards. Opening and exploring longer histories is faster, with clearer lines connecting recorded points within each quota cycle."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将剩余额度作为四格图表添加到摘要。点击查看真实历史、单独查看曲线并打开账户详情。最多对比五项额度，支持自定义颜色和自动更新的每周时间轴。图表可与其他卡片一起排序或移除。"
+            "value": "将剩余额度作为四格图表添加到摘要。点击查看真实历史、单独查看曲线并打开账户详情。最多对比五项额度，支持自定义颜色和自动更新的每周时间轴。图表可与其他卡片一起排序或移除。历史记录较多时，打开和查看详情更快，图表曲线更清晰，同周期内的真实记录点会连成线。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "將剩餘額度作為四格圖表加入摘要。點一下即可查看真實歷史、單獨查看曲線並開啟帳戶詳情。最多比較五項額度，支援自訂顏色和自動更新的每週時間軸。圖表可與其他卡片一起排序或移除。"
+            "value": "將剩餘額度作為四格圖表加入摘要。點一下即可查看真實歷史、單獨查看曲線並開啟帳戶詳情。最多比較五項額度，支援自訂顏色和自動更新的每週時間軸。圖表可與其他卡片一起排序或移除。歷史記錄較多時，開啟和查看詳情更快，圖表曲線更清晰，同週期內的真實記錄點會連成線。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "残り利用枠を4マスのグラフとしてサマリーに追加できます。タップして実際の履歴を確認し、1本の線に絞ったり、アカウント詳細を開いたりできます。最大5つの利用枠を、色のカスタマイズと自動更新される週間の時間軸で比較できます。他のカードと一緒に並べ替えや削除もできます。"
+            "value": "残り利用枠を4マスのグラフとしてサマリーに追加できます。タップして実際の履歴を確認し、1本の線に絞ったり、アカウント詳細を開いたりできます。最大5つの利用枠を、色のカスタマイズと自動更新される週間の時間軸で比較できます。他のカードと一緒に並べ替えや削除もできます。履歴が多い場合の表示と操作が速くなり、グラフの線も見やすくなり、同じ利用枠の期間内の記録点が線で結ばれます。"
           }
         }
       }
@@ -620,30 +1436,30 @@
       }
     }
   },
-  "No future usage is predicted or missing readings invented. Synced provider history follows the detail chart; long gaps between local readings break the line.": {
+  "Lines connect recorded readings within the same account and quota cycle, including across sampling gaps. They do not predict future usage or create readings between recorded points.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No future usage is predicted or missing readings invented. Synced provider history follows the detail chart; long gaps between local readings break the line."
+            "value": "Lines connect recorded readings within the same account and quota cycle, including across sampling gaps. They do not predict future usage or create readings between recorded points."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不预测未来用量，也不补造缺失读数。服务商同步历史与详情图表一致；本机读数之间的长时间缺口会断开连线。"
+            "value": "曲线连接同一账户、同一额度周期内的真实记录，包括采样间隔较长的记录。连线不会预测未来用量，也不会生成记录点之间的读数。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "不預測未來用量，也不補造缺失讀數。服務商同步歷史與詳情圖表一致；本機讀數之間的長時間缺口會斷開連線。"
+            "value": "曲線連接同一帳戶、同一額度週期內的真實記錄，包括採樣間隔較長的記錄。連線不會預測未來用量，也不會產生記錄點之間的讀數。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "将来の利用を予測せず、欠落した記録を作りません。プロバイダ同期履歴は詳細グラフと同じように表示し、本機の記録に長い空白がある場合は線を区切ります。"
+            "value": "線は、同じアカウントと利用枠の期間内に記録された値を、記録の間隔が空いていても結びます。将来の使用量を予測したり、記録点の間に値を生成したりするものではありません。"
           }
         }
       }
@@ -27960,6 +28776,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "気になる指標をコンパクトなカードでまとめて確認。リセットまでの残り時間や使い切る予測日時も選べます。"
+          }
+        }
+      }
+    },
+    "Includes costs recorded by the source; not a billing receipt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Includes costs recorded by the source; not a billing receipt."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含来源记录的费用；不代表账单收据。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含來源記錄的費用；不代表帳單收據。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録元の費用を含みます。請求書や領収書ではありません。"
           }
         }
       }

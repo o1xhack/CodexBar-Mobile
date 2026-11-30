@@ -1,4 +1,5 @@
 /* English localization for CodexBar (base/fallback) */
+"Copilot subscription ended" = "Gói đăng ký Copilot đã kết thúc";
 
 /* iCloud Sync */
 "+ %d more" = "+ %d nữa";
@@ -168,7 +169,7 @@
 "Local token history is unavailable or incomplete." = "Lịch sử token cục bộ không có hoặc chưa đầy đủ.";
 "Could not add Codex account" = "Không thể thêm tài khoản Codex";
 "Could not open Terminal for Gemini" = "Không thể mở Terminal cho Gemini";
-"Could not start claude /login" = "Không thể bắt đầu claude /đăng nhập";
+"Claude OAuth credentials read failed: CodexBar's Claude OAuth cache is temporarily unavailable in macOS Keychain. Check that the login keychain is unlocked in Keychain Access, then retry Refresh." = "Không thể đọc thông tin xác thực Claude OAuth: bộ nhớ đệm Claude OAuth của CodexBar tạm thời không khả dụng trong Chuỗi khóa macOS. Kiểm tra xem chuỗi khóa đăng nhập đã được mở khóa trong Truy cập chuỗi khóa chưa, rồi thử làm mới lại.";
 "Could not start codex login" = "Không thể bắt đầu đăng nhập codex";
 "Could not switch system account" = "Không thể không chuyển đổi tài khoản hệ thống";
 "Credits" = "Tín dụng";
@@ -177,6 +178,7 @@
 "Individual credits" = "Tín dụng cá nhân";
 "Workspace" = "Không gian làm việc";
 "Credits history" = "Lịch sử tín dụng";
+"Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser." = "Phiên ứng dụng Cursor đã hết hạn — mở Cursor để đăng nhập lại hoặc đăng nhập vào cursor.com trong trình duyệt.";
 "Cursor login failed" = "Đăng nhập con trỏ không thành công";
 "Custom" = "Tùy chỉnh";
 "Custom Path" = "Đường dẫn tùy chỉnh";
@@ -617,7 +619,6 @@
 
 /* Display Pane */
 "menu_bar_style_title" = "Kiểu thanh menu";
-"menu_bar_style_subtitle" = "Cách hiển thị mục trên thanh menu.";
 "menu_bar_inactive_display_contrast_title" = "Cải thiện khả năng hiển thị trên màn hình không hoạt động";
 "menu_bar_inactive_display_contrast_subtitle" = "Sử dụng hiển thị tương phản cao để biểu tượng và chỉ số vẫn dễ đọc trên các màn hình khác.";
 "menu_bar_style_critters" = "Sinh vật";
@@ -731,6 +732,8 @@
 "acknowledgements_authors" = "Tác giả";
 "acknowledgements_license" = "Giấy phép";
 "check_updates_auto" = "Tự động kiểm tra các bản cập nhật";
+"install_updates_auto" = "Tự động tải về và cài đặt các bản cập nhật";
+"install_updates_auto_subtitle" = "Khi tắt, bạn sẽ được hỏi trước khi cài đặt phiên bản mới.";
 "update_channel" = "Kênh cập nhật";
 "check_for_updates" = "Kiểm tra các bản cập nhật…";
 "updates_unavailable" = "Các bản cập nhật không có sẵn trong bản dựng này.";
@@ -1218,6 +1221,7 @@
 "Password" = "Mật khẩu";
 "%@ authentication is disabled." = "%@ xác thực bị tắt. Cookie";
 "%@ cookies are disabled." = "%@ bị tắt. Quyền truy cập";
+"%@ is unavailable. Edit the widget to choose a provider." = "%@ không khả dụng. Chỉnh sửa widget để chọn một nhà cung cấp.";
 "%@ web API access is disabled." = "%@ web API bị vô hiệu hóa.";
 "Disable %@ dashboard cookie usage." = "Tắt %@ cookie trang tổng quan Mức sử dụng . Quyền truy cập";
 "Keychain access is disabled in Advanced, so browser cookie import is unavailable." = "Keychain bị vô hiệu hóa trong Nâng cao, do đó, tính năng nhập cookie trình duyệt không khả dụng.";
@@ -1283,7 +1287,6 @@
 "Windsurf session JSON bundle" = "Phiên lướt ván buồm JSON gói";
 "Workspace ID" = "ID không gian làm việc";
 "Your StepFun platform password. Used to login and obtain a session token." = "Mật khẩu nền tảng StepFun của bạn. Được sử dụng để đăng nhập và nhận phiên token .";
-"claude /login exited with status %d." = "claude /đăng nhập đã thoát với trạng thái %d .";
 "codex login exited with status %d." = "đăng nhập codex đã thoát với trạng thái %d .";
 "Cookie: …\n\nor paste a cURL capture from the Abacus AI dashboard" = "Cookie: …\n\nhoặc dán bản chụp cURL từ bảng thông tin Abacus AI";
 "Cookie: …\n\nor paste the __Secure-next-auth.session-token value" = "Cookie: …\n\nhoặc dán giá trị __Secure-next-auth.session- token";
@@ -1291,7 +1294,8 @@
 "session_id=...\n\nor paste just the session_id value" = "session_id=...\n\nhoặc chỉ dán giá trị session_id";
 "Clear" = "Xóa";
 "No matching providers" = "Không có nhà cung cấp phù hợp";
-"Search providers" = "Tìm kiếm nhà cung cấp";
+"No matching settings or providers" = "Không có cài đặt hoặc nhà cung cấp phù hợp";
+"Search settings" = "Tìm kiếm cài đặt";
 
 "language_vietnamese" = "Tiếng Việt";
 "language_turkish" = "Türkçe";
@@ -1345,11 +1349,8 @@
 "Share Stats…" = "Chia sẻ số liệu…";
 "Stats copied" = "Đã sao chép số liệu";
 "DeepSeek this month token usage trend" = "Xu hướng sử dụng token DeepSeek trong tháng này";
-"Chrome profile" = "Hồ sơ Chrome";
 "Choose which signed-in DeepSeek Platform session supplies detailed usage." = "Chọn phiên DeepSeek Platform đã đăng nhập để cung cấp thông tin sử dụng chi tiết.";
 "Detailed usage unavailable." = "Không có thông tin sử dụng chi tiết.";
-"Sign in to DeepSeek Platform in Chrome for detailed usage." = "Đăng nhập vào DeepSeek Platform trong Chrome để xem thông tin sử dụng chi tiết.";
-"Select a DeepSeek Chrome profile in Settings." = "Chọn một hồ sơ Chrome cho DeepSeek trong Cài đặt.";
 "Select profile…" = "Chọn hồ sơ…";
 
 "%@: %@" = "%@: %@";
@@ -1411,6 +1412,7 @@
 /* Menu bar layout editor */
 "menu_bar_layout_title" = "Bố cục";
 "menu_bar_layout_footer" = "Kéo các thẻ để sắp xếp thanh menu. Bấm vào thẻ để thêm; chọn thẻ đã đặt rồi nhấn Delete để xóa.";
+"menu_bar_layout_footer_requires_icon_and_percent" = "Bố cục chỉ áp dụng cho kiểu thanh menu “%@”. Chọn kiểu đó ở trên để chỉnh sửa.";
 "menu_bar_layout_group_identity" = "Danh tính";
 "menu_bar_layout_group_usage" = "Mức sử dụng";
 "menu_bar_layout_group_time" = "Thời gian";
@@ -1581,7 +1583,7 @@
 "icloud_sync_phase_idle" = "Idle";
 "mobile_section_dev_test" = "DEV — iOS Push Test";
 "icloud_sync_phase_provider_upload" = "Provider upload";
-"mobile_toggle_mock_subtitle" = "Mỗi lần đồng bộ sẽ đẩy 121 ảnh chụp giả lập ổn định cho 111 ID nhà cung cấp, bao gồm các trường hợp nhiều tài khoản, sub2api, Wayfinder và dự phòng cho nhà cung cấp không xác định. Email giả lập dùng TLD `.test` nên iPhone hiển thị huy hiệu MOCK. Khi tắt, CloudKit sẽ xóa các bản ghi giả lập trong khoảng một chu kỳ đồng bộ. Mặc định tắt.";
+"mobile_toggle_mock_subtitle" = "Mỗi lần đồng bộ sẽ đẩy 125 ảnh chụp giả lập ổn định cho 115 ID nhà cung cấp, bao gồm các trường hợp nhiều tài khoản, sub2api, Wayfinder và dự phòng cho nhà cung cấp không xác định. Email giả lập dùng TLD `.test` nên iPhone hiển thị huy hiệu MOCK. Khi tắt, CloudKit sẽ xóa các bản ghi giả lập trong khoảng một chu kỳ đồng bộ. Mặc định tắt.";
 "mobile_dev_depleted" = "Depleted";
 "mobile_toggle_sync_subtitle" = "Pushes usage data to iCloud so the iOS companion app can display it.";
 "mobile_toggle_push_subtitle" = "When a session quota is depleted or restored, send a visible alert push to the iOS companion app via iCloud. This is independent of Mac local notifications — you can keep Mac quiet but still get alerts on your iPhone.";
@@ -1642,7 +1644,7 @@
 "7-day usage" = "Mức sử dụng 7 ngày";
 "Total usage" = "Tổng mức sử dụng";
 "claude_oauth_keychain_access_disabled" = "Quyền truy cập Keychain bị tắt nên CodexBar không thể đọc thông tin đăng nhập Claude.";
-"claude_oauth_keychain_access_revoked" = "Quyền truy cập Chuỗi khóa Claude đã bị thu hồi do Claude Code xoay vòng mã thông báo. Nhấp vào Làm mới để cấp lại quyền truy cập hoặc chuyển nguồn sử dụng Claude sang CLI/Web.";
+"claude_oauth_keychain_access_revoked" = "CodexBar hiện không thể truy cập thông tin xác thực OAuth của Claude. Nhấp vào Làm mới để thử truy cập lại hoặc chuyển nguồn sử dụng Claude sang CLI/Web.";
 "claude_showing_last_known_usage" = "Đang hiển thị mức sử dụng đã biết gần nhất, được ghi nhận %@.";
 "claude_limited_usage_detail" = "Thông tin sử dụng ít chi tiết";
 /* Spend dashboard cost analysis */
@@ -1830,7 +1832,7 @@
 "Automatic imports longcat.chat cookies from your browser." = "Tự động nhập longcat.chat cookies từ trình duyệt của bạn.";
 "Automatically imports browser cookies for budget extras." = "Tự động nhập trình duyệt cookies để bổ sung ngân sách.";
 "Automatically imports browser cookies for github.com budget extras." = "Tự động nhập trình duyệt cookies để bổ sung ngân sách github.com.";
-"Automatically imports the app.devin.ai session from Chromium browsers." = "Tự động nhập phiên app.devin.ai từ trình duyệt Chromium.";
+"Automatically imports the app.devin.ai session from the Devin app or Chromium browsers." = "Tự động nhập phiên app.devin.ai từ ứng dụng Devin hoặc trình duyệt Chromium.";
 "Automatically imports the browser session cookie." = "Tự động nhập phiên trình duyệt cookie.";
 "Automatically signs in using your ZoomMate session cookies from Chrome." = "Tự động đăng nhập bằng phiên ZoomMate cookies của bạn từ Chrome.";
 "BY USAGE" = "Xếp hạng theo cách sử dụng";
@@ -1885,6 +1887,7 @@
 "Details for %@" = "Thông tin chi tiết về %@";
 "EST. %@" = "Ước tính %@";
 "Enable Antigravity provider" = "Kích hoạt nhà cung cấp Antigravity";
+"Enable a provider in CodexBar → Settings → Providers." = "Bật một nhà cung cấp trong CodexBar → Cài đặt → Nhà cung cấp.";
 "Enable account widgets in CodexBar → Settings → Menu → Widgets. Then edit this widget to choose an account." = "Kích hoạt tiện ích tài khoản trong CodexBar → Cài đặt → Menu → Tiện ích. Sau đó chỉnh sửa tiện ích này để chọn tài khoản.";
 "Error: %@" = "Lỗi: %@";
 "Examples: alt+cmd+2, shift+right. Refresh (cmd+r), Settings (cmd+,) and Quit (cmd+q) are reserved." = "Ví dụ: alt+cmd+2, shift+right. Làm mới (cmd+r), Cài đặt (cmd+,) và Thoát (cmd+q) được bảo lưu.";
@@ -2099,10 +2102,7 @@
 "Top models:" = "Những mẫu hàng đầu:";
 "Two quota burn-down charts in one tile." = "Hai biểu đồ ghi lại Hạn mức trong một ô.";
 "Usage & spend come from your console.groq.com browser session automatically. An API key is optional and only adds Enterprise Prometheus metrics." = "Việc sử dụng và chi tiêu tự động đến từ phiên trình duyệt console.groq.com của bạn. Khóa API là tùy chọn và chỉ thêm Enterprise Prometheus Chỉ số.";
-"Usage data appears after a refresh." = "Dữ liệu sử dụng xuất hiện sau khi làm mới.";
-"Usage data will appear once the app refreshes." = "Dữ liệu sử dụng sẽ xuất hiện sau khi ứng dụng được làm mới.";
 "Usage history chart with recent totals." = "Biểu đồ lịch sử sử dụng với tổng số gần đây.";
-"Usage history will appear after a refresh." = "Lịch sử sử dụng sẽ xuất hiện sau khi làm mới.";
 "Usage limit" = "Giới hạn sử dụng";
 "Usage limits and reset countdowns for one saved account." = "Giới hạn sử dụng và đặt lại đếm ngược cho một tài khoản đã lưu.";
 "Usage widget with a provider switcher." = "Tiện ích sử dụng với trình chuyển đổi nhà cung cấp.";
@@ -2200,6 +2200,8 @@
 "Poe usage history is unavailable." = "Lịch sử sử dụng Poe không khả dụng.";
 "Stored in ~/.codexbar/config.json. Get your key from poe.com/api/keys." = "Được lưu trữ trong ~/.codexbar/config.json. Nhận khóa của bạn từ poe.com/api/keys.";
 "Billing" = "Thanh toán";
+"Invoice billing" = "Thanh toán theo hóa đơn";
+"Prepaid" = "Trả trước";
 "Rate limit" = "Giới hạn tỷ lệ";
 "Billing and rate-limit data from the v0 Platform API" = "Dữ liệu thanh toán và giới hạn tỷ lệ từ Nền tảng v0 API";
 "v0 cost history is not available via the Platform API." = "Lịch sử chi phí v0 không có sẵn thông qua Nền tảng API.";
@@ -2446,6 +2448,7 @@
 "Core Monthly" = "Cốt lõi hàng tháng";
 "Bobcoin usage" = "Sử dụng Bobcoin";
 "Code 7-day" = "Mã 7 ngày Hạn mức";
+"Other features" = "Tính năng khác";
 "Quota services" = "Dịch vụ Hạn mức";
 "Billing history" = "Lịch sử thanh toán";
 "Renews" = "Gia hạn";
@@ -2551,7 +2554,7 @@
 "spend_performance_cache_help" = "Lượng đầu vào được lưu trong bộ nhớ đệm chia cho tổng đầu vào của các lượt đủ điều kiện. Được tính trọng số theo số token đầu vào, kèm phạm vi bao phủ của mẫu.";
 "spend_performance_metric_help" = "Về các số liệu quan sát này";
 "merged_icon_source_title" = "Nguồn biểu tượng kết hợp";
-"merged_icon_source_subtitle" = "Chọn nhà cung cấp hiển thị trên biểu tượng kết hợp khi thu gọn.";
+"merged_icon_source_subtitle" = "“Mức sử dụng cao nhất” chỉ so sánh hạn mức. Với nhà cung cấp không có hạn mức, hãy dùng “Lựa chọn hiện tại”.";
 "merged_icon_source_current_selection" = "Lựa chọn hiện tại";
 "merged_icon_source_highest_usage" = "Mức sử dụng cao nhất";
 "merged_icon_source_frontmost_app" = "Ứng dụng nhà cung cấp ở phía trước";
@@ -2655,7 +2658,6 @@
 "Also restores the provider order in the menu bar. Can be undone." = "Cũng khôi phục thứ tự nhà cung cấp trên thanh menu. Có thể hoàn tác.";
 "Local Codex details; excluded from combined totals." = "Chi tiết Codex cục bộ; không được tính vào tổng kết hợp.";
 
-"Auto uses an API key when configured, otherwise browser cookies." = "Auto uses an API key when configured, otherwise browser cookies.";
 "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY." = "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY.";
 /* OpenAI organization rate limits and live usage */
 "%@ tokens · %@ requests" = "%@ token · %@ yêu cầu";
@@ -2787,3 +2789,173 @@
 "Leave blank to keep the saved credential." = "Để trống để giữ thông tin xác thực đã lưu.";
 
 "No personal budget configured" = "Chưa thiết lập ngân sách cá nhân";
+
+"monthly_daily_target_format" = "≈ %@ / ngày để đủ dùng đến khi đặt lại";
+
+"Trae CN" = "Trae CN";
+"Show Trae CN usage" = "Hiển thị mức sử dụng Trae CN";
+"Sign in to Trae CN at trae.cn, then refresh CodexBar." = "Đăng nhập vào Trae CN tại trae.cn, rồi làm mới CodexBar.";
+"Trae CN usage response format changed." = "Định dạng phản hồi mức sử dụng Trae CN đã thay đổi.";
+"Trae CN request failed. Try refreshing later." = "Yêu cầu Trae CN không thành công. Hãy thử làm mới sau.";
+"Use --provider copilot." = "Dùng --provider copilot.";
+"Config changed during login. Please try again." = "Cấu hình đã thay đổi trong khi đăng nhập. Vui lòng thử lại.";
+
+// Session usage browser
+"Search sessions" = "Tìm phiên";
+"No matching sessions" = "Không có phiên phù hợp";
+"Select a session" = "Chọn một phiên";
+"Cached input is included in input; reasoning is included in output." = "Đầu vào được lưu đệm đã nằm trong đầu vào; token suy luận đã nằm trong đầu ra.";
+"Recent activity" = "Hoạt động gần đây";
+"Sort by" = "Sắp xếp theo";
+"Ascending" = "Tăng dần";
+"Descending" = "Giảm dần";
+"Each turn includes its recorded model calls within this period. Messages sharing a turn cannot be priced separately." = "Mỗi lượt gồm các yêu cầu mô hình được ghi trong khoảng thời gian này. Không thể tính phí riêng từng tin nhắn trong cùng một lượt.";
+"No turn-level usage records are available." = "Không có bản ghi sử dụng theo lượt.";
+"Unattributed usage" = "Mức sử dụng chưa được quy thuộc";
+"Turn %d" = "Lượt %d";
+"Model requests" = "Yêu cầu mô hình";
+"Tool activity has no separate recorded token or monetary cost." = "Không ghi riêng chi phí token hoặc tiền cho các lệnh gọi công cụ.";
+"Request %d" = "Yêu cầu %d";
+
+"Request details exceed the limit." = "Chi tiết yêu cầu vượt quá giới hạn.";
+
+"Request details are unavailable. Refresh usage and try again." = "Không có chi tiết yêu cầu. Hãy làm mới mức sử dụng rồi thử lại.";
+"Primary" = "Chính";
+"Secondary" = "Phụ";
+"Tertiary" = "Thứ ba";
+
+/* Chatbox AI */
+"Chatbox AI" = "Chatbox AI";
+"Show Chatbox AI usage" = "Hiển thị mức sử dụng Chatbox AI";
+"Chatbox AI license key is invalid. Update it in Settings." = "Khóa giấy phép Chatbox AI không hợp lệ. Hãy cập nhật khóa trong Cài đặt.";
+"Chatbox AI denied access. Check your license." = "Chatbox AI đã từ chối truy cập. Hãy kiểm tra giấy phép của bạn.";
+"Chatbox AI is rate limiting requests. Try again later." = "Chatbox AI đang giới hạn tần suất yêu cầu. Hãy thử lại sau.";
+"Chatbox AI request failed. Try refreshing later." = "Yêu cầu Chatbox AI không thành công. Hãy thử làm mới sau.";
+"Chatbox AI returned an unrecognized response. Update CodexBar and try again." = "Chatbox AI trả về phản hồi không nhận dạng được. Hãy cập nhật CodexBar rồi thử lại.";
+
+/* abliteration.ai */
+"abliteration.ai" = "abliteration.ai";
+"Show abliteration.ai usage" = "Hiển thị mức sử dụng abliteration.ai";
+"abliteration.ai is rate limiting requests. Try again later." = "abliteration.ai đang giới hạn tần suất yêu cầu. Hãy thử lại sau.";
+"abliteration.ai request failed. Try refreshing later." = "Yêu cầu abliteration.ai không thành công. Hãy thử làm mới sau.";
+"abliteration.ai returned an unrecognized response. Update CodexBar and try again." = "abliteration.ai trả về phản hồi không nhận dạng được. Hãy cập nhật CodexBar rồi thử lại.";
+"Check your API key in Settings." = "Kiểm tra khóa API trong Cài đặt.";
+"Kimi Code" = "Kimi Code";
+
+"OpenCode local history" = "Lịch sử OpenCode cục bộ";
+
+"Show this Mac's recorded OpenCode usage in Codex history. Off by default; scoped or alternate CODEX_HOME locations always stay excluded." = "Hiển thị mức sử dụng OpenCode được ghi lại trên máy Mac này trong lịch sử Codex. Mặc định tắt; luôn loại trừ các vị trí CODEX_HOME có phạm vi giới hạn hoặc vị trí thay thế.";
+"Auto uses the active saved session, otherwise an API key or browser cookies." = "Tự động sử dụng phiên đã lưu đang hoạt động, nếu không thì sử dụng khóa API hoặc cookie trình duyệt.";
+"Store multiple Command Code subscription sessions." = "Lưu trữ nhiều phiên đăng ký Command Code.";
+
+"codex_reset_credit_expiry_notifications_title" = "Hạn sử dụng tín dụng đặt lại Codex";
+
+"codex_reset_credit_expiry_notifications_subtitle" = "Thêm lời nhắc khi làm mới mức sử dụng, 1 ngày và 1 giờ trước khi hết hạn.";
+/* OpenDesign */
+"OpenDesign" = "OpenDesign";
+"Show OpenDesign usage" = "Hiển thị mức sử dụng OpenDesign";
+"Sign in to OpenDesign, then refresh CodexBar." = "Đăng nhập vào OpenDesign, sau đó làm mới CodexBar.";
+"OpenDesign usage response format changed." = "Định dạng phản hồi mức sử dụng OpenDesign đã thay đổi.";
+"OpenDesign billing access was denied." = "Quyền truy cập thông tin thanh toán OpenDesign bị từ chối.";
+"OpenDesign request failed. Try again later." = "Yêu cầu OpenDesign thất bại. Vui lòng thử lại sau.";
+"OpenDesign subscription usage is unavailable for this workspace." = "Không có dữ liệu sử dụng gói đăng ký OpenDesign cho không gian làm việc này.";
+"upcoming_reset_notifications_title" = "Cảnh báo trước khi đặt lại";
+"upcoming_reset_notifications_subtitle" = "Cảnh báo cho Codex trước khi giới hạn hàng tuần được đặt lại khi hạn mức còn chưa dùng.";
+"upcoming_reset_notification_title" = "%1$@: giới hạn %2$@ sắp được đặt lại";
+"upcoming_reset_notification_body" = "Còn %1$@ hạn mức chưa dùng. Giới hạn sẽ đặt lại sau %2$@ và hạn mức chưa dùng sẽ mất đi.";
+"upcoming_reset_notification_body_with_account" = "Tài khoản %1$@. Còn %2$@ hạn mức chưa dùng. Giới hạn sẽ đặt lại sau %3$@ và hạn mức chưa dùng sẽ mất đi.";
+"Sign in to DeepSeek Platform in a Chromium-based browser for detailed usage." = "Đăng nhập vào DeepSeek Platform trong trình duyệt dựa trên Chromium để xem thông tin sử dụng chi tiết.";
+"Select a DeepSeek browser profile in Settings." = "Chọn một hồ sơ trình duyệt cho DeepSeek trong Cài đặt.";
+"menu_bar_layout_token_separator_glyph_accessibility" = "Dấu phân cách %@";
+"menu_bar_layout_separator_pipe" = "Gạch đứng";
+"menu_bar_layout_separator_slash" = "Dấu gạch chéo";
+"menu_bar_layout_separator_hyphen" = "Dấu gạch nối";
+"menu_bar_layout_separator_bullet" = "Dấu đầu dòng";
+"menu_bar_layout_separator_diamond" = "Hình thoi đặc";
+"menu_bar_layout_separator_hollowDiamond" = "Hình thoi rỗng";
+"menu_bar_layout_separator_tilde" = "Dấu ngã";
+"menu_bar_layout_separator_doubleBar" = "Gạch đứng kép";
+"Rename" = "Đổi tên";
+"Rename account" = "Đổi tên tài khoản";
+"Account name" = "Tên tài khoản";
+"Leave blank to use the default name." = "Để trống để dùng tên mặc định.";
+"Rewards" = "Phần thưởng";
+"Reward expiry" = "Ngày hết hạn phần thưởng";
+"China (CNY) is the default. International accounts use https://api.siliconflow.com (USD)." = "Mặc định là Trung Quốc (CNY). Tài khoản quốc tế dùng https://api.siliconflow.com (USD).";
+"https://api.siliconflow.cn" = "https://api.siliconflow.cn";
+"SiliconFlow API origin must be https://api.siliconflow.cn or https://api.siliconflow.com." = "Nguồn gốc API SiliconFlow phải là https://api.siliconflow.cn hoặc https://api.siliconflow.com.";
+"SiliconFlow refused the balance query. Check the balance in the SiliconFlow console." = "SiliconFlow đã từ chối truy vấn số dư. Hãy kiểm tra số dư trong bảng điều khiển SiliconFlow.";
+
+"SiliconFlow" = "SiliconFlow";
+"Show SiliconFlow usage" = "Hiển thị mức sử dụng SiliconFlow";
+"SiliconFlow is rate limiting requests. Try again later." = "SiliconFlow đang giới hạn tần suất yêu cầu. Hãy thử lại sau.";
+"SiliconFlow request failed. Try refreshing later." = "Yêu cầu SiliconFlow không thành công. Hãy thử làm mới sau.";
+"SiliconFlow returned an unrecognized response. Update CodexBar and try again." = "SiliconFlow trả về phản hồi không nhận dạng được. Hãy cập nhật CodexBar rồi thử lại.";
+"Sign in to cloud.siliconflow.cn in your browser, then refresh CodexBar." = "Đăng nhập vào cloud.siliconflow.cn trong trình duyệt, sau đó làm mới CodexBar.";
+"The SiliconFlow China balance API was retired. Switch SiliconFlow to Web and sign in to cloud.siliconflow.cn." = "API số dư SiliconFlow Trung Quốc đã ngừng hoạt động. Chuyển nguồn SiliconFlow sang Web và đăng nhập cloud.siliconflow.cn.";
+"SiliconFlow denied access to the console balance (HTTP 403). Open cloud.siliconflow.cn, check that this account can view billing, then refresh." = "SiliconFlow đã từ chối truy cập số dư bảng điều khiển (HTTP 403). Mở cloud.siliconflow.cn, kiểm tra tài khoản này có thể xem thanh toán, rồi làm mới.";
+"Claude Platform session validated and saved." = "Đã xác thực và lưu phiên Claude Platform.";
+"Use %@ or %@." = "Dùng %@ hoặc %@.";
+"Sign in at %@. Supply its Cookie header containing sessionKey privately to %@. Then run %@." = "Đăng nhập tại %@. Cung cấp riêng tư tiêu đề Cookie chứa sessionKey cho %@. Sau đó chạy %@.";
+"Read cookie header from stdin" = "Đọc tiêu đề cookie từ stdin";
+"User-Agent" = "User-Agent";
+"Optional. Paste the User-Agent value from the same request as the Cookie." = "Không bắt buộc. Dán giá trị User-Agent từ cùng yêu cầu chứa tiêu đề Cookie.";
+"Paste the WorkBuddy User-Agent as a single request header value." = "Dán User-Agent của WorkBuddy dưới dạng một giá trị tiêu đề yêu cầu duy nhất.";
+"TypeSafe billing overview could not be read. Open https://console.typesafe.ai/billing to check access; if the page opens, report the integration failure." = "Không thể đọc tổng quan thanh toán TypeSafe. Mở https://console.typesafe.ai/billing để kiểm tra quyền truy cập; nếu trang mở được, hãy báo cáo lỗi tích hợp.";
+"No TypeSafe session cookies found. Sign in at console.typesafe.ai/billing or paste a Cookie header." = "Không tìm thấy cookie phiên TypeSafe. Đăng nhập tại console.typesafe.ai/billing hoặc dán tiêu đề Cookie.";
+
+"Tripo" = "Tripo";
+"Show Tripo usage" = "Hiển thị mức sử dụng Tripo";
+"Tripo is rate limiting requests. Try again later." = "Tripo đang giới hạn tần suất yêu cầu. Hãy thử lại sau.";
+"Tripo request failed. Try refreshing later." = "Yêu cầu Tripo không thành công. Hãy thử làm mới sau.";
+"Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo trả về phản hồi không nhận dạng được. Hãy cập nhật CodexBar rồi thử lại.";
+
+/* Provider setup guidance. */
+"Authorize GitHub's device code to save a Copilot token account." = "Ủy quyền mã thiết bị GitHub để lưu tài khoản mã thông báo Copilot.";
+"Supply a GitHub token accepted by the Copilot usage API." = "Cung cấp mã thông báo GitHub được API mức sử dụng Copilot chấp nhận.";
+"Optional, best-effort budgets for public github.com only. Enable Budget extras in the macOS app; the browser session must match the token account. Quota usage does not need cookies." = "Ngân sách tùy chọn, không bảo đảm thành công, chỉ cho github.com công khai. Bật phần bổ sung ngân sách trong ứng dụng macOS; phiên trình duyệt phải khớp với tài khoản của mã thông báo. Hạn mức không cần cookie.";
+"In the macOS app, select manual cookie source and supply the matching GitHub Cookie header." = "Trong ứng dụng macOS, chọn nguồn cookie thủ công và cung cấp tiêu đề Cookie GitHub tương ứng.";
+"Sign in to GitHub in a supported browser and select automatic cookie import in the macOS app." = "Đăng nhập GitHub trong trình duyệt được hỗ trợ và chọn nhập cookie tự động trong ứng dụng macOS.";
+"Use an organization Admin API key for organization costs and usage. Project/service-account keys cannot read those endpoints." = "Dùng khóa API Admin của tổ chức để xem chi phí và mức sử dụng của tổ chức. Khóa dự án hoặc tài khoản dịch vụ không thể đọc các điểm cuối này.";
+"A normal API key supports only best-effort legacy balance fallback, not organization usage. Configured keys with project scoping do not use that fallback." = "Khóa API thông thường chỉ hỗ trợ truy vấn số dư cũ dự phòng, không bảo đảm thành công, không hỗ trợ mức sử dụng của tổ chức. Khóa đã cấu hình phạm vi dự án không dùng cách dự phòng này.";
+"Supply a key, HTTPS resource endpoint, and deployment name. API version is optional. A usage refresh sends a potentially billable validation request, not a usage-history query." = "Cung cấp khóa, điểm cuối tài nguyên HTTPS và tên triển khai. Phiên bản API là tùy chọn. Làm mới gửi yêu cầu xác thực có thể tính phí, không phải truy vấn lịch sử sử dụng.";
+"Mistral session expired or invalid." = "Phiên Mistral đã hết hạn hoặc không hợp lệ.";
+"The command reads a piped API key and saves it as a standalone key. A selected API token account overrides the standalone key." = "Lệnh đọc khóa API được truyền qua pipe và lưu thành khóa riêng. Tài khoản token API được chọn được ưu tiên hơn khóa riêng.";
+"Use an API key with user_read permission for subscription usage. The command saves a standalone key; a selected API key account takes priority." = "Sử dụng khóa API có quyền user_read để xem mức sử dụng gói đăng ký. Lệnh lưu một khóa riêng; tài khoản khóa API đang chọn được ưu tiên.";
+"Web" = "Web";
+"Credits per million tokens" = "Tín dụng trên một triệu mã thông báo";
+"Paused during grace period" = "Tạm dừng trong thời gian gia hạn";
+"Google Developer Program exposes the current monthly Cloud credit, not local token cost history." = "Google Developer Program hiển thị tín dụng Cloud hằng tháng hiện tại, không phải lịch sử chi phí token cục bộ.";
+"Paste a me.developers.google.com Cookie header from a signed-in Google account." = "Dán tiêu đề Cookie của me.developers.google.com từ một tài khoản Google đã đăng nhập.";
+"Billing account" = "Tài khoản thanh toán";
+"Granted" = "Đã cấp";
+"Not applied" = "Chưa áp dụng";
+"%@ of %@ left" = "Còn %@ trên %@";
+"No Cloud credit found. Check your Google Developer Program benefits." = "Không tìm thấy tín dụng Cloud. Hãy kiểm tra các quyền lợi Google Developer Program của bạn.";
+"Google Developer Program" = "Google Developer Program";
+"Browser session" = "Phiên trình duyệt";
+"Google Developer Program is rate limiting requests. Try again later." = "Google Developer Program đang giới hạn tần suất yêu cầu. Hãy thử lại sau.";
+"Google Developer Program request failed. Try refreshing later." = "Yêu cầu Google Developer Program không thành công. Hãy thử làm mới sau.";
+"Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program trả về phản hồi không nhận dạng được. Hãy cập nhật CodexBar rồi thử lại.";
+"Google session expired or invalid." = "Phiên Google đã hết hạn hoặc không hợp lệ.";
+"No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "Không tìm thấy cookie phiên Google Developer Program. Đăng nhập tại me.developers.google.com/benefits hoặc dán tiêu đề Cookie.";
+
+"Enterprise" = "Enterprise";
+"Personal credits" = "Tín dụng cá nhân";
+"Standard remaining" = "Standard còn lại";
+"Select remaining" = "Select còn lại";
+"Remaining credits" = "Tín dụng còn lại";
+"Notion Credits" = "Tín dụng Notion";
+"Notion did not provide usable personal AI allowances for this workspace. Check AI usage for the selected workspace in Notion, then refresh CodexBar again." = "Notion không cung cấp hạn mức AI cá nhân khả dụng cho không gian làm việc này. Hãy kiểm tra mức sử dụng AI của không gian làm việc đã chọn trong Notion, rồi làm mới CodexBar lần nữa.";
+"Select" = "Select";
+"TrustedRouter" = "TrustedRouter";
+"Show TrustedRouter usage" = "Hiển thị mức sử dụng TrustedRouter";
+"TrustedRouter is rate limiting requests. Try again later." = "TrustedRouter đang giới hạn tần suất yêu cầu. Hãy thử lại sau.";
+"TrustedRouter request failed. Try refreshing later." = "Yêu cầu TrustedRouter không thành công. Hãy thử làm mới sau.";
+"TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter trả về phản hồi không nhận dạng được. Hãy cập nhật CodexBar rồi thử lại.";
+"MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo trả về phản hồi không nhận dạng được. Hãy cập nhật CodexBar rồi thử lại.";
+"China mainland" = "Trung Quốc đại lục";
+"Singapore" = "Singapore";
+"MiMo is rate limiting requests. Try again later." = "MiMo đang giới hạn tần suất yêu cầu. Hãy thử lại sau.";
+"MiMo request failed. Try refreshing later." = "Yêu cầu MiMo không thành công. Hãy thử làm mới sau.";
+"Skip cost refresh" = "Bỏ qua làm mới chi phí";

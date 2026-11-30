@@ -1,4 +1,5 @@
 /* Dutch localization for CodexBar */
+"Copilot subscription ended" = "Het Copilot-abonnement is beëindigd";
 
 /* iCloud Sync */
 "+ %d more" = "+ %d meer";
@@ -168,7 +169,7 @@
 "Local token history is unavailable or incomplete." = "De lokale tokengeschiedenis is niet beschikbaar of onvolledig.";
 "Could not add Codex account" = "Kan Codex-account niet toevoegen";
 "Could not open Terminal for Gemini" = "Kan Terminal voor Gemini niet openen";
-"Could not start claude /login" = "Kan claude /login niet starten";
+"Claude OAuth credentials read failed: CodexBar's Claude OAuth cache is temporarily unavailable in macOS Keychain. Check that the login keychain is unlocked in Keychain Access, then retry Refresh." = "Claude OAuth-inloggegevens konden niet worden gelezen: de Claude OAuth-cache van CodexBar is tijdelijk niet beschikbaar in de macOS-sleutelhanger. Controleer in Sleutelhangertoegang of de inlogsleutelhanger ontgrendeld is en probeer opnieuw te vernieuwen.";
 "Could not start codex login" = "Kan codex-aanmelding niet starten";
 "Could not switch system account" = "Kan van systeemaccount niet wisselen";
 "Credits" = "Kredieten";
@@ -177,6 +178,7 @@
 "Individual credits" = "Individuele kredieten";
 "Workspace" = "Werkruimte";
 "Credits history" = "Creditgeschiedenis";
+"Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser." = "De sessie van de Cursor-app is verlopen — open Cursor om opnieuw in te loggen of log in op cursor.com in je browser.";
 "Cursor login failed" = "Cursoraanmelding mislukt";
 "Custom" = "Aangepast";
 "Custom Path" = "Aangepast pad";
@@ -621,7 +623,6 @@
 
 /* Display Pane */
 "menu_bar_style_title" = "Menubalkstijl";
-"menu_bar_style_subtitle" = "Hoe het menubalkitem wordt weergegeven.";
 "menu_bar_inactive_display_contrast_title" = "Zichtbaarheid op inactieve beeldschermen verbeteren";
 "menu_bar_inactive_display_contrast_subtitle" = "Gebruikt weergave met hoog contrast zodat het pictogram en de metriek leesbaar blijven op andere beeldschermen.";
 "menu_bar_style_critters" = "Beestjes";
@@ -735,6 +736,8 @@
 "acknowledgements_authors" = "Auteurs";
 "acknowledgements_license" = "Licentie";
 "check_updates_auto" = "Automatisch controleren op updates";
+"install_updates_auto" = "Updates automatisch downloaden en installeren";
+"install_updates_auto_subtitle" = "Als dit uit staat, word je gevraagd voordat een nieuwe versie wordt geïnstalleerd.";
 "update_channel" = "Kanaal bijwerken";
 "check_for_updates" = "Controleer op updates…";
 "updates_unavailable" = "Updates zijn niet beschikbaar in deze build.";
@@ -1222,6 +1225,7 @@
 "Password" = "Wachtwoord";
 "%@ authentication is disabled." = "%@-authenticatie is uitgeschakeld.";
 "%@ cookies are disabled." = "%@ cookies zijn uitgeschakeld.";
+"%@ is unavailable. Edit the widget to choose a provider." = "%@ is niet beschikbaar. Bewerk de widget om een provider te kiezen.";
 "%@ web API access is disabled." = "%@ web-API-toegang is uitgeschakeld.";
 "Disable %@ dashboard cookie usage." = "Schakel het gebruik van %@ dashboardcookies uit.";
 "Keychain access is disabled in Advanced, so browser cookie import is unavailable." = "De sleutelhangertoegang is uitgeschakeld in Geavanceerd, dus het importeren van browsercookies is niet beschikbaar.";
@@ -1287,7 +1291,6 @@
 "Windsurf session JSON bundle" = "Windsurfsessie JSON-bundel";
 "Workspace ID" = "Werkruimte-ID";
 "Your StepFun platform password. Used to login and obtain a session token." = "Uw StepFun-platformwachtwoord. Wordt gebruikt om in te loggen en een sessietoken te verkrijgen.";
-"claude /login exited with status %d." = "claude /login afgesloten met status %d.";
 "codex login exited with status %d." = "codex login afgesloten met status %d.";
 "Cookie: …\n\nor paste a cURL capture from the Abacus AI dashboard" = "Cookie: …\n\nof plak een cURL-opname vanuit het Abacus AI-dashboard";
 "Cookie: …\n\nor paste the __Secure-next-auth.session-token value" = "Cookie: …\n\nof plak de __Secure-next-auth.session-token-waarde";
@@ -1295,7 +1298,8 @@
 "session_id=...\n\nor paste just the session_id value" = "session_id=...\n\nof plak alleen de session_id-waarde";
 "Clear" = "Duidelijk";
 "No matching providers" = "Geen overeenkomende aanbieders";
-"Search providers" = "Zoekaanbieders";
+"No matching settings or providers" = "Geen overeenkomende instellingen of aanbieders";
+"Search settings" = "Instellingen zoeken";
 "language_arabic" = "العربية";
 "language_persian" = "فارسی";
 "language_thai" = "ไทย";
@@ -1344,11 +1348,8 @@
 "Share Stats…" = "Statistieken delen…";
 "Stats copied" = "Statistieken gekopieerd";
 "DeepSeek this month token usage trend" = "Trend van DeepSeek-tokengebruik deze maand";
-"Chrome profile" = "Chrome-profiel";
 "Choose which signed-in DeepSeek Platform session supplies detailed usage." = "Kies welke aangemelde DeepSeek Platform-sessie gedetailleerd gebruik levert.";
 "Detailed usage unavailable." = "Gedetailleerd gebruik niet beschikbaar.";
-"Sign in to DeepSeek Platform in Chrome for detailed usage." = "Meld je in Chrome aan bij DeepSeek Platform voor gedetailleerd gebruik.";
-"Select a DeepSeek Chrome profile in Settings." = "Selecteer een DeepSeek Chrome-profiel in Instellingen.";
 "Select profile…" = "Profiel selecteren…";
 
 "%@: %@" = "%@: %@";
@@ -1410,6 +1411,7 @@
 /* Menu bar layout editor */
 "menu_bar_layout_title" = "Indeling";
 "menu_bar_layout_footer" = "Sleep tokens om de menubalk in te delen. Klik op een token om deze toe te voegen; selecteer een geplaatst token en druk op Delete om het te verwijderen.";
+"menu_bar_layout_footer_requires_icon_and_percent" = "De indeling is alleen van toepassing op de menubalkstijl ‘%@’. Kies die stijl hierboven om deze te bewerken.";
 "menu_bar_layout_group_identity" = "Identiteit";
 "menu_bar_layout_group_usage" = "Gebruik";
 "menu_bar_layout_group_time" = "Tijd";
@@ -1580,7 +1582,7 @@
 "icloud_sync_phase_idle" = "Idle";
 "mobile_section_dev_test" = "DEV — iOS Push Test";
 "icloud_sync_phase_provider_upload" = "Provider upload";
-"mobile_toggle_mock_subtitle" = "Verstuurt bij elke synchronisatie 121 stabiele mock-snapshots voor 111 provider-ID's, inclusief meerdere accounts, sub2api, Wayfinder en terugval voor onbekende providers. Mock-e-mailadressen gebruiken het TLD `.test`, zodat de iPhone een MOCK-badge toont. Als je dit uitschakelt, verwijdert CloudKit de mock-records binnen ongeveer één synchronisatiecyclus. Standaard uitgeschakeld.";
+"mobile_toggle_mock_subtitle" = "Verstuurt bij elke synchronisatie 125 stabiele mock-snapshots voor 115 provider-ID's, inclusief meerdere accounts, sub2api, Wayfinder en terugval voor onbekende providers. Mock-e-mailadressen gebruiken het TLD `.test`, zodat de iPhone een MOCK-badge toont. Als je dit uitschakelt, verwijdert CloudKit de mock-records binnen ongeveer één synchronisatiecyclus. Standaard uitgeschakeld.";
 "mobile_dev_depleted" = "Depleted";
 "mobile_toggle_sync_subtitle" = "Pushes usage data to iCloud so the iOS companion app can display it.";
 "mobile_toggle_push_subtitle" = "When a session quota is depleted or restored, send a visible alert push to the iOS companion app via iCloud. This is independent of Mac local notifications — you can keep Mac quiet but still get alerts on your iPhone.";
@@ -1641,7 +1643,7 @@
 "7-day usage" = "7-dagengebruik";
 "Total usage" = "Totaal gebruik";
 "claude_oauth_keychain_access_disabled" = "Toegang tot Keychain is uitgeschakeld, waardoor CodexBar de aanmeldgegevens van Claude niet kan lezen.";
-"claude_oauth_keychain_access_revoked" = "De toegang tot de Claude-sleutelhanger is ingetrokken door de tokenrotatie van Claude Code. Klik op Vernieuwen om opnieuw toegang te verlenen of zet de Claude-gebruiksbron op CLI/Web.";
+"claude_oauth_keychain_access_revoked" = "CodexBar heeft momenteel geen toegang tot de OAuth-inloggegevens van Claude. Klik op Vernieuwen om opnieuw te proberen toegang te krijgen of zet de Claude-gebruiksbron op CLI/Web.";
 "claude_showing_last_known_usage" = "De laatst bekende gebruiksgegevens worden weergegeven (vastgelegd: %@).";
 "claude_limited_usage_detail" = "Beperkte gebruiksdetails";
 /* Spend dashboard cost analysis */
@@ -1828,7 +1830,7 @@
 "Automatic imports longcat.chat cookies from your browser." = "Automatische import longcat.chat cookies vanuit uw browser.";
 "Automatically imports browser cookies for budget extras." = "Importeert automatisch browser cookies voor budgetextra's.";
 "Automatically imports browser cookies for github.com budget extras." = "Importeert automatisch browser cookies voor github.com budgetextra's.";
-"Automatically imports the app.devin.ai session from Chromium browsers." = "Importeert automatisch de app.devin.ai-sessie uit Chromium-browsers.";
+"Automatically imports the app.devin.ai session from the Devin app or Chromium browsers." = "Importeert automatisch de app.devin.ai-sessie uit de Devin-app of Chromium-browsers.";
 "Automatically imports the browser session cookie." = "Importeert automatisch de browsersessie cookie.";
 "Automatically signs in using your ZoomMate session cookies from Chrome." = "Meld u automatisch aan met uw ZoomMate-sessie cookies van Chrome.";
 "BY USAGE" = "Gerangschikt op gebruik";
@@ -1883,6 +1885,7 @@
 "Details for %@" = "Details voor %@";
 "EST. %@" = "Geschatte %@";
 "Enable Antigravity provider" = "Schakel de Antigravity-provider in";
+"Enable a provider in CodexBar → Settings → Providers." = "Schakel een provider in via CodexBar → Instellingen → Providers.";
 "Enable account widgets in CodexBar → Settings → Menu → Widgets. Then edit this widget to choose an account." = "Schakel accountwidgets in CodexBar → Instellingen → Menu → Widgets in. Bewerk vervolgens deze widget om een ​​account te kiezen.";
 "Error: %@" = "Fout: %@";
 "Examples: alt+cmd+2, shift+right. Refresh (cmd+r), Settings (cmd+,) and Quit (cmd+q) are reserved." = "Voorbeelden: alt+cmd+2, shift+right. Vernieuwen (cmd+r), Instellingen (cmd+,) en Afsluiten (cmd+q) zijn gereserveerd.";
@@ -2097,10 +2100,7 @@
 "Top models:" = "Topmodellen:";
 "Two quota burn-down charts in one tile." = "Twee Quotum burn-down charts in één tegel.";
 "Usage & spend come from your console.groq.com browser session automatically. An API key is optional and only adds Enterprise Prometheus metrics." = "Gebruik en uitgaven komen automatisch uit uw console.groq.com-browsersessie. Een API-sleutel is optioneel en voegt alleen Enterprise Prometheus Metriek toe.";
-"Usage data appears after a refresh." = "Gebruiksgegevens verschijnen na een vernieuwing.";
-"Usage data will appear once the app refreshes." = "Gebruiksgegevens verschijnen zodra de app is vernieuwd.";
 "Usage history chart with recent totals." = "Gebruiksgeschiedenisgrafiek met recente totalen.";
-"Usage history will appear after a refresh." = "De gebruiksgeschiedenis verschijnt na een vernieuwing.";
 "Usage limit" = "Gebruikslimiet";
 "Usage limits and reset countdowns for one saved account." = "Gebruikslimieten en reset-countdowns voor één opgeslagen account.";
 "Usage widget with a provider switcher." = "Gebruikswidget met een providerwisselaar.";
@@ -2198,6 +2198,8 @@
 "Poe usage history is unavailable." = "Poe-gebruiksgeschiedenis is niet beschikbaar.";
 "Stored in ~/.codexbar/config.json. Get your key from poe.com/api/keys." = "Opgeslagen in ~/.codexbar/config.json. Haal uw sleutel op bij poe.com/api/keys.";
 "Billing" = "Facturering";
+"Invoice billing" = "Betaling op factuur";
+"Prepaid" = "Vooruitbetaald";
 "Rate limit" = "Verzoeksnelheidslimiet";
 "Billing and rate-limit data from the v0 Platform API" = "Factureringsgegevens en verzoeksnelheidslimieten van de v0 Platform API";
 "v0 cost history is not available via the Platform API." = "De kostengeschiedenis van v0 is niet beschikbaar via het platform API.";
@@ -2444,6 +2446,7 @@
 "Core Monthly" = "Kern maandelijks";
 "Bobcoin usage" = "Bobcoin-gebruik";
 "Code 7-day" = "Codeer 7-daags Quotum";
+"Other features" = "Andere functies";
 "Quota services" = "Quotum-diensten";
 "Billing history" = "Factureringsgeschiedenis";
 "Renews" = "Vernieuwt";
@@ -2549,7 +2552,7 @@
 "spend_performance_cache_help" = "Gecachte invoer gedeeld door de totale invoer van de gespreksbeurten die in aanmerking komen. Gewogen op basis van invoertokens, met vermelding van de dekking van de metingen.";
 "spend_performance_metric_help" = "Over deze waarnemingen";
 "merged_icon_source_title" = "Bron van gecombineerd pictogram";
-"merged_icon_source_subtitle" = "Kies welke provider het ingeklapte gecombineerde pictogram toont.";
+"merged_icon_source_subtitle" = "‘Hoogste gebruik’ vergelijkt alleen quota. Gebruik ‘Huidige selectie’ voor providers zonder quota.";
 "merged_icon_source_current_selection" = "Huidige selectie";
 "merged_icon_source_highest_usage" = "Hoogste gebruik";
 "merged_icon_source_frontmost_app" = "Provider-app op de voorgrond";
@@ -2653,7 +2656,6 @@
 "Also restores the provider order in the menu bar. Can be undone." = "Herstelt ook de volgorde van aanbieders in de menubalk. Kan ongedaan worden gemaakt.";
 "Local Codex details; excluded from combined totals." = "Lokale Codex-details; niet opgenomen in de gecombineerde totalen.";
 
-"Auto uses an API key when configured, otherwise browser cookies." = "Auto uses an API key when configured, otherwise browser cookies.";
 "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY." = "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY.";
 /* OpenAI organization rate limits and live usage */
 "%@ tokens · %@ requests" = "%@ tokens · %@ verzoeken";
@@ -2783,3 +2785,173 @@
 "Leave blank to keep the saved credential." = "Laat leeg om de opgeslagen inloggegevens te behouden.";
 
 "No personal budget configured" = "Geen persoonlijk budget ingesteld";
+
+"monthly_daily_target_format" = "≈ %@ / dag om tot de reset mee te gaan";
+
+"Trae CN" = "Trae CN";
+"Show Trae CN usage" = "Trae CN-gebruik tonen";
+"Sign in to Trae CN at trae.cn, then refresh CodexBar." = "Log in bij Trae CN op trae.cn en vernieuw daarna CodexBar.";
+"Trae CN usage response format changed." = "De indeling van het Trae CN-gebruiksantwoord is gewijzigd.";
+"Trae CN request failed. Try refreshing later." = "Het Trae CN-verzoek is mislukt. Probeer later opnieuw te vernieuwen.";
+"Use --provider copilot." = "Gebruik --provider copilot.";
+"Config changed during login. Please try again." = "De configuratie is gewijzigd tijdens het inloggen. Probeer het opnieuw.";
+
+// Session usage browser
+"Search sessions" = "Sessies zoeken";
+"No matching sessions" = "Geen overeenkomende sessies";
+"Select a session" = "Selecteer een sessie";
+"Cached input is included in input; reasoning is included in output." = "Invoer uit de cache is inbegrepen in invoer; redeneertokens zijn inbegrepen in uitvoer.";
+"Recent activity" = "Recente activiteit";
+"Sort by" = "Sorteren op";
+"Ascending" = "Oplopend";
+"Descending" = "Aflopend";
+"Each turn includes its recorded model calls within this period. Messages sharing a turn cannot be priced separately." = "Elke beurt bevat de modelverzoeken die in deze periode zijn vastgelegd. Berichten in dezelfde beurt kunnen niet apart worden geprijsd.";
+"No turn-level usage records are available." = "Geen gebruiksgegevens per beurt beschikbaar.";
+"Unattributed usage" = "Niet-toegewezen gebruik";
+"Turn %d" = "Beurt %d";
+"Model requests" = "Modelverzoeken";
+"Tool activity has no separate recorded token or monetary cost." = "Voor hulpmiddelaanroepen worden geen afzonderlijke token- of geldkosten vastgelegd.";
+"Request %d" = "Verzoek %d";
+
+"Request details exceed the limit." = "De aanvraagdetails overschrijden de limiet.";
+
+"Request details are unavailable. Refresh usage and try again." = "De aanvraagdetails zijn niet beschikbaar. Vernieuw het gebruik en probeer het opnieuw.";
+"Primary" = "Primair";
+"Secondary" = "Secundair";
+"Tertiary" = "Tertiair";
+
+/* Chatbox AI */
+"Chatbox AI" = "Chatbox AI";
+"Show Chatbox AI usage" = "Chatbox AI-gebruik tonen";
+"Chatbox AI license key is invalid. Update it in Settings." = "De Chatbox AI-licentiesleutel is ongeldig. Werk deze bij in Instellingen.";
+"Chatbox AI denied access. Check your license." = "Chatbox AI heeft de toegang geweigerd. Controleer je licentie.";
+"Chatbox AI is rate limiting requests. Try again later." = "Chatbox AI beperkt het aantal verzoeken. Probeer het later opnieuw.";
+"Chatbox AI request failed. Try refreshing later." = "Het Chatbox AI-verzoek is mislukt. Probeer later opnieuw te vernieuwen.";
+"Chatbox AI returned an unrecognized response. Update CodexBar and try again." = "Chatbox AI heeft een onbekend antwoord teruggegeven. Werk CodexBar bij en probeer het opnieuw.";
+
+/* abliteration.ai */
+"abliteration.ai" = "abliteration.ai";
+"Show abliteration.ai usage" = "abliteration.ai-gebruik tonen";
+"abliteration.ai is rate limiting requests. Try again later." = "abliteration.ai beperkt het aantal verzoeken. Probeer het later opnieuw.";
+"abliteration.ai request failed. Try refreshing later." = "Het abliteration.ai-verzoek is mislukt. Probeer later opnieuw te vernieuwen.";
+"abliteration.ai returned an unrecognized response. Update CodexBar and try again." = "abliteration.ai heeft een onbekend antwoord teruggegeven. Werk CodexBar bij en probeer het opnieuw.";
+"Check your API key in Settings." = "Controleer je API-sleutel in Instellingen.";
+"Kimi Code" = "Kimi Code";
+
+"OpenCode local history" = "Lokale OpenCode-geschiedenis";
+
+"Show this Mac's recorded OpenCode usage in Codex history. Off by default; scoped or alternate CODEX_HOME locations always stay excluded." = "Toont het op deze Mac vastgelegde OpenCode-gebruik in de Codex-geschiedenis. Standaard uitgeschakeld; CODEX_HOME-locaties met een beperkt bereik en alternatieve locaties blijven altijd uitgesloten.";
+"Auto uses the active saved session, otherwise an API key or browser cookies." = "Automatisch gebruikt de actieve opgeslagen sessie, anders een API-sleutel of browsercookies.";
+"Store multiple Command Code subscription sessions." = "Bewaar meerdere Command Code-abonnementssessies.";
+
+"codex_reset_credit_expiry_notifications_title" = "Vervallen van Codex-resetcredits";
+
+"codex_reset_credit_expiry_notifications_subtitle" = "Voegt bij het vernieuwen van het gebruik herinneringen toe, 1 dag en 1 uur voor het verlopen.";
+/* OpenDesign */
+"OpenDesign" = "OpenDesign";
+"Show OpenDesign usage" = "OpenDesign-gebruik tonen";
+"Sign in to OpenDesign, then refresh CodexBar." = "Log in bij OpenDesign en vernieuw daarna CodexBar.";
+"OpenDesign usage response format changed." = "Het formaat van het OpenDesign-gebruiksantwoord is gewijzigd.";
+"OpenDesign billing access was denied." = "Toegang tot de facturering van OpenDesign is geweigerd.";
+"OpenDesign request failed. Try again later." = "Het OpenDesign-verzoek is mislukt. Probeer het later opnieuw.";
+"OpenDesign subscription usage is unavailable for this workspace." = "Het gebruik van het OpenDesign-abonnement is niet beschikbaar voor deze werkruimte.";
+"upcoming_reset_notifications_title" = "Waarschuwingen voor aankomende reset";
+"upcoming_reset_notifications_subtitle" = "Waarschuwt voor Codex voordat het weeklimiet wordt gereset terwijl er nog quotum ongebruikt is.";
+"upcoming_reset_notification_title" = "%1$@ %2$@ limiet wordt binnenkort gereset";
+"upcoming_reset_notification_body" = "%1$@ van het quotum is nog ongebruikt. Het wordt over %2$@ gereset en ongebruikt quotum gaat verloren.";
+"upcoming_reset_notification_body_with_account" = "Account %1$@. %2$@ van het quotum is nog ongebruikt. Het wordt over %3$@ gereset en ongebruikt quotum gaat verloren.";
+"Sign in to DeepSeek Platform in a Chromium-based browser for detailed usage." = "Meld je in een op Chromium gebaseerde browser aan bij DeepSeek Platform voor gedetailleerd gebruik.";
+"Select a DeepSeek browser profile in Settings." = "Selecteer een DeepSeek-browserprofiel in Instellingen.";
+"menu_bar_layout_token_separator_glyph_accessibility" = "Scheidingsteken %@";
+"menu_bar_layout_separator_pipe" = "Verticale streep";
+"menu_bar_layout_separator_slash" = "Schuine streep";
+"menu_bar_layout_separator_hyphen" = "Koppelteken";
+"menu_bar_layout_separator_bullet" = "Opsommingsteken";
+"menu_bar_layout_separator_diamond" = "Gevulde ruit";
+"menu_bar_layout_separator_hollowDiamond" = "Open ruit";
+"menu_bar_layout_separator_tilde" = "Tilde";
+"menu_bar_layout_separator_doubleBar" = "Dubbele verticale streep";
+"Rename" = "Naam wijzigen";
+"Rename account" = "Accountnaam wijzigen";
+"Account name" = "Accountnaam";
+"Leave blank to use the default name." = "Laat dit veld leeg om de standaardnaam te gebruiken.";
+"Rewards" = "Beloningen";
+"Reward expiry" = "Vervaldatum beloningen";
+"China (CNY) is the default. International accounts use https://api.siliconflow.com (USD)." = "China (CNY) is de standaard. Internationale accounts gebruiken https://api.siliconflow.com (USD).";
+"https://api.siliconflow.cn" = "https://api.siliconflow.cn";
+"SiliconFlow API origin must be https://api.siliconflow.cn or https://api.siliconflow.com." = "De API-oorsprong van SiliconFlow moet https://api.siliconflow.cn of https://api.siliconflow.com zijn.";
+"SiliconFlow refused the balance query. Check the balance in the SiliconFlow console." = "SiliconFlow heeft de saldoaanvraag geweigerd. Controleer het saldo in de SiliconFlow-console.";
+
+"SiliconFlow" = "SiliconFlow";
+"Show SiliconFlow usage" = "SiliconFlow-gebruik tonen";
+"SiliconFlow is rate limiting requests. Try again later." = "SiliconFlow beperkt het aantal verzoeken. Probeer het later opnieuw.";
+"SiliconFlow request failed. Try refreshing later." = "Het SiliconFlow-verzoek is mislukt. Probeer later opnieuw te vernieuwen.";
+"SiliconFlow returned an unrecognized response. Update CodexBar and try again." = "SiliconFlow heeft een onbekend antwoord teruggegeven. Werk CodexBar bij en probeer het opnieuw.";
+"Sign in to cloud.siliconflow.cn in your browser, then refresh CodexBar." = "Log in je browser in bij cloud.siliconflow.cn en vernieuw daarna CodexBar.";
+"The SiliconFlow China balance API was retired. Switch SiliconFlow to Web and sign in to cloud.siliconflow.cn." = "De SiliconFlow-saldo-API voor China is stopgezet. Stel de bron voor SiliconFlow in op Web en log in bij cloud.siliconflow.cn.";
+"SiliconFlow denied access to the console balance (HTTP 403). Open cloud.siliconflow.cn, check that this account can view billing, then refresh." = "SiliconFlow heeft toegang tot het consolesaldo geweigerd (HTTP 403). Open cloud.siliconflow.cn, controleer of dit account facturering mag bekijken en vernieuw daarna.";
+"Claude Platform session validated and saved." = "Claude Platform-sessie gevalideerd en opgeslagen.";
+"Use %@ or %@." = "Gebruik %@ of %@.";
+"Sign in at %@. Supply its Cookie header containing sessionKey privately to %@. Then run %@." = "Log in op %@. Geef de Cookie-header met sessionKey vertrouwelijk door aan %@. Voer vervolgens %@ uit.";
+"Read cookie header from stdin" = "Cookie-header lezen uit stdin";
+"User-Agent" = "User-Agent";
+"Optional. Paste the User-Agent value from the same request as the Cookie." = "Optioneel. Plak de User-Agent-waarde uit hetzelfde verzoek als de Cookie-header.";
+"Paste the WorkBuddy User-Agent as a single request header value." = "Plak de User-Agent van WorkBuddy als één waarde voor de aanvraagheader.";
+"TypeSafe billing overview could not be read. Open https://console.typesafe.ai/billing to check access; if the page opens, report the integration failure." = "Het factureringsoverzicht van TypeSafe kon niet worden gelezen. Open https://console.typesafe.ai/billing om de toegang te controleren. Als de pagina opent, meld dan de integratiefout.";
+"No TypeSafe session cookies found. Sign in at console.typesafe.ai/billing or paste a Cookie header." = "Geen TypeSafe-sessiecookies gevonden. Meld je aan op console.typesafe.ai/billing of plak een Cookie-header.";
+
+"Tripo" = "Tripo";
+"Show Tripo usage" = "Tripo-gebruik tonen";
+"Tripo is rate limiting requests. Try again later." = "Tripo beperkt het aantal verzoeken. Probeer het later opnieuw.";
+"Tripo request failed. Try refreshing later." = "Het Tripo-verzoek is mislukt. Probeer later opnieuw te vernieuwen.";
+"Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo heeft een onbekend antwoord teruggegeven. Werk CodexBar bij en probeer het opnieuw.";
+
+/* Provider setup guidance. */
+"Authorize GitHub's device code to save a Copilot token account." = "Autoriseer de apparaatcode van GitHub om een Copilot-tokenaccount op te slaan.";
+"Supply a GitHub token accepted by the Copilot usage API." = "Geef een GitHub-token op dat de Copilot-gebruiks-API accepteert.";
+"Optional, best-effort budgets for public github.com only. Enable Budget extras in the macOS app; the browser session must match the token account. Quota usage does not need cookies." = "Optionele budgetten zonder garantie, alleen voor openbaar github.com. Schakel budgetextra’s in de macOS-app in; de browsersessie moet overeenkomen met het tokenaccount. Voor quota zijn geen cookies nodig.";
+"In the macOS app, select manual cookie source and supply the matching GitHub Cookie header." = "Selecteer in de macOS-app de handmatige cookiebron en geef de bijbehorende GitHub-Cookie-header op.";
+"Sign in to GitHub in a supported browser and select automatic cookie import in the macOS app." = "Log in bij GitHub in een ondersteunde browser en selecteer automatische cookie-import in de macOS-app.";
+"Use an organization Admin API key for organization costs and usage. Project/service-account keys cannot read those endpoints." = "Gebruik een Admin-API-sleutel van de organisatie voor organisatiekosten en -gebruik. Project- en serviceaccountsleutels kunnen deze endpoints niet lezen.";
+"A normal API key supports only best-effort legacy balance fallback, not organization usage. Configured keys with project scoping do not use that fallback." = "Een gewone API-sleutel ondersteunt alleen het oude saldo als terugval zonder garantie, niet het organisatiegebruik. Geconfigureerde sleutels met projectbereik gebruiken deze terugval niet.";
+"Supply a key, HTTPS resource endpoint, and deployment name. API version is optional. A usage refresh sends a potentially billable validation request, not a usage-history query." = "Geef een sleutel, HTTPS-resource-endpoint en implementatienaam op. De API-versie is optioneel. Vernieuwen verstuurt een mogelijk betaalde validatieaanvraag, geen aanvraag van de gebruiksgeschiedenis.";
+"Mistral session expired or invalid." = "De Mistral-sessie is verlopen of ongeldig.";
+"The command reads a piped API key and saves it as a standalone key. A selected API token account overrides the standalone key." = "De opdracht leest een via een pipe aangeleverde API-sleutel en slaat deze op als zelfstandige sleutel. Een geselecteerd API-tokenaccount heeft voorrang op de zelfstandige sleutel.";
+"Use an API key with user_read permission for subscription usage. The command saves a standalone key; a selected API key account takes priority." = "Gebruik een API-sleutel met de machtiging user_read om het abonnementsgebruik te bekijken. De opdracht slaat een afzonderlijke sleutel op; het geselecteerde API-sleutelaccount heeft voorrang.";
+"Web" = "Web";
+"Credits per million tokens" = "Kredieten per miljoen tokens";
+"Paused during grace period" = "Gepauzeerd tijdens de respijtperiode";
+"Google Developer Program exposes the current monthly Cloud credit, not local token cost history." = "Google Developer Program toont het huidige maandelijkse Cloud-tegoed, niet de lokale tokenkostengeschiedenis.";
+"Paste a me.developers.google.com Cookie header from a signed-in Google account." = "Plak een Cookie-header van me.developers.google.com van een aangemeld Google-account.";
+"Billing account" = "Factureringsaccount";
+"Granted" = "Toegekend";
+"Not applied" = "Niet toegepast";
+"%@ of %@ left" = "%@ van %@ over";
+"No Cloud credit found. Check your Google Developer Program benefits." = "Geen Cloud-tegoed gevonden. Controleer je Google Developer Program-voordelen.";
+"Google Developer Program" = "Google Developer Program";
+"Browser session" = "Browsersessie";
+"Google Developer Program is rate limiting requests. Try again later." = "Google Developer Program beperkt het aantal verzoeken. Probeer het later opnieuw.";
+"Google Developer Program request failed. Try refreshing later." = "Het Google Developer Program-verzoek is mislukt. Probeer later opnieuw te vernieuwen.";
+"Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program heeft een onbekend antwoord teruggegeven. Werk CodexBar bij en probeer het opnieuw.";
+"Google session expired or invalid." = "De Google-sessie is verlopen of ongeldig.";
+"No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "Geen Google Developer Program-sessiecookies gevonden. Meld je aan op me.developers.google.com/benefits of plak een Cookie-header.";
+
+"Enterprise" = "Enterprise";
+"Personal credits" = "Persoonlijke credits";
+"Standard remaining" = "Standard resterend";
+"Select remaining" = "Select resterend";
+"Remaining credits" = "Resterende credits";
+"Notion Credits" = "Notion-credits";
+"Notion did not provide usable personal AI allowances for this workspace. Check AI usage for the selected workspace in Notion, then refresh CodexBar again." = "Notion heeft geen bruikbare persoonlijke AI-quota voor deze werkruimte geleverd. Controleer het AI-gebruik van de geselecteerde werkruimte in Notion en vernieuw CodexBar opnieuw.";
+"Select" = "Select";
+"TrustedRouter" = "TrustedRouter";
+"Show TrustedRouter usage" = "TrustedRouter-gebruik tonen";
+"TrustedRouter is rate limiting requests. Try again later." = "TrustedRouter beperkt het aantal verzoeken. Probeer het later opnieuw.";
+"TrustedRouter request failed. Try refreshing later." = "Het TrustedRouter-verzoek is mislukt. Probeer later opnieuw te vernieuwen.";
+"TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter heeft een onbekend antwoord teruggegeven. Werk CodexBar bij en probeer het opnieuw.";
+"MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo heeft een onbekend antwoord teruggegeven. Werk CodexBar bij en probeer het opnieuw.";
+"China mainland" = "Vasteland van China";
+"Singapore" = "Singapore";
+"MiMo is rate limiting requests. Try again later." = "MiMo beperkt het aantal verzoeken. Probeer het later opnieuw.";
+"MiMo request failed. Try refreshing later." = "Het MiMo-verzoek is mislukt. Probeer later opnieuw te vernieuwen.";
+"Skip cost refresh" = "Vernieuwen van kosten overslaan";

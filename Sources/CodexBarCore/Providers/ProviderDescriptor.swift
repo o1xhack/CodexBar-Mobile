@@ -30,6 +30,8 @@ public enum ProviderTokenHistoryPresentation: Sendable, Equatable {
 public struct ProviderTokenCostConfig: Sendable {
     public let supportsTokenCost: Bool
     public let noDataMessage: @Sendable () -> String
+    /// Evaluated when the usage snapshot has no cost projection; balance alone need not prove zero spend.
+    public let isUsageUnavailable: @Sendable (UsageSnapshot) -> Bool
     public let menuHintLines: [ProviderTokenCostHint]
     public let supportsTokenSnapshot: Bool
     public let settingsStatusOrder: Int?
@@ -41,13 +43,13 @@ public struct ProviderTokenCostConfig: Sendable {
     public let showsRequestHistory: Bool
     public let hintPlacement: ProviderTokenCostHintPlacement
     public let chartEstimateDisclaimer: ProviderTokenCostHint?
-    /// Keep calendar slots for missing dates; coverage determines whether their costs are known.
-    public let preservesCalendarDaysInCharts: Bool
+    public let chartCalendar: Calendar?
     public let presentation: ProviderTokenHistoryPresentation
 
     public init(
         supportsTokenCost: Bool,
         noDataMessage: @escaping @Sendable () -> String,
+        isUsageUnavailable: @escaping @Sendable (UsageSnapshot) -> Bool = { _ in false },
         menuHintLines: [ProviderTokenCostHint] = [],
         supportsTokenSnapshot: Bool = false,
         settingsStatusOrder: Int? = nil,
@@ -59,11 +61,12 @@ public struct ProviderTokenCostConfig: Sendable {
         showsRequestHistory: Bool = true,
         hintPlacement: ProviderTokenCostHintPlacement = .afterRequestHistory,
         chartEstimateDisclaimer: ProviderTokenCostHint? = nil,
-        preservesCalendarDaysInCharts: Bool = false,
+        chartCalendar: Calendar? = nil,
         presentation: ProviderTokenHistoryPresentation = .costAndTokens)
     {
         self.supportsTokenCost = supportsTokenCost
         self.noDataMessage = noDataMessage
+        self.isUsageUnavailable = isUsageUnavailable
         self.menuHintLines = menuHintLines
         self.supportsTokenSnapshot = supportsTokenSnapshot
         self.settingsStatusOrder = settingsStatusOrder
@@ -75,7 +78,7 @@ public struct ProviderTokenCostConfig: Sendable {
         self.showsRequestHistory = showsRequestHistory
         self.hintPlacement = hintPlacement
         self.chartEstimateDisclaimer = chartEstimateDisclaimer
-        self.preservesCalendarDaysInCharts = preservesCalendarDaysInCharts
+        self.chartCalendar = chartCalendar
         self.presentation = presentation
     }
 }
@@ -300,6 +303,8 @@ public struct ProviderPaceCapability: Sendable {
             windowMinutes: minutes,
             resetsAt: window.resetsAt,
             resetDescription: window.resetDescription,
+            quotaLimit: window.quotaLimit,
+            quotaUnit: window.quotaUnit,
             nextRegenPercent: window.nextRegenPercent,
             isSyntheticPlaceholder: window.isSyntheticPlaceholder)
     }
@@ -346,6 +351,7 @@ public struct ProviderDescriptor: Sendable {
     public let menuBarMetrics: ProviderMenuBarMetricCapabilities
     public let fetchPlan: ProviderFetchPlan
     public let cli: ProviderCLIConfig
+    public let setup: ProviderSetup
     public let nativeAppBundleIdentifiers: Set<String>
     private let configNormalizer: @Sendable (inout ProviderConfig) -> Void
 
@@ -364,6 +370,7 @@ public struct ProviderDescriptor: Sendable {
         presentation: ProviderUsagePresentation = ProviderUsagePresentation(),
         fetchPlan: ProviderFetchPlan,
         cli: ProviderCLIConfig,
+        setup: ProviderSetup = .unknown,
         nativeAppBundleIdentifiers: Set<String> = [],
         configNormalizer: @escaping @Sendable (inout ProviderConfig) -> Void = { _ in })
     {
@@ -381,6 +388,7 @@ public struct ProviderDescriptor: Sendable {
         self.menuBarMetrics = menuBarMetrics ?? (metadata.balanceOnly ? .automaticOnly : .standard)
         self.fetchPlan = fetchPlan
         self.cli = cli
+        self.setup = setup
         self.nativeAppBundleIdentifiers = nativeAppBundleIdentifiers
         self.configNormalizer = configNormalizer
     }

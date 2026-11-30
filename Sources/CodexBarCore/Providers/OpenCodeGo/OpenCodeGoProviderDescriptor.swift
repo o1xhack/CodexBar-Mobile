@@ -5,6 +5,7 @@ public enum OpenCodeGoProviderDescriptor {
     private static let credentials = ProviderCredentialAdapter.apiKey(
         environmentKey: OpenCodeGoSettingsReader.apiKeyEnvironmentKey,
         apiKeyDebugLabel: OpenCodeGoSettingsReader.apiKeyEnvironmentKey,
+        requiresAPIKeyForAPISource: false,
         resolve: OpenCodeGoSettingsReader.apiKey,
         tokenAccountSupport: TokenAccountSupport(
             title: "OpenCode Go accounts",
@@ -143,25 +144,18 @@ public enum OpenCodeGoProviderDescriptor {
         if context.sourceMode == .web {
             return [OpenCodeGoUsageFetchStrategy()]
         }
-        if self.requiresScopedWebStrategy(context: context) {
+        if context.sourceMode == .auto, OpenCodeGoSettingsReader.isExplicitlyScoped(context: context) {
             return [
                 OpenCodeGoUsageFetchStrategy(),
                 OpenCodeGoLocalUsageFetchStrategy(),
                 OpenCodeGoAPIUsageFetchStrategy(),
             ]
         }
-        return [
-            OpenCodeGoLocalUsageFetchStrategy(),
-            OpenCodeGoAPIUsageFetchStrategy(),
-            OpenCodeGoUsageFetchStrategy(),
-        ]
-    }
-
-    private static func requiresScopedWebStrategy(context: ProviderFetchContext) -> Bool {
-        guard context.sourceMode == .auto else { return false }
-        return context.selectedTokenAccountID != nil || context.settings?.opencodego?.cookieSource == .manual ||
-            [context.settings?.opencodego?.workspaceID, context.env["CODEXBAR_OPENCODEGO_WORKSPACE_ID"]]
-            .contains { $0?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
+        let api = OpenCodeGoAPIUsageFetchStrategy()
+        let web = OpenCodeGoUsageFetchStrategy()
+        let remote: [any ProviderFetchStrategy] = OpenCodeGoSettingsReader.apiKey(environment: context.env) != nil
+            ? [api, web] : [web, api]
+        return [OpenCodeGoLocalUsageFetchStrategy()] + remote
     }
 }
 
@@ -169,7 +163,7 @@ struct OpenCodeGoLocalUsageFetchStrategy: ProviderFetchStrategy {
     let id: String = "opencodego.local"
     let kind: ProviderFetchKind = .localProbe
 
-    typealias LocalSnapshotLoader = @Sendable (ProviderFetchContext) throws -> OpenCodeGoUsageSnapshot
+    typealias LocalSnapshotLoader = @Sendable (ProviderFetchContext) async throws -> OpenCodeGoUsageSnapshot
     typealias WebUsageOverlayFetcher = @Sendable (ProviderFetchContext, String) async throws
         -> OpenCodeGoUsageSnapshot?
     typealias APIUsageOverlayFetcher = @Sendable (ProviderFetchContext, String) async throws
@@ -179,6 +173,9 @@ struct OpenCodeGoLocalUsageFetchStrategy: ProviderFetchStrategy {
     private let localSnapshotLoader: LocalSnapshotLoader
     private let webUsageOverlayFetcher: WebUsageOverlayFetcher
     private let apiUsageOverlayFetcher: APIUsageOverlayFetcher
+    private let cliCredentialLoader: OpenCodeGoSettingsReader.CLICredentialLoader
+    private let localHistoryJoinTimeout: Duration
+    static let localHistoryScanBudget: Duration = .seconds(5)
 
     private struct OverlayCookie {
         let header: String
@@ -188,26 +185,35 @@ struct OpenCodeGoLocalUsageFetchStrategy: ProviderFetchStrategy {
     private struct SnapshotResult {
         let snapshot: OpenCodeGoUsageSnapshot
         let sourceLabel: String
-        let quotaIsAuthoritative: Bool
+        var quotaIsAuthoritative: Bool {
+            !self.snapshot.isBalanceOnly
+        }
     }
 
     init(
         cookieHeaderResolver: @escaping @Sendable (ProviderFetchContext, Bool) throws -> String =
             OpenCodeGoUsageFetchStrategy.resolveCookieHeader,
         localSnapshotLoader: @escaping LocalSnapshotLoader = { context in
-            try OpenCodeGoLocalUsageReader().fetch(historyDays: context.costUsageHistoryDays)
+            try await CostUsageScanExecutor.run { _ in
+                try OpenCodeGoLocalUsageReader().fetch(historyDays: context.costUsageHistoryDays)
+            }
         },
         webUsageOverlayFetcher: @escaping WebUsageOverlayFetcher = Self.liveWebUsageOverlay,
         apiUsageOverlayFetcher: @escaping APIUsageOverlayFetcher = { context, apiKey in
             try await OpenCodeGoUsageFetcher.fetchAPIUsage(
                 apiKey: apiKey,
                 timeout: context.webTimeout)
-        })
+        },
+        cliCredentialLoader: @escaping OpenCodeGoSettingsReader.CLICredentialLoader =
+            OpenCodeGoSettingsReader.loadCLICredential,
+        localHistoryJoinTimeout: Duration = Self.localHistoryScanBudget)
     {
         self.cookieHeaderResolver = cookieHeaderResolver
         self.localSnapshotLoader = localSnapshotLoader
         self.webUsageOverlayFetcher = webUsageOverlayFetcher
         self.apiUsageOverlayFetcher = apiUsageOverlayFetcher
+        self.cliCredentialLoader = cliCredentialLoader
+        self.localHistoryJoinTimeout = localHistoryJoinTimeout
     }
 
     func isAvailable(_: ProviderFetchContext) async -> Bool {
@@ -215,40 +221,92 @@ struct OpenCodeGoLocalUsageFetchStrategy: ProviderFetchStrategy {
     }
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
-        let result = try await self.snapshot(context: context)
-        let usage = result.snapshot.toUsageSnapshot()
-        return self.makeResult(
-            usage: result.quotaIsAuthoritative ? usage : usage.withDataConfidence(.estimated),
-            sourceLabel: result.sourceLabel)
+        try Task.checkCancellation()
+        let scan = Task { try await self.localSnapshotLoader(context) }
+        // Running reads finish warming the cache; obsolete queued reads are discarded.
+        defer { scan.cancel() }
+        var local = try await Self.join(scan, timeout: self.localHistoryJoinTimeout)
+        let remote: SnapshotResult?
+        do {
+            remote = try await self.snapshot(context: context)
+        } catch {
+            try Self.checkCancellation(error)
+            if local == nil { _ = try await Self.join(scan) }
+            throw error
+        }
+        if local == nil, remote?.quotaIsAuthoritative != true {
+            local = try await Self.join(scan)
+        }
+        if let remote {
+            var snapshot = local.map {
+                remote.sourceLabel == "cli" ? remote.snapshot.withDaily($0.daily) : $0.applyingWebUsage(remote.snapshot)
+            } ?? remote.snapshot
+            snapshot.localHistoryPending = local == nil
+            let source = local == nil ? remote.sourceLabel
+                : (remote.sourceLabel.isEmpty ? "local" : "local+\(remote.sourceLabel)")
+            let usage = snapshot.toUsageSnapshot()
+            return self.makeResult(
+                usage: remote.quotaIsAuthoritative ? usage : usage.withDataConfidence(.estimated), sourceLabel: source)
+        }
+        guard let local else { throw OpenCodeGoLocalUsageError.notDetected }
+        return self.makeResult(usage: local.toUsageSnapshot().withDataConfidence(.estimated), sourceLabel: "local")
     }
 
     func shouldFallback(on error: Error, context _: ProviderFetchContext) -> Bool {
         error is OpenCodeGoLocalUsageError
     }
 
-    private func snapshot(context: ProviderFetchContext) async throws -> SnapshotResult {
-        var snapshot = try self.localSnapshotLoader(context)
-        var source = "local"
+    private static func join(
+        _ scan: Task<OpenCodeGoUsageSnapshot, Error>,
+        timeout: Duration? = nil) async throws -> OpenCodeGoUsageSnapshot?
+    {
+        // Cancel only the waiting proxy: the serialized scan can finish warming the reader cache.
+        switch await BoundedTaskJoin(sourceTask: Task { try await scan.value }).value(joinGrace: timeout) {
+        case let .value(snapshot): return snapshot
+        case let .failure(error): throw error
+        case .timedOut: return nil
+        }
+    }
+
+    private static func checkCancellation(_ error: Error) throws {
+        if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
+            throw CancellationError()
+        }
+    }
+
+    private func snapshot(context: ProviderFetchContext) async throws -> SnapshotResult? {
+        let fallback = try await self.snapshotWithoutCLILogin(context: context)
+        // Configured keys and usable browser sessions retain precedence over the ambient CLI account.
+        guard fallback == nil, OpenCodeGoSettingsReader.apiKey(environment: context.env) == nil else { return fallback }
+        do {
+            if let credential = try OpenCodeGoSettingsReader.usageCredential(
+                context: context, cliCredentialLoader: self.cliCredentialLoader)
+            {
+                return try await SnapshotResult(
+                    snapshot: self.apiUsageOverlayFetcher(context, credential.token), sourceLabel: "cli")
+            }
+        } catch {
+            try Self.checkCancellation(error)
+        }
+        return fallback
+    }
+
+    private func snapshotWithoutCLILogin(context: ProviderFetchContext) async throws -> SnapshotResult? {
+        var result: SnapshotResult?
         if let apiKey = OpenCodeGoSettingsReader.apiKey(environment: context.env) {
             do {
-                snapshot = try await snapshot.applyingWebUsage(self.apiUsageOverlayFetcher(context, apiKey))
-                source = "local+api"
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch let error as URLError where error.code == .cancelled {
-                throw CancellationError()
+                result = try await SnapshotResult(
+                    snapshot: self.apiUsageOverlayFetcher(context, apiKey),
+                    sourceLabel: "api")
             } catch {
+                try Self.checkCancellation(error)
                 // A session can still provide authoritative quota when the API is unavailable.
             }
         }
-        let fallback = SnapshotResult(
-            snapshot: snapshot,
-            sourceLabel: source,
-            quotaIsAuthoritative: source == "local+api")
-        guard context.settings?.opencodego?.cookieSource != .off else { return fallback }
+        guard context.settings?.opencodego?.cookieSource != .off else { return result }
         var cookie = Self.cachedOrManualCookie(context: context)
         do {
-            if cookie == nil, source == "local", context.sourceMode == .auto,
+            if cookie == nil, result == nil, context.sourceMode == .auto,
                (context.settings?.opencodego?.cookieSource ?? .auto) == .auto
             {
                 let header = try self.cookieHeaderResolver(context, false)
@@ -257,42 +315,30 @@ struct OpenCodeGoLocalUsageFetchStrategy: ProviderFetchStrategy {
                     header: header,
                     cachedEntry: cached?.header == header ? cached?.cachedEntry : nil)
             }
-            guard let cookie else { return fallback }
+            guard let cookie else { return result }
             if let web = try await self.webUsageOverlayFetcher(context, cookie.header) {
-                if source == "local+api" {
+                if let result {
                     return SnapshotResult(
-                        snapshot: snapshot.withZenBalanceUSD(web.zenBalanceUSD ?? snapshot.zenBalanceUSD),
-                        sourceLabel: source,
-                        quotaIsAuthoritative: true)
+                        snapshot: result.snapshot.withZenBalanceUSD(web.zenBalanceUSD ?? result.snapshot.zenBalanceUSD),
+                        sourceLabel: result.sourceLabel)
                 }
-                return SnapshotResult(
-                    snapshot: snapshot.applyingWebUsage(web),
-                    sourceLabel: "local+web",
-                    quotaIsAuthoritative: !web.isBalanceOnly)
+                return SnapshotResult(snapshot: web, sourceLabel: "web")
             }
-            guard source == "local", context.includeOptionalUsage else { return fallback }
-            let workspaceOverride = context.settings?.opencodego?.workspaceID
-                ?? context.env["CODEXBAR_OPENCODEGO_WORKSPACE_ID"]
+            guard result == nil, context.includeOptionalUsage else { return result }
+            let workspaceOverride = OpenCodeGoSettingsReader.workspaceID(context: context)
             let zenBalanceStart = ContinuousClock.now
-            let zenBalanceTask = Task<Double?, Error> {
-                do {
-                    return try await OpenCodeGoUsageFetcher.fetchOptionalZenBalance(
-                        cookieHeader: cookie.header,
-                        timeout: context.webTimeout,
-                        workspaceIDOverride: workspaceOverride)
-                } catch is CancellationError {
-                    throw CancellationError()
-                } catch {
-                    return nil
-                }
+            let zenBalanceTask = Task {
+                try await OpenCodeGoUsageFetcher.fetchOptionalZenBalance(
+                    cookieHeader: cookie.header, timeout: context.webTimeout, workspaceIDOverride: workspaceOverride)
             }
             let balance = try await OpenCodeGoUsageFetcher.completedOptionalZenBalance(
                 from: zenBalanceTask,
                 timeout: OpenCodeGoUsageFetcher.optionalZenBalanceJoinTimeout(
                     since: zenBalanceStart,
                     waitForZenBalance: OpenCodeGoUsageFetchStrategy.shouldWaitForZenBalance(context: context)))
-            return SnapshotResult(
-                snapshot: snapshot.withZenBalanceUSD(balance), sourceLabel: source, quotaIsAuthoritative: false)
+            return balance.map { SnapshotResult(
+                snapshot: .zenBalanceOnly(balanceUSD: $0, updatedAt: Date()),
+                sourceLabel: "") }
         } catch OpenCodeGoUsageError.invalidCredentials {
             #if os(macOS)
             if let cached = cookie?.cachedEntry {
@@ -300,25 +346,20 @@ struct OpenCodeGoLocalUsageFetchStrategy: ProviderFetchStrategy {
             }
             #endif
             // A manually configured credential is an explicit account selection.
-            if source == "local", context.settings?.opencodego?.cookieSource == .manual {
+            if result == nil, context.settings?.opencodego?.cookieSource == .manual {
                 throw OpenCodeGoUsageError.invalidCredentials
             }
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
         } catch {
-            if Task.isCancelled { throw CancellationError() }
+            try Self.checkCancellation(error)
         }
-        return fallback
+        return result
     }
 
     static func liveWebUsageOverlay(
         context: ProviderFetchContext,
         cookieHeader: String) async throws -> OpenCodeGoUsageSnapshot?
     {
-        let workspaceOverride = context.settings?.opencodego?.workspaceID
-            ?? context.env["CODEXBAR_OPENCODEGO_WORKSPACE_ID"]
+        let workspaceOverride = OpenCodeGoSettingsReader.workspaceID(context: context)
         do {
             return try await OpenCodeGoUsageFetcher.fetchUsage(
                 cookieHeader: cookieHeader,
@@ -328,14 +369,8 @@ struct OpenCodeGoLocalUsageFetchStrategy: ProviderFetchStrategy {
                 waitForZenBalance: OpenCodeGoUsageFetchStrategy.shouldWaitForZenBalance(context: context))
         } catch OpenCodeGoUsageError.invalidCredentials {
             throw OpenCodeGoUsageError.invalidCredentials
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
         } catch {
-            if Task.isCancelled {
-                throw CancellationError()
-            }
+            try Self.checkCancellation(error)
             return nil
         }
     }
@@ -364,29 +399,37 @@ struct OpenCodeGoAPIUsageFetchStrategy: ProviderFetchStrategy {
     let id: String = "opencodego.api"
     let kind: ProviderFetchKind = .apiToken
 
+    private let cliCredentialLoader: OpenCodeGoSettingsReader.CLICredentialLoader
+    private let usageFetcher: OpenCodeGoLocalUsageFetchStrategy.APIUsageOverlayFetcher
+
+    init(
+        cliCredentialLoader: @escaping OpenCodeGoSettingsReader.CLICredentialLoader =
+            OpenCodeGoSettingsReader.loadCLICredential,
+        usageFetcher: @escaping OpenCodeGoLocalUsageFetchStrategy.APIUsageOverlayFetcher = { context, token in
+            try await OpenCodeGoUsageFetcher.fetchAPIUsage(apiKey: token, timeout: context.webTimeout)
+        })
+    {
+        self.cliCredentialLoader = cliCredentialLoader
+        self.usageFetcher = usageFetcher
+    }
+
     func isAvailable(_: ProviderFetchContext) async -> Bool {
         true
     }
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
-        guard let apiKey = OpenCodeGoSettingsReader.apiKey(environment: context.env) else {
+        guard let credential = try OpenCodeGoSettingsReader.usageCredential(
+            context: context,
+            cliCredentialLoader: self.cliCredentialLoader)
+        else {
             throw OpenCodeGoSettingsError.missingAPIKey
         }
-        let snapshot = try await OpenCodeGoUsageFetcher.fetchAPIUsage(
-            apiKey: apiKey,
-            timeout: context.webTimeout)
-        return self.makeResult(usage: snapshot.toUsageSnapshot(), sourceLabel: "api")
+        let snapshot = try await self.usageFetcher(context, credential.token)
+        return self.makeResult(usage: snapshot.toUsageSnapshot(), sourceLabel: credential.source)
     }
 
     func shouldFallback(on error: Error, context: ProviderFetchContext) -> Bool {
-        guard context.sourceMode == .auto else { return false }
-        if error is CancellationError {
-            return false
-        }
-        if let urlError = error as? URLError, urlError.code == .cancelled {
-            return false
-        }
-        return true
+        context.sourceMode == .auto && !(error is CancellationError) && (error as? URLError)?.code != .cancelled
     }
 }
 
@@ -403,13 +446,11 @@ struct OpenCodeGoUsageFetchStrategy: ProviderFetchStrategy {
     }
 
     func isAvailable(_ context: ProviderFetchContext) async -> Bool {
-        guard context.settings?.opencodego?.cookieSource != .off else { return false }
-        return true
+        context.settings?.opencodego?.cookieSource != .off
     }
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
-        let workspaceOverride = context.settings?.opencodego?.workspaceID
-            ?? context.env["CODEXBAR_OPENCODEGO_WORKSPACE_ID"]
+        let workspaceOverride = OpenCodeGoSettingsReader.workspaceID(context: context)
         let cookieSource = context.settings?.opencodego?.cookieSource ?? .auto
         do {
             let cookieHeader = try Self.resolveCookieHeader(context: context, allowCached: true)

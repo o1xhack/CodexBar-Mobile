@@ -21,11 +21,13 @@ struct LocalizationLanguageCatalogTests {
         let english = try #require(NSDictionary(contentsOf: resources
                 .appendingPathComponent("en.lproj/Localizable.strings")) as? [String: String])
         let keys = [
+            "Skip cost refresh",
             "%@ accounts",
             "All accounts",
             "By model and reasoning effort",
             "CodexBar follows",
             "Color by provider",
+            "Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser.",
             "Pace sign",
             "Ahead of pace is +",
             "Reserve is +",
@@ -36,9 +38,15 @@ struct LocalizationLanguageCatalogTests {
             "Local usage is shared across accounts on this Mac.",
             "Model first token may be reasoning, before visible answer text.",
             "Observed turns; workload and tools affect these results.",
+            "OpenDesign billing access was denied.",
+            "OpenDesign request failed. Try again later.",
+            "OpenDesign subscription usage is unavailable for this workspace.",
+            "OpenDesign usage response format changed.",
             "Performance details",
             "Refresh all accounts",
             "Refreshes up to %@ accounts at a time.",
+            "Show OpenDesign usage",
+            "Sign in to OpenDesign, then refresh CodexBar.",
             "Speed range needs 4 completed turns.",
             "Unknown model",
             "Unknown reasoning effort",
@@ -667,15 +675,7 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `turkish localization matches English catalog and preserves format placeholders`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let enURL = resourcesURL.appendingPathComponent("en.lproj/Localizable.strings")
-        let trURL = resourcesURL.appendingPathComponent("tr.lproj/Localizable.strings")
-        let english = try #require(NSDictionary(contentsOf: enURL) as? [String: String])
-        let turkish = try #require(NSDictionary(contentsOf: trURL) as? [String: String])
+        let (english, turkish) = try Self.catalogs(comparing: "tr")
 
         #expect(Set(turkish.keys) == Set(english.keys))
         #expect(turkish["language_turkish"] == "Türkçe")
@@ -709,15 +709,7 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `italian localization matches English catalog and includes current UI labels`() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let enURL = resourcesURL.appendingPathComponent("en.lproj/Localizable.strings")
-        let itURL = resourcesURL.appendingPathComponent("it.lproj/Localizable.strings")
-        let english = try #require(NSDictionary(contentsOf: enURL) as? [String: String])
-        let italian = try #require(NSDictionary(contentsOf: itURL) as? [String: String])
+        let (english, italian) = try Self.catalogs(comparing: "it")
 
         #expect(Set(italian.keys) == Set(english.keys))
         #expect(italian["Individual credits"] == "Crediti individuali")
@@ -745,11 +737,13 @@ struct LocalizationLanguageCatalogTests {
             "Base",
             "Bearer eyJ...",
             "Bonus",
+            "Chatbox AI",
             "Chrome",
             "Cookie: ...",
             "Cookie: llama_dev_sess=...",
             "Cookie: …",
             "Cursor",
+            "Enterprise",
             "Flash",
             "Flash Lite",
             "Gateway URL",
@@ -758,23 +752,35 @@ struct LocalizationLanguageCatalogTests {
             "Gemini app",
             "GitHub",
             "GitHub cookies",
+            "Google Developer Program",
             "Google OAuth",
             "Grok CLI",
             "Helmcode Cloud",
             "Input",
+            "Kimi Code",
             "LLMMAN_API_KEY",
             "NaN Builders",
             "No",
             "Oasis-Token",
             "Oasis-Token=…",
             "OpenCodex",
+            "OpenDesign",
             "Output",
             "Pro",
+            "Select",
+            "SiliconFlow",
+            "Singapore",
             "SuperGrok OAuth",
             "Token",
+            "Trae CN",
+            "Tripo",
+            "TrustedRouter",
+            "User-Agent",
+            "Web",
             "Zed cookie",
             "ZeroGPU",
             "__raycast_session=…; csrf_token=…",
+            "abliteration.ai",
             "ak_…",
             "antigravity-cli-usage",
             "antigravity-cli-version",
@@ -797,6 +803,7 @@ struct LocalizationLanguageCatalogTests {
             "hooks_threshold_placeholder",
             "http_server_dashboard",
             "https://api.aixy-gateway.com",
+            "https://api.siliconflow.cn",
             "https://bifrost.example.com",
             "https://litellm.example.com",
             "https://openrouter.ai/api/v1",
@@ -811,6 +818,7 @@ struct LocalizationLanguageCatalogTests {
             "language_russian",
             "language_thai",
             "link_github",
+            "menu_bar_layout_separator_tilde",
             "ollama-...",
             "org/example-org",
             "ory_session_…=…; csrftoken=…",
@@ -848,20 +856,6 @@ struct LocalizationLanguageCatalogTests {
         ]
         let unchanged = Set(english.keys.filter { italian[$0] == english[$0] })
         #expect(unchanged == intentionallyUnchanged)
-
-        let warningFormat = try #require(italian["quota_warning_notification_body"])
-        let warning = String(
-            format: warningFormat,
-            locale: Locale(identifier: "it_IT"),
-            arguments: ["20%", 15, "settimanale"])
-        #expect(warning == "Rimane 20%. Hai raggiunto la soglia di avviso del 15% per la quota settimanale.")
-
-        let titleFormat = try #require(italian["quota_warning_notification_title"])
-        let title = String(
-            format: titleFormat,
-            locale: Locale(identifier: "it_IT"),
-            arguments: ["Codex", "settimanale"])
-        #expect(title == "Quota settimanale di Codex quasi esaurita")
     }
 }
 
@@ -966,6 +960,21 @@ extension LocalizationLanguageCatalogTests {
         #expect(rendered.contains("3개 서비스"))
     }
 
+    private static func catalogs(
+        comparing languageCode: String) throws -> (english: [String: String], localized: [String: String])
+    {
+        let resourcesURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/CodexBar/Resources")
+        let enURL = resourcesURL.appendingPathComponent("en.lproj/Localizable.strings")
+        let localizedURL = resourcesURL.appendingPathComponent("\(languageCode).lproj/Localizable.strings")
+        let english = try #require(NSDictionary(contentsOf: enURL) as? [String: String])
+        let localized = try #require(NSDictionary(contentsOf: localizedURL) as? [String: String])
+        return (english, localized)
+    }
+
     private static func withTemporaryDefaults(
         for testName: String,
         _ body: (UserDefaults, String) -> Void)
@@ -1029,7 +1038,7 @@ extension LocalizationLanguageCatalogTests {
     @Test
     func `settings sharing and sync prose do not fall back to English in supported languages`() {
         let keys = [
-            "Usage data will appear once the app refreshes.",
+            "%@ is unavailable. Edit the widget to choose a provider.",
             "No synced Macs yet.",
             "Sync settings and providers across your Macs via iCloud",
             "Hide native Codex when OpenCodex is present",

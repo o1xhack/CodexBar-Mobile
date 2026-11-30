@@ -795,19 +795,26 @@ final class SyncCoordinator {
         id: String?,
         label: String?,
         window: RateWindow,
-        usageKnown: Bool = true) -> SyncRateWindow
+        usageKnown: Bool = true,
+        provider: UsageProvider? = nil) -> SyncRateWindow
     {
-        SyncRateWindow(
+        let inferredMonthly = provider.map {
+            ProviderDescriptorRegistry.descriptor(for: $0).pace.usesInferredMonthlyDuration(window: window)
+        } ?? false
+        let period = window.period.flatMap { SyncRateWindowPeriod(rawValue: $0.rawValue) }
+        return SyncRateWindow(
             id: id,
-            label: label,
+            label: label ?? window.title,
             usedPercent: window.usedPercent,
             usageKnown: usageKnown,
             windowMinutes: window.windowMinutes,
-            period: window.period.flatMap { SyncRateWindowPeriod(rawValue: $0.rawValue) },
+            period: period ?? (inferredMonthly ? .monthly : nil),
             resetsAt: window.resetsAt,
             resetDescription: window.resetDescription,
             nextRegenPercent: window.nextRegenPercent,
-            isSyntheticPlaceholder: window.isSyntheticPlaceholder)
+            isSyntheticPlaceholder: window.isSyntheticPlaceholder,
+            quotaLimit: window.quotaLimit,
+            quotaUnit: window.quotaUnit)
     }
 
     /// Mac cards show some reset descriptions as balances beside the reset time
@@ -826,7 +833,9 @@ final class SyncCoordinator {
             nextRegenPercent: window.nextRegenPercent,
             isSyntheticPlaceholder: window.isSyntheticPlaceholder,
             blockingQuota: window.blockingQuota,
-            balanceDescription: shows && balance?.isEmpty == false ? balance : nil)
+            balanceDescription: shows && balance?.isEmpty == false ? balance : nil,
+            quotaLimit: window.quotaLimit,
+            quotaUnit: window.quotaUnit)
     }
 
     /// Publish effective availability in the legacy fields so old phones cannot
@@ -899,10 +908,12 @@ final class SyncCoordinator {
                         value: $0.value,
                         secondaryValue: $0.secondaryValue,
                         progress: $0.progress.flatMap {
-                            SyncProviderDetailSection.Row.Progress(used: $0.used, total: $0.total)
+                            SyncProviderDetailSection.Row.Progress(
+                                used: $0.used, total: $0.total, expectedUsed: $0.expectedUsed)
                         },
                         severity: $0.severity.flatMap { .init(rawValue: $0.rawValue) },
-                        usageValue: $0.usageValue)
+                        usageValue: $0.usageValue,
+                        expiresAt: $0.expiresAt)
                 },
                 chart: chart)
         }
@@ -912,11 +923,22 @@ final class SyncCoordinator {
     /// native UsageSnapshot cache filter, so exclude these rows before persistence.
     static func mapSyncedDetails(
         _ sections: [ProviderDetailSection],
-        provider: UsageProvider) -> [SyncProviderDetailSection]
+        provider: UsageProvider,
+        providerCost: ProviderCostSnapshot? = nil) -> [SyncProviderDetailSection]
     {
+        var mapped = self.mapDetails(sections)
+        // Soniox prepaid balance and unbounded monthly spend are independent values.
+        // The balance occupies providerAmount; retain spend in the existing details lane.
+        if provider == .soniox, let cost = providerCost, cost.limit <= 0, cost.balance != nil,
+           cost.used.isFinite, cost.used >= 0
+        {
+            mapped.append(SyncProviderDetailSection(rows: [.init(
+                label: "Spent this month",
+                value: cost.used.formatted(.currency(code: cost.currencyCode).locale(Locale(identifier: "en_US"))))]))
+        }
         // Provider-specific by design: native Claude reset-credit inventory is live-only and must not persist on iOS.
-        guard provider == .claude else { return self.mapDetails(sections) }
-        return self.mapDetails(sections).compactMap { section -> SyncProviderDetailSection? in
+        guard provider == .claude else { return mapped }
+        return mapped.compactMap { section -> SyncProviderDetailSection? in
             let rows = section.rows.filter { $0.label != "Limit Reset Credits" }
             guard !rows.isEmpty || section.chart != nil else { return nil }
             return SyncProviderDetailSection(title: section.title, rows: rows, chart: section.chart)
@@ -947,19 +969,19 @@ final class SyncCoordinator {
         if let window = snapshot?.primary {
             rateWindows.append(Self.syncRateWindow(
                 id: "primary",
-                label: Self.additionalWindowLabel(windowMinutes: window.windowMinutes),
+                label: window.label ?? window.title ?? Self.additionalWindowLabel(windowMinutes: window.windowMinutes),
                 window: window))
         }
         if let window = snapshot?.secondary {
             rateWindows.append(Self.syncRateWindow(
                 id: "secondary",
-                label: Self.additionalWindowLabel(windowMinutes: window.windowMinutes),
+                label: window.label ?? window.title ?? Self.additionalWindowLabel(windowMinutes: window.windowMinutes),
                 window: window))
         }
         if let window = snapshot?.tertiary {
             rateWindows.append(Self.syncRateWindow(
                 id: "tertiary",
-                label: Self.additionalWindowLabel(windowMinutes: window.windowMinutes),
+                label: window.label ?? window.title ?? Self.additionalWindowLabel(windowMinutes: window.windowMinutes),
                 window: window))
         }
         for extra in snapshot?.extraRateWindows ?? [] {
@@ -1160,6 +1182,35 @@ final class SyncCoordinator {
             reportingPeriodSummary: reportingPeriodSummary)
     }
 
+    static func syncPrimaryRateWindow(
+        provider: UsageProvider,
+        snapshot: UsageSnapshot?,
+        metadata: ProviderMetadata?) -> SyncRateWindow?
+    {
+        guard let snapshot, let primary = snapshot.primary else { return nil }
+        let label: String? = if provider == .alibabatokenplan {
+            AlibabaTokenPlanProviderDescriptor.rateWindowLabel(
+                window: primary, fallback: metadata?.sessionLabel ?? "Credits")
+        } else if provider == .grok {
+            GrokProviderDescriptor.displayLabel(window: primary) ?? metadata?.sessionLabel
+        } else if provider == .ollama {
+            OllamaProviderDescriptor.primaryLabel(window: primary) ?? metadata?.sessionLabel
+        } else if provider == .cursor {
+            CursorProviderDescriptor.primaryLabel(snapshot: snapshot) ?? metadata?.sessionLabel
+        } else if provider == .qwencloud, let metadata {
+            // Team Token Plan and 30-day windows retain their Mac menu labels.
+            ProviderDescriptorRegistry.descriptor(for: .qwencloud).presentation
+                .rateWindowLabels(metadata: metadata, snapshot: snapshot).primary
+        } else {
+            metadata?.sessionLabel
+        }
+        return Self.syncRateWindow(
+            id: primary.id ?? "primary",
+            label: primary.label ?? primary.title ?? label,
+            window: primary,
+            provider: provider)
+    }
+
     // swiftlint:disable:next function_body_length
     private func buildProviderUsageSnapshot(
         for provider: UsageProvider,
@@ -1176,24 +1227,7 @@ final class SyncCoordinator {
         // Build dynamic rate windows array with labels from metadata.
         var rateWindows: [SyncRateWindow] = []
         var semanticWindows: (primary: SyncRateWindow?, secondary: SyncRateWindow?) = (nil, nil)
-        if let p = snapshot?.primary {
-            let label: String? = if provider == .alibabatokenplan {
-                AlibabaTokenPlanProviderDescriptor.rateWindowLabel(
-                    window: p,
-                    fallback: metadata?.sessionLabel ?? "Credits")
-            } else if provider == .grok {
-                GrokProviderDescriptor.displayLabel(window: p) ?? metadata?.sessionLabel
-            } else if provider == .ollama {
-                OllamaProviderDescriptor.primaryLabel(window: p) ?? metadata?.sessionLabel
-            } else if provider == .qwencloud, let metadata, let snapshot {
-                // Provider-specific by design: Qwen Cloud's Team Token Plan and 30-day windows carry
-                // their Mac menu labels ("Team" / "Monthly") instead of the 5-hour session label.
-                ProviderDescriptorRegistry.descriptor(for: .qwencloud).presentation
-                    .rateWindowLabels(metadata: metadata, snapshot: snapshot).primary
-            } else {
-                metadata?.sessionLabel
-            }
-            let window = Self.syncRateWindow(id: p.id ?? "primary", label: p.label ?? label, window: p)
+        if let window = Self.syncPrimaryRateWindow(provider: provider, snapshot: snapshot, metadata: metadata) {
             rateWindows.append(window)
             semanticWindows.primary = window
         }
@@ -1203,7 +1237,8 @@ final class SyncCoordinator {
                     window: s,
                     fallback: metadata?.weeklyLabel ?? "Usage")
                 : metadata?.weeklyLabel
-            let window = Self.syncRateWindow(id: s.id ?? "secondary", label: s.label ?? label, window: s)
+            let window = Self.syncRateWindow(
+                id: s.id ?? "secondary", label: s.label ?? s.title ?? label, window: s, provider: provider)
             rateWindows.append(window)
             semanticWindows.secondary = window
         }
@@ -1217,7 +1252,11 @@ final class SyncCoordinator {
             } else {
                 Self.additionalWindowLabel(windowMinutes: t.windowMinutes)
             }
-            rateWindows.append(Self.syncRateWindow(id: "tertiary", label: label, window: t))
+            rateWindows.append(Self.syncRateWindow(
+                id: t.id ?? "tertiary",
+                label: t.label ?? t.title ?? label,
+                window: t,
+                provider: provider))
         }
         // Extra (named) rate windows from upstream — Claude Designs / Daily
         // Routines / Web Sonnet, Cursor Extra usage, etc.
@@ -1226,7 +1265,8 @@ final class SyncCoordinator {
                 id: extra.id,
                 label: extra.title,
                 window: extra.window,
-                usageKnown: extra.usageKnown))
+                usageKnown: extra.usageKnown,
+                provider: provider))
         }
 
         let balancePolicy = ProviderDescriptorRegistry.descriptor(for: provider).presentation.menuCard
@@ -1243,6 +1283,8 @@ final class SyncCoordinator {
             semanticWindows.secondary = annotated
         }
 
+        // Preserve native slot order on the wire: older iPhones bind warning lanes by index.
+        // Organization credits remain a separate extra window; Mac menu auto-selection is local.
         rateWindows = Self.projectingBlockingQuota(rateWindows, provider: provider, snapshot: snapshot)
 
         // Legacy primary/secondary for backward compat with older iOS builds.
@@ -1366,7 +1408,7 @@ final class SyncCoordinator {
         let resolvedCostSummary = sharedCostSummary
             ?? Self.mapMistralCostSummary(provider: provider, snapshot: snapshot)
             ?? Self.mapXAICostSummary(provider: provider, snapshot: snapshot)
-        var details = Self.mapSyncedDetails(snapshot?.details ?? [], provider: provider)
+        var details = Self.mapSyncedDetails(snapshot?.details ?? [], provider: provider, providerCost: providerCost)
         // Provider-specific by design: Mobile cannot store Claude directory-scoped history in its machine-wide ledger.
         if provider == .claude, self.hasScopedClaudeCostPublication {
             details = Array(details.prefix(SyncProviderDetailSection.maximumSectionsPerSnapshot - 1))
@@ -1470,7 +1512,8 @@ final class SyncCoordinator {
                 return "organization-\(digest)"
             }
             return "device-\(deviceID.lowercased())"
-        case .futureagi:
+        case .siliconflow, .tripo, .googledeveloper, .trustedrouter,
+             .opendesign, .futureagi, .soniox, .traecn, .abliteration, .chatbox:
             return requested ?? "device-\(deviceID.lowercased())"
         case .gemini:
             // The explicit Web source exposes no verified Google account identity. Keep its quotas
@@ -1576,10 +1619,20 @@ final class SyncCoordinator {
             guard providerCost.limit <= 0 else { return nil }
             kind = "balance"
             amount = providerCost.used
-        case .aiand, .fireworks:
+        case .aiand, .fireworks, .cursor:
             guard providerCost.limit <= 0 else { return nil }
             kind = "spend"
             amount = providerCost.used
+        case .soniox:
+            if let balance = providerCost.balance {
+                kind = "balance"
+                amount = balance
+                period = "Prepaid balance"
+            } else {
+                guard providerCost.limit <= 0 else { return nil }
+                kind = "spend"
+                amount = providerCost.used
+            }
         case .codex:
             guard providerCost.currencyCode == CodexExtraUsageCost.currencyCode,
                   providerCost.balance != nil || providerCost.balanceUpdatedAt != nil
@@ -1588,7 +1641,7 @@ final class SyncCoordinator {
             // The upstream nil balance with a successful observation means no purchased extra credits.
             // Publish zero so older readers also clear a previously positive amount.
             amount = providerCost.balance ?? 0
-        case .claude:
+        case .claude, .openai, .googledeveloper:
             guard let balance = providerCost.balance else { return nil }
             kind = "balance"
             amount = balance
@@ -2455,11 +2508,11 @@ final class SyncCoordinator {
         }
         return SyncQuotaWarningConfig(
             sessionThresholds: self.settings.resolvedQuotaWarningThresholds(
-                provider: usageProvider, window: .session),
+                provider: usageProvider.instanceID, window: .session),
             sessionEnabled: self.settings.quotaWarningEnabled(
                 provider: usageProvider, window: .session),
             weeklyThresholds: self.settings.resolvedQuotaWarningThresholds(
-                provider: usageProvider, window: .weekly),
+                provider: usageProvider.instanceID, window: .weekly),
             weeklyEnabled: self.settings.quotaWarningEnabled(
                 provider: usageProvider, window: .weekly))
     }
@@ -2786,6 +2839,7 @@ final class SyncCoordinator {
         case .listPriceEstimate: .listPriceEstimate
         case .vendorMetered: .vendorMetered
         case .mixed: .mixed
+        case .sourceRecorded: .sourceRecorded
         case .unknown: .unknown
         }
     }
@@ -3185,7 +3239,8 @@ final class SyncCoordinator {
             provenance: CostProvenance.forWindow(
                 snapshot: snapshot.costProvenance,
                 hasWindowCosts: !costs.isEmpty || snapshot.last30DaysCostUSD != nil,
-                includesMetered: snapshot.meteredCostUSD != nil),
+                includesMetered: snapshot.meteredCostUSD != nil,
+                entries: snapshot.daily),
             meteredCostUSD: snapshot.meteredCostUSD)
     }
 }

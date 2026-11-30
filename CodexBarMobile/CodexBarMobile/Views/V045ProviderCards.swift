@@ -50,6 +50,10 @@ struct ProviderAmountCard: View {
         switch period {
         case "Extra usage":
             String(localized: "Extra usage")
+        case "API credits":
+            String(localized: "API credits")
+        case "Monthly credits":
+            String(localized: "Monthly credits")
         case "Monthly credit limit":
             String(localized: "Monthly credit limit")
         case "Last 30 days":
@@ -62,6 +66,8 @@ struct ProviderAmountCard: View {
             String(localized: "v045_period_zenmux_payg", defaultValue: "ZenMux PAYG balance")
         case "Prepaid balance":
             String(localized: "v045_period_prepaid_balance", defaultValue: "Prepaid balance")
+        case "This month":
+            String(localized: "This month")
         case "Prepaid credits":
             String(localized: "v072_period_prepaid_credits", defaultValue: "Prepaid credits")
         case "Purchased credits":

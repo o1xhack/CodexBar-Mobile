@@ -1,4 +1,5 @@
 /* Chinese (Traditional) localization for CodexBar */
+"Copilot subscription ended" = "Copilot 訂閱已結束";
 
 /* iCloud Sync */
 "+ %d more" = "還有 %d 個";
@@ -171,7 +172,7 @@
 "Local token history is unavailable or incomplete." = "本機 Token 歷史無法使用或不完整。";
 "Could not add Codex account" = "無法新增 Codex 帳號";
 "Could not open Terminal for Gemini" = "無法為 Gemini 開啟終端";
-"Could not start claude /login" = "無法啟動 claude /login";
+"Claude OAuth credentials read failed: CodexBar's Claude OAuth cache is temporarily unavailable in macOS Keychain. Check that the login keychain is unlocked in Keychain Access, then retry Refresh." = "無法讀取 Claude OAuth 憑證：CodexBar 的 Claude OAuth 快取在 macOS 鑰匙圈中暫時無法使用。請在「鑰匙圈存取」中確認登入鑰匙圈已解鎖，然後重新整理。";
 "Could not start codex login" = "無法啟動 codex login";
 "Could not switch system account" = "無法切換系統帳號";
 "Credits" = "額度";
@@ -180,6 +181,7 @@
 "Individual credits" = "個人額度";
 "Workspace" = "工作區";
 "Credits history" = "額度歷史";
+"Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser." = "Cursor App 工作階段已到期 — 請開啟 Cursor 重新登入，或在瀏覽器中登入 cursor.com。";
 "Cursor login failed" = "Cursor 登入失敗";
 "Custom" = "自訂";
 "Custom Path" = "自訂路徑";
@@ -620,7 +622,6 @@
 "automatic" = "自動";
 "primary_api_key_limit" = "主要（API 金鑰限制）";
 "menu_bar_style_title" = "選單列樣式";
-"menu_bar_style_subtitle" = "選單列項目的繪製方式。";
 "menu_bar_inactive_display_contrast_title" = "改善非使用中顯示器上的可見度";
 "menu_bar_inactive_display_contrast_subtitle" = "使用高對比顯示，讓其他顯示器上的圖示與指標保持清晰可讀。";
 "menu_bar_style_critters" = "小動物";
@@ -731,6 +732,8 @@
 "acknowledgements_authors" = "作者";
 "acknowledgements_license" = "授權條款";
 "check_updates_auto" = "自動檢查更新";
+"install_updates_auto" = "自動下載並安裝更新";
+"install_updates_auto_subtitle" = "關閉時，安裝新版本前會先徵求你的確認。";
 "update_channel" = "更新頻道";
 "check_for_updates" = "檢查更新…";
 "updates_unavailable" = "此建置無法使用更新功能。";
@@ -1089,6 +1092,7 @@
 "Password" = "密碼";
 "%@ authentication is disabled." = "%@ 認證已停用。";
 "%@ cookies are disabled." = "%@ Cookie 已停用。";
+"%@ is unavailable. Edit the widget to choose a provider." = "%@ 無法使用。編輯小工具以選擇供應商。";
 "%@ web API access is disabled." = "%@ Web API 存取已停用。";
 "Disable %@ dashboard cookie usage." = "停用 %@ 儀表板 Cookie。";
 "Keychain access is disabled in Advanced, so browser cookie import is unavailable." = "進階設定中已停用鑰匙圈存取，因此無法匯入瀏覽器 Cookie。";
@@ -1154,7 +1158,6 @@
 "Windsurf session JSON bundle" = "Windsurf 工作階段 JSON 組合";
 "Workspace ID" = "工作區 ID";
 "Your StepFun platform password. Used to login and obtain a session token." = "你的 StepFun 平台密碼。用於登入並取得工作階段 token。";
-"claude /login exited with status %d." = "claude /login 以狀態 %d 結束。";
 "codex login exited with status %d." = "codex login 以狀態 %d 結束。";
 "Cookie: …\n\nor paste a cURL capture from the Abacus AI dashboard" = "Cookie: …\n\n或貼上 Abacus AI 儀表板的 cURL 擷取內容";
 "Cookie: …\n\nor paste the __Secure-next-auth.session-token value" = "Cookie: …\n\n或貼上 __Secure-next-auth.session-token 值";
@@ -1162,7 +1165,8 @@
 "session_id=...\n\nor paste just the session_id value" = "session_id=...\n\n或只貼上 session_id 值";
 "Clear" = "清除";
 "No matching providers" = "沒有相符的提供者";
-"Search providers" = "搜尋提供者";
+"No matching settings or providers" = "沒有相符的設定或提供者";
+"Search settings" = "搜尋設定";
 
 "language_vietnamese" = "越南語";
 "reset_tomorrow_format" = "明天 %@";
@@ -1380,11 +1384,8 @@
 "Share Stats…" = "分享統計資料…";
 "Stats copied" = "已拷貝統計資料";
 "DeepSeek this month token usage trend" = "DeepSeek 本月 token 使用量趨勢";
-"Chrome profile" = "Chrome 設定檔";
 "Choose which signed-in DeepSeek Platform session supplies detailed usage." = "選擇要提供詳細使用量的已登入 DeepSeek Platform 工作階段。";
 "Detailed usage unavailable." = "無法取得詳細使用量。";
-"Sign in to DeepSeek Platform in Chrome for detailed usage." = "請在 Chrome 中登入 DeepSeek Platform 以查看詳細使用量。";
-"Select a DeepSeek Chrome profile in Settings." = "請在「設定」中選擇 DeepSeek Chrome 設定檔。";
 "Select profile…" = "選擇設定檔…";
 
 "Choose a supported browser so CodexBar can read the matching account." = "選擇一個支援的瀏覽器，讓 CodexBar 可以讀取對應帳號。";
@@ -1441,6 +1442,7 @@
 /* Menu bar layout editor */
 "menu_bar_layout_title" = "佈局";
 "menu_bar_layout_footer" = "拖曳項目以排列選單列。點按項目可附加；選取已放置的項目並按 Delete 鍵可將其移除。";
+"menu_bar_layout_footer_requires_icon_and_percent" = "佈局僅適用於「%@」選單列樣式。請在上方選擇該樣式以進行編輯。";
 "menu_bar_layout_group_identity" = "身分";
 "menu_bar_layout_group_usage" = "使用量";
 "menu_bar_layout_group_time" = "時間";
@@ -1613,7 +1615,7 @@
 "mobile_dev_restored" = "Restored";
 "mobile_sync_status_last_attempt_format" = "Last attempt: %@";
 "mobile_section_dev_test" = "DEV — iOS Push Test";
-"mobile_toggle_mock_subtitle" = "每次同步會推送 121 個穩定的模擬快照，涵蓋 111 個 provider ID，包括多帳號、sub2api、Wayfinder 和未知 provider 的備援情境。模擬信箱使用 `.test` TLD，因此 iPhone 會顯示 MOCK 徽章。關閉後，CloudKit 會在大約一個同步週期內移除模擬記錄。預設關閉。";
+"mobile_toggle_mock_subtitle" = "每次同步會推送 130 個穩定的模擬快照，涵蓋 120 個 provider ID，包括多帳號、sub2api、Wayfinder 和未知 provider 的備援情境。模擬信箱使用 `.test` TLD，因此 iPhone 會顯示 MOCK 徽章。關閉後，CloudKit 會在大約一個同步週期內移除模擬記錄。預設關閉。";
 "mobile_dev_depleted" = "Depleted";
 "mobile_toggle_sync_subtitle" = "Pushes usage data to iCloud so the iOS companion app can display it.";
 "mobile_toggle_push_subtitle" = "When a session quota is depleted or restored, send a visible alert push to the iOS companion app via iCloud. This is independent of Mac local notifications — you can keep Mac quiet but still get alerts on your iPhone.";
@@ -1672,7 +1674,7 @@
 "7-day usage" = "7 天用量";
 "Total usage" = "總用量";
 "claude_oauth_keychain_access_disabled" = "Keychain 存取已停用，因此 CodexBar 無法讀取 Claude 的登入資訊。";
-"claude_oauth_keychain_access_revoked" = "Claude Code 輪替權杖後撤銷了 Claude 鑰匙圈的存取權。按一下「重新整理」以重新授權，或將 Claude 使用量來源切換為 CLI/Web。";
+"claude_oauth_keychain_access_revoked" = "CodexBar 目前無法存取 Claude OAuth 憑證。按一下「重新整理」以重新嘗試存取，或將 Claude 使用量來源切換為 CLI/Web。";
 "claude_showing_last_known_usage" = "正在顯示於 %@ 擷取的最後已知使用量。";
 "claude_limited_usage_detail" = "使用量詳細資訊有限";
 /* Spend dashboard cost analysis */
@@ -1860,7 +1862,7 @@
 "Automatic imports longcat.chat cookies from your browser." = "自動從瀏覽器匯入 longcat.chat cookies。";
 "Automatically imports browser cookies for budget extras." = "自動導入瀏覽器 Cookie，以讀取預算附加信息。";
 "Automatically imports browser cookies for github.com budget extras." = "自動導入 github.com 的瀏覽器 Cookie，以讀取預算附加信息。";
-"Automatically imports the app.devin.ai session from Chromium browsers." = "自動從 Chromium 瀏覽器匯入 app.devin.ai 會話。";
+"Automatically imports the app.devin.ai session from the Devin app or Chromium browsers." = "自動從 Devin 應用程式或 Chromium 瀏覽器匯入 app.devin.ai 會話。";
 "Automatically imports the browser session cookie." = "自動匯入瀏覽器會話 cookie。";
 "Automatically signs in using your ZoomMate session cookies from Chrome." = "使用 Chrome 中的 ZoomMate 會話 cookies 自動登入。";
 "BY USAGE" = "按用量排序";
@@ -1904,6 +1906,7 @@
 "Details for %@" = "%@ 的詳細信息";
 "EST. %@" = "預計 %@";
 "Enable Antigravity provider" = "啟用 Antigravity 提供程序";
+"Enable a provider in CodexBar → Settings → Providers." = "在 CodexBar → 設定 → 供應商中啟用一個供應商。";
 "Enable account widgets in CodexBar → Settings → Menu → Widgets. Then edit this widget to choose an account." = "在 CodexBar → 設定 → 選單 → 小工具中啟用帳號小工具。然後編輯此小部件以選擇帳戶。";
 "Error: %@" = "錯誤：%@";
 "Examples: alt+cmd+2, shift+right. Refresh (cmd+r), Settings (cmd+,) and Quit (cmd+q) are reserved." = "例：alt+cmd+2、shift+right。刷新（cmd+r）、設定（cmd+,）和退出（cmd+q）被保留。";
@@ -2086,10 +2089,7 @@
 "Top models:" = "最常用模型：";
 "Two quota burn-down charts in one tile." = "一張圖塊中包含兩個 配額 燃盡圖。";
 "Usage & spend come from your console.groq.com browser session automatically. An API key is optional and only adds Enterprise Prometheus metrics." = "使用情況和支出自動來自您的 console.groq.com 瀏覽器會話。 API 金鑰是可選的，僅添加 Enterprise Prometheus 指標。";
-"Usage data appears after a refresh." = "刷新後會顯示使用情況資料。";
-"Usage data will appear once the app refreshes." = "應用程式刷新後，將顯示使用資料。";
 "Usage history chart with recent totals." = "使用歷史記錄圖表以及最近的總計。";
-"Usage history will appear after a refresh." = "刷新後會出現使用歷史記錄。";
 "Usage limit" = "使用限制";
 "Usage limits and reset countdowns for one saved account." = "一個已儲存帳戶的使用限制和重設倒數。";
 "Usage widget with a provider switcher." = "可切換提供商的用量小工具。";
@@ -2183,6 +2183,8 @@
 "Poe usage history is unavailable." = "Poe 使用歷史記錄不可用。";
 "Stored in ~/.codexbar/config.json. Get your key from poe.com/api/keys." = "儲存在~/.codexbar/config.json中。從 poe.com/api/keys 取得金鑰。";
 "Billing" = "計費";
+"Invoice billing" = "帳單付款";
+"Prepaid" = "預付";
 "Rate limit" = "速率限制";
 "Billing and rate-limit data from the v0 Platform API" = "來自 v0 平台 API 的計費和速率限制數據";
 "v0 cost history is not available via the Platform API." = "v0 成本歷史記錄無法透過平台 API 取得。";
@@ -2429,6 +2431,7 @@
 "Core Monthly" = "核心額度 · 每月";
 "Bobcoin usage" = "Bobcoin 用量";
 "Code 7-day" = "編程額度 · 7 天";
+"Other features" = "其他功能";
 "Quota services" = "額度服務";
 "Billing history" = "帳單歷史";
 "Renews" = "續期時間";
@@ -2530,7 +2533,7 @@
 "spend_performance_cache_help" = "將符合條件的輪次中已快取的輸入除以總輸入量。依輸入 token 數加權，並顯示樣本涵蓋範圍。";
 "spend_performance_metric_help" = "關於這些觀測值";
 "merged_icon_source_title" = "合併圖示來源";
-"merged_icon_source_subtitle" = "選擇摺疊後的合併圖示顯示哪個服務提供者。";
+"merged_icon_source_subtitle" = "「最高用量」僅比較配額。對於沒有配額的服務提供者，請使用「目前選取」。";
 "merged_icon_source_current_selection" = "目前選取";
 "merged_icon_source_highest_usage" = "最高用量";
 "merged_icon_source_frontmost_app" = "最前景的服務提供者 App";
@@ -2634,7 +2637,6 @@
 "Also restores the provider order in the menu bar. Can be undone." = "同時恢復選單列中的供應商順序。可以復原。";
 "Local Codex details; excluded from combined totals." = "本機 Codex 詳細資料；不計入合併總計。";
 
-"Auto uses an API key when configured, otherwise browser cookies." = "Auto uses an API key when configured, otherwise browser cookies.";
 "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY." = "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY.";
 /* OpenAI organization rate limits and live usage */
 "%@ tokens · %@ requests" = "%@ token · %@ 請求";
@@ -2766,3 +2768,173 @@
 "Leave blank to keep the saved credential." = "留空以保留已儲存的憑證。";
 
 "No personal budget configured" = "尚未設定個人預算";
+
+"monthly_daily_target_format" = "每天約 %@，可用至重置";
+
+"Trae CN" = "Trae CN";
+"Show Trae CN usage" = "顯示 Trae CN 用量";
+"Sign in to Trae CN at trae.cn, then refresh CodexBar." = "請在 trae.cn 登入 Trae CN，然後重新整理 CodexBar。";
+"Trae CN usage response format changed." = "Trae CN 用量回應格式已變更。";
+"Trae CN request failed. Try refreshing later." = "Trae CN 請求失敗。請稍後嘗試重新整理。";
+"Use --provider copilot." = "請使用 --provider copilot。";
+"Config changed during login. Please try again." = "登入期間設定已變更。請重試。";
+
+// Session usage browser
+"Search sessions" = "搜尋對話";
+"No matching sessions" = "沒有符合的對話";
+"Select a session" = "選擇一個對話";
+"Cached input is included in input; reasoning is included in output." = "快取輸入已包含在輸入中；推理 Token 已包含在輸出中。";
+"Recent activity" = "最近活動";
+"Sort by" = "排序依據";
+"Ascending" = "升冪";
+"Descending" = "降冪";
+"Each turn includes its recorded model calls within this period. Messages sharing a turn cannot be priced separately." = "每輪包含該時間範圍內記錄的模型請求；同一輪中的多則訊息無法分別計費。";
+"No turn-level usage records are available." = "沒有可用的輪次用量記錄。";
+"Unattributed usage" = "未歸屬的用量";
+"Turn %d" = "第 %d 輪";
+"Model requests" = "模型請求";
+"Tool activity has no separate recorded token or monetary cost." = "日誌未單獨記錄工具呼叫的 Token 或費用。";
+"Request %d" = "第 %d 次請求";
+
+"Request details exceed the limit." = "請求明細超過載入上限。";
+
+"Request details are unavailable. Refresh usage and try again." = "請求明細暫不可用，請重新整理用量後再試。";
+"Primary" = "主要";
+"Secondary" = "次要";
+"Tertiary" = "第三";
+
+/* Chatbox AI */
+"Chatbox AI" = "Chatbox AI";
+"Show Chatbox AI usage" = "顯示 Chatbox AI 用量";
+"Chatbox AI license key is invalid. Update it in Settings." = "Chatbox AI 授權金鑰無效。請在設定中更新。";
+"Chatbox AI denied access. Check your license." = "Chatbox AI 拒絕了存取。請檢查授權。";
+"Chatbox AI is rate limiting requests. Try again later." = "Chatbox AI 正在限制請求頻率。請稍後再試。";
+"Chatbox AI request failed. Try refreshing later." = "Chatbox AI 請求失敗。請稍後嘗試重新整理。";
+"Chatbox AI returned an unrecognized response. Update CodexBar and try again." = "Chatbox AI 傳回了無法辨識的回應。請更新 CodexBar 後再試。";
+
+/* abliteration.ai */
+"abliteration.ai" = "abliteration.ai";
+"Show abliteration.ai usage" = "顯示 abliteration.ai 用量";
+"abliteration.ai is rate limiting requests. Try again later." = "abliteration.ai 正在限制請求頻率。請稍後再試。";
+"abliteration.ai request failed. Try refreshing later." = "abliteration.ai 請求失敗。請稍後嘗試重新整理。";
+"abliteration.ai returned an unrecognized response. Update CodexBar and try again." = "abliteration.ai 傳回了無法辨識的回應。請更新 CodexBar 後再試。";
+"Check your API key in Settings." = "請在設定中檢查你的 API 金鑰。";
+"Kimi Code" = "Kimi Code";
+
+"OpenCode local history" = "OpenCode 本機歷史記錄";
+
+"Show this Mac's recorded OpenCode usage in Codex history. Off by default; scoped or alternate CODEX_HOME locations always stay excluded." = "在 Codex 歷史記錄中顯示此 Mac 上記錄的 OpenCode 用量。預設關閉；一律排除限定範圍或其他 CODEX_HOME 位置。";
+"Auto uses the active saved session, otherwise an API key or browser cookies." = "自動使用目前啟用的已儲存工作階段，否則使用 API 金鑰或瀏覽器 Cookie。";
+"Store multiple Command Code subscription sessions." = "儲存多個 Command Code 訂閱工作階段。";
+
+"codex_reset_credit_expiry_notifications_title" = "Codex 重置卡到期提醒";
+
+"codex_reset_credit_expiry_notifications_subtitle" = "重新整理用量時，在到期前 1 天和 1 小時傳送提醒。";
+/* OpenDesign */
+"OpenDesign" = "OpenDesign";
+"Show OpenDesign usage" = "顯示 OpenDesign 用量";
+"Sign in to OpenDesign, then refresh CodexBar." = "登入 OpenDesign，然後重新整理 CodexBar。";
+"OpenDesign usage response format changed." = "OpenDesign 用量回應格式已變更。";
+"OpenDesign billing access was denied." = "OpenDesign 帳單存取遭到拒絕。";
+"OpenDesign request failed. Try again later." = "OpenDesign 請求失敗。請稍後再試。";
+"OpenDesign subscription usage is unavailable for this workspace." = "此工作區的 OpenDesign 訂閱用量無法取得。";
+"upcoming_reset_notifications_title" = "配額重設前提醒";
+"upcoming_reset_notifications_subtitle" = "在 Codex 每週配額重設前，若配額仍有剩餘則發出提醒。";
+"upcoming_reset_notification_title" = "%1$@ %2$@配額即將重設";
+"upcoming_reset_notification_body" = "還有 %1$@ 的配額未使用。配額將在 %2$@ 後重設，未使用的配額將失效。";
+"upcoming_reset_notification_body_with_account" = "帳號 %1$@。還有 %2$@ 的配額未使用。配額將在 %3$@ 後重設，未使用的配額將失效。";
+"Sign in to DeepSeek Platform in a Chromium-based browser for detailed usage." = "請在 Chromium 架構的瀏覽器中登入 DeepSeek Platform 以查看詳細使用量。";
+"Select a DeepSeek browser profile in Settings." = "請在「設定」中選擇 DeepSeek 瀏覽器設定檔。";
+"menu_bar_layout_token_separator_glyph_accessibility" = "分隔符號 %@";
+"menu_bar_layout_separator_pipe" = "豎線";
+"menu_bar_layout_separator_slash" = "斜線";
+"menu_bar_layout_separator_hyphen" = "連字號";
+"menu_bar_layout_separator_bullet" = "項目符號";
+"menu_bar_layout_separator_diamond" = "實心菱形";
+"menu_bar_layout_separator_hollowDiamond" = "空心菱形";
+"menu_bar_layout_separator_tilde" = "波浪號";
+"menu_bar_layout_separator_doubleBar" = "雙豎線";
+"Rename" = "重新命名";
+"Rename account" = "重新命名帳號";
+"Account name" = "帳號名稱";
+"Leave blank to use the default name." = "留空以使用預設名稱。";
+"Rewards" = "獎勵";
+"Reward expiry" = "獎勵到期日期";
+"China (CNY) is the default. International accounts use https://api.siliconflow.com (USD)." = "預設為中國區（人民幣）。國際帳號請使用 https://api.siliconflow.com（美元）。";
+"https://api.siliconflow.cn" = "https://api.siliconflow.cn";
+"SiliconFlow API origin must be https://api.siliconflow.cn or https://api.siliconflow.com." = "SiliconFlow API 來源必須是 https://api.siliconflow.cn 或 https://api.siliconflow.com。";
+"SiliconFlow refused the balance query. Check the balance in the SiliconFlow console." = "SiliconFlow 拒絕了餘額查詢。請在 SiliconFlow 控制台中查看餘額。";
+
+"SiliconFlow" = "SiliconFlow";
+"Show SiliconFlow usage" = "顯示 SiliconFlow 用量";
+"SiliconFlow is rate limiting requests. Try again later." = "SiliconFlow 正在限制請求頻率。請稍後再試。";
+"SiliconFlow request failed. Try refreshing later." = "SiliconFlow 請求失敗。請稍後嘗試重新整理。";
+"SiliconFlow returned an unrecognized response. Update CodexBar and try again." = "SiliconFlow 傳回了無法辨識的回應。請更新 CodexBar 後再試。";
+"Sign in to cloud.siliconflow.cn in your browser, then refresh CodexBar." = "在瀏覽器中登入 cloud.siliconflow.cn，然後重新整理 CodexBar。";
+"The SiliconFlow China balance API was retired. Switch SiliconFlow to Web and sign in to cloud.siliconflow.cn." = "SiliconFlow 中國站餘額 API 已停用。請將 SiliconFlow 來源切換為 網頁，並登入 cloud.siliconflow.cn。";
+"SiliconFlow denied access to the console balance (HTTP 403). Open cloud.siliconflow.cn, check that this account can view billing, then refresh." = "SiliconFlow 拒絕存取主控台餘額（HTTP 403）。請開啟 cloud.siliconflow.cn，確認此帳戶可以檢視帳單，然後重新整理。";
+"Claude Platform session validated and saved." = "已驗證並儲存 Claude Platform 工作階段。";
+"Use %@ or %@." = "請使用 %@ 或 %@。";
+"Sign in at %@. Supply its Cookie header containing sessionKey privately to %@. Then run %@." = "請登入 %@。將包含 sessionKey 的 Cookie 請求標頭私密地傳給 %@，然後執行 %@。";
+"Read cookie header from stdin" = "從 stdin 讀取 Cookie 請求標頭";
+"User-Agent" = "User-Agent";
+"Optional. Paste the User-Agent value from the same request as the Cookie." = "選填。貼上與 Cookie 來自同一請求的 User-Agent 值。";
+"Paste the WorkBuddy User-Agent as a single request header value." = "將 WorkBuddy 的 User-Agent 貼上為單一請求標頭值。";
+"TypeSafe billing overview could not be read. Open https://console.typesafe.ai/billing to check access; if the page opens, report the integration failure." = "無法讀取 TypeSafe 帳單總覽。請開啟 https://console.typesafe.ai/billing 檢查存取權限；如果頁面可以開啟，請回報整合錯誤。";
+"No TypeSafe session cookies found. Sign in at console.typesafe.ai/billing or paste a Cookie header." = "找不到 TypeSafe 工作階段 Cookie。請在 console.typesafe.ai/billing 登入或貼上 Cookie 標頭。";
+
+"Tripo" = "Tripo";
+"Show Tripo usage" = "顯示 Tripo 用量";
+"Tripo is rate limiting requests. Try again later." = "Tripo 正在限制請求頻率。請稍後再試。";
+"Tripo request failed. Try refreshing later." = "Tripo 請求失敗。請稍後嘗試重新整理。";
+"Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo 傳回了無法辨識的回應。請更新 CodexBar 後再試。";
+
+/* Provider setup guidance. */
+"Authorize GitHub's device code to save a Copilot token account." = "授權 GitHub 裝置代碼以儲存 Copilot 權杖帳號。";
+"Supply a GitHub token accepted by the Copilot usage API." = "提供 Copilot 用量 API 接受的 GitHub 權杖。";
+"Optional, best-effort budgets for public github.com only. Enable Budget extras in the macOS app; the browser session must match the token account. Quota usage does not need cookies." = "僅為公開的 github.com 提供選用的預算查詢，不保證成功。在 macOS App 中啟用預算附加功能；瀏覽器工作階段必須與權杖帳號相符。配額查詢不需要 Cookie。";
+"In the macOS app, select manual cookie source and supply the matching GitHub Cookie header." = "在 macOS App 中選擇手動 Cookie 來源，並提供相符的 GitHub Cookie 標頭。";
+"Sign in to GitHub in a supported browser and select automatic cookie import in the macOS app." = "在支援的瀏覽器中登入 GitHub，並在 macOS App 中選擇自動匯入 Cookie。";
+"Use an organization Admin API key for organization costs and usage. Project/service-account keys cannot read those endpoints." = "使用組織的 Admin API 金鑰查詢組織費用與用量。專案或服務帳號金鑰無法讀取這些端點。";
+"A normal API key supports only best-effort legacy balance fallback, not organization usage. Configured keys with project scoping do not use that fallback." = "一般 API 金鑰僅支援盡力查詢舊版餘額，不支援組織用量。設定了專案範圍的金鑰不會使用此備援方式。";
+"Supply a key, HTTPS resource endpoint, and deployment name. API version is optional. A usage refresh sends a potentially billable validation request, not a usage-history query." = "提供金鑰、HTTPS 資源端點與部署名稱。API 版本為選填。重新整理會傳送可能計費的驗證請求，而非用量歷史查詢。";
+"Mistral session expired or invalid." = "Mistral 工作階段已過期或無效。";
+"The command reads a piped API key and saves it as a standalone key. A selected API token account overrides the standalone key." = "此指令讀取透過管線傳入的 API 金鑰，並將其儲存為獨立金鑰。所選的 API 權杖帳戶優先於獨立金鑰。";
+"Use an API key with user_read permission for subscription usage. The command saves a standalone key; a selected API key account takes priority." = "使用具有 user_read 權限的 API 金鑰查看訂閱用量。此命令會儲存獨立金鑰；所選的 API 金鑰帳號優先。";
+"Web" = "網頁";
+"Credits per million tokens" = "每百萬 token 的額度";
+"Paused during grace period" = "寬限期內已暫停";
+"Google Developer Program exposes the current monthly Cloud credit, not local token cost history." = "Google Developer Program 顯示目前每月 Cloud 額度，而非本機 token 費用記錄。";
+"Paste a me.developers.google.com Cookie header from a signed-in Google account." = "貼上已登入 Google 帳號的 me.developers.google.com Cookie 標頭。";
+"Billing account" = "帳單帳戶";
+"Granted" = "核發日期";
+"Not applied" = "尚未套用";
+"%@ of %@ left" = "剩餘 %@，共 %@";
+"No Cloud credit found. Check your Google Developer Program benefits." = "找不到 Cloud 抵免額。請檢查你的 Google Developer Program 權益。";
+"Google Developer Program" = "Google Developer Program";
+"Browser session" = "瀏覽器工作階段";
+"Google Developer Program is rate limiting requests. Try again later." = "Google Developer Program 正在限制請求頻率。請稍後再試。";
+"Google Developer Program request failed. Try refreshing later." = "Google Developer Program 請求失敗。請稍後嘗試重新整理。";
+"Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program 傳回了無法辨識的回應。請更新 CodexBar 後再試。";
+"Google session expired or invalid." = "Google 工作階段已過期或無效。";
+"No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "找不到 Google Developer Program 工作階段 Cookie。請在 me.developers.google.com/benefits 登入或貼上 Cookie 標頭。";
+
+"Enterprise" = "Enterprise";
+"Personal credits" = "個人額度";
+"Standard remaining" = "Standard 剩餘額度";
+"Select remaining" = "Select 剩餘額度";
+"Remaining credits" = "剩餘額度";
+"Notion Credits" = "Notion 額度";
+"Notion did not provide usable personal AI allowances for this workspace. Check AI usage for the selected workspace in Notion, then refresh CodexBar again." = "Notion 未提供此工作區可用的個人 AI 額度。請在 Notion 中檢查所選工作區的 AI 用量，然後重新整理 CodexBar。";
+"Select" = "Select";
+"TrustedRouter" = "TrustedRouter";
+"Show TrustedRouter usage" = "顯示 TrustedRouter 用量";
+"TrustedRouter is rate limiting requests. Try again later." = "TrustedRouter 正在限制請求頻率。請稍後再試。";
+"TrustedRouter request failed. Try refreshing later." = "TrustedRouter 請求失敗。請稍後嘗試重新整理。";
+"TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter 傳回了無法辨識的回應。請更新 CodexBar 後再試。";
+"MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo 傳回了無法辨識的回應。請更新 CodexBar 後再試。";
+"China mainland" = "中國大陸";
+"Singapore" = "新加坡";
+"MiMo is rate limiting requests. Try again later." = "MiMo 正在限制請求頻率。請稍後再試。";
+"MiMo request failed. Try refreshing later." = "MiMo 請求失敗。請稍後嘗試重新整理。";
+"Skip cost refresh" = "略過費用重新整理";

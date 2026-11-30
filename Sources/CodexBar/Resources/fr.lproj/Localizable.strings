@@ -1,4 +1,5 @@
 /* English localization for CodexBar (base/fallback) */
+"Copilot subscription ended" = "L’abonnement Copilot a pris fin";
 
 /* iCloud Sync */
 "+ %d more" = "+ %d de plus";
@@ -168,7 +169,7 @@
 "Local token history is unavailable or incomplete." = "L’historique local des tokens est indisponible ou incomplet.";
 "Could not add Codex account" = "Impossible d'ajouter un compte Codex";
 "Could not open Terminal for Gemini" = "Impossible d'ouvrir le terminal pour Gemini";
-"Could not start claude /login" = "Impossible de démarrer Claude /connexion";
+"Claude OAuth credentials read failed: CodexBar's Claude OAuth cache is temporarily unavailable in macOS Keychain. Check that the login keychain is unlocked in Keychain Access, then retry Refresh." = "Impossible de lire les identifiants Claude OAuth : le cache Claude OAuth de CodexBar est temporairement indisponible dans le trousseau macOS. Vérifiez que le trousseau de session est déverrouillé dans Trousseaux d’accès, puis actualisez à nouveau.";
 "Could not start codex login" = "Impossible de démarrer la connexion à Codex";
 "Could not switch system account" = "Impossible de changer de compte système";
 "Credits" = "Crédits";
@@ -177,6 +178,7 @@
 "Individual credits" = "Crédits individuels";
 "Workspace" = "Espace de travail";
 "Credits history" = "Historique des crédits";
+"Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser." = "La session de l’app Cursor a expiré — ouvrez Cursor pour vous reconnecter ou connectez-vous à cursor.com dans votre navigateur.";
 "Cursor login failed" = "La connexion au curseur a échoué";
 "Custom" = "Personnalisé";
 "Custom Path" = "Chemin personnalisé";
@@ -621,7 +623,6 @@
 
 /* Display Pane */
 "menu_bar_style_title" = "Style de la barre de menus";
-"menu_bar_style_subtitle" = "Définit l’apparence de l’élément dans la barre de menus.";
 "menu_bar_inactive_display_contrast_title" = "Améliorer la visibilité sur les écrans inactifs";
 "menu_bar_inactive_display_contrast_subtitle" = "Utilise un rendu à contraste élevé pour que l’icône et la mesure restent lisibles sur les autres écrans.";
 "menu_bar_style_critters" = "Créatures";
@@ -735,6 +736,8 @@
 "acknowledgements_authors" = "Auteurs";
 "acknowledgements_license" = "Licence";
 "check_updates_auto" = "Rechercher automatiquement les mises à jour";
+"install_updates_auto" = "Télécharger et installer automatiquement les mises à jour";
+"install_updates_auto_subtitle" = "Si désactivé, votre accord est demandé avant l'installation d'une nouvelle version.";
 "update_channel" = "Mettre à jour la chaîne";
 "check_for_updates" = "Rechercher les mises à jour…";
 "updates_unavailable" = "Mises à jour non disponibles dans cette version.";
@@ -1222,6 +1225,7 @@
 "Password" = "Mot de passe";
 "%@ authentication is disabled." = "L'authentification %@ est désactivée.";
 "%@ cookies are disabled." = "Les cookies %@ sont désactivés.";
+"%@ is unavailable. Edit the widget to choose a provider." = "%@ n’est pas disponible. Modifiez le widget pour choisir un fournisseur.";
 "%@ web API access is disabled." = "L'accès à l'API Web %@ est désactivé.";
 "Disable %@ dashboard cookie usage." = "Désactivez l'utilisation des cookies du tableau de bord %@.";
 "Keychain access is disabled in Advanced, so browser cookie import is unavailable." = "L'accès au Trousseau est désactivé dans Advanced, donc l'importation des cookies du navigateur n'est pas disponible.";
@@ -1287,7 +1291,6 @@
 "Windsurf session JSON bundle" = "Pack JSON de session de planche à voile";
 "Workspace ID" = "ID de l'espace de travail";
 "Your StepFun platform password. Used to login and obtain a session token." = "Votre mot de passe de la plateforme StepFun. Utilisé pour se connecter et obtenir un jeton de session.";
-"claude /login exited with status %d." = "claude /login est sorti avec le statut %d.";
 "codex login exited with status %d." = "La connexion à Codex s'est terminée avec le statut %d.";
 "Cookie: …\n\nor paste a cURL capture from the Abacus AI dashboard" = "Cookie : …\n\nou collez une capture cURL à partir du tableau de bord Abacus AI";
 "Cookie: …\n\nor paste the __Secure-next-auth.session-token value" = "Cookie : …\n\nou collez la valeur __Secure-next-auth.session-token";
@@ -1295,7 +1298,8 @@
 "session_id=...\n\nor paste just the session_id value" = "session_id=...\n\nou collez uniquement la valeur session_id";
 "Clear" = "Effacer";
 "No matching providers" = "Aucun fournisseur correspondant";
-"Search providers" = "Fournisseurs de recherche";
+"No matching settings or providers" = "Aucun réglage ni fournisseur correspondant";
+"Search settings" = "Rechercher dans les réglages";
 "language_arabic" = "العربية";
 "language_persian" = "فارسی";
 "language_thai" = "ไทย";
@@ -1344,11 +1348,8 @@
 "Share Stats…" = "Partager les statistiques…";
 "Stats copied" = "Statistiques copiées";
 "DeepSeek this month token usage trend" = "Tendance d’utilisation des jetons DeepSeek ce mois-ci";
-"Chrome profile" = "Profil Chrome";
 "Choose which signed-in DeepSeek Platform session supplies detailed usage." = "Choisissez la session DeepSeek Platform connectée qui fournit l’utilisation détaillée.";
 "Detailed usage unavailable." = "L’utilisation détaillée n’est pas disponible.";
-"Sign in to DeepSeek Platform in Chrome for detailed usage." = "Connectez-vous à DeepSeek Platform dans Chrome pour afficher l’utilisation détaillée.";
-"Select a DeepSeek Chrome profile in Settings." = "Sélectionnez un profil Chrome DeepSeek dans Réglages.";
 "Select profile…" = "Sélectionner un profil…";
 
 "%@: %@" = "%@ : %@";
@@ -1410,6 +1411,7 @@
 /* Menu bar layout editor */
 "menu_bar_layout_title" = "Disposition";
 "menu_bar_layout_footer" = "Faites glisser les jetons pour organiser la barre des menus. Cliquez sur un jeton pour l’ajouter ; sélectionnez un jeton placé et appuyez sur Supprimer pour le retirer.";
+"menu_bar_layout_footer_requires_icon_and_percent" = "La disposition s’applique uniquement au style de la barre de menus « %@ ». Choisissez ce style ci-dessus pour la modifier.";
 "menu_bar_layout_group_identity" = "Identité";
 "menu_bar_layout_group_usage" = "Utilisation";
 "menu_bar_layout_group_time" = "Temps";
@@ -1580,7 +1582,7 @@
 "icloud_sync_phase_idle" = "Idle";
 "mobile_section_dev_test" = "DEV — iOS Push Test";
 "icloud_sync_phase_provider_upload" = "Provider upload";
-"mobile_toggle_mock_subtitle" = "Envoie à chaque synchronisation 121 instantanés fictifs stables couvrant 111 identifiants de fournisseur, notamment les cas multicompte, sub2api, Wayfinder et le repli pour fournisseur inconnu. Les adresses fictives utilisent le TLD `.test`, afin que l’iPhone affiche un badge MOCK. La désactivation permet à CloudKit de supprimer les enregistrements fictifs en environ un cycle de synchronisation. Désactivé par défaut.";
+"mobile_toggle_mock_subtitle" = "Envoie à chaque synchronisation 125 instantanés fictifs stables couvrant 115 identifiants de fournisseur, notamment les cas multicompte, sub2api, Wayfinder et le repli pour fournisseur inconnu. Les adresses fictives utilisent le TLD `.test`, afin que l’iPhone affiche un badge MOCK. La désactivation permet à CloudKit de supprimer les enregistrements fictifs en environ un cycle de synchronisation. Désactivé par défaut.";
 "mobile_dev_depleted" = "Depleted";
 "mobile_toggle_sync_subtitle" = "Pushes usage data to iCloud so the iOS companion app can display it.";
 "mobile_toggle_push_subtitle" = "When a session quota is depleted or restored, send a visible alert push to the iOS companion app via iCloud. This is independent of Mac local notifications — you can keep Mac quiet but still get alerts on your iPhone.";
@@ -1641,7 +1643,7 @@
 "7-day usage" = "Utilisation sur 7 jours";
 "Total usage" = "Utilisation totale";
 "claude_oauth_keychain_access_disabled" = "L’accès au Keychain est désactivé, donc CodexBar ne peut pas lire les informations de connexion de Claude.";
-"claude_oauth_keychain_access_revoked" = "L’accès au trousseau Claude a été révoqué par la rotation du jeton de Claude Code. Cliquez sur Actualiser pour accorder à nouveau l’accès, ou définissez la source d’utilisation de Claude sur CLI/Web.";
+"claude_oauth_keychain_access_revoked" = "Les identifiants OAuth de Claude sont actuellement inaccessibles à CodexBar. Cliquez sur Actualiser pour réessayer d’y accéder, ou définissez la source d’utilisation de Claude sur CLI/Web.";
 "claude_showing_last_known_usage" = "Affichage de la dernière utilisation connue, capturée %@.";
 "claude_limited_usage_detail" = "Détails d’utilisation limités";
 /* Spend dashboard cost analysis */
@@ -1828,7 +1830,7 @@
 "Automatic imports longcat.chat cookies from your browser." = "Importation automatique longcat.chat cookies depuis votre navigateur.";
 "Automatically imports browser cookies for budget extras." = "Importe automatiquement le navigateur cookies pour les extras budgétaires.";
 "Automatically imports browser cookies for github.com budget extras." = "Importe automatiquement le navigateur cookies pour les extras budgétaires github.com.";
-"Automatically imports the app.devin.ai session from Chromium browsers." = "Importe automatiquement la session app.devin.ai à partir des navigateurs Chromium.";
+"Automatically imports the app.devin.ai session from the Devin app or Chromium browsers." = "Importe automatiquement la session app.devin.ai depuis l'app Devin ou les navigateurs Chromium.";
 "Automatically imports the browser session cookie." = "Importe automatiquement la session du navigateur cookie.";
 "Automatically signs in using your ZoomMate session cookies from Chrome." = "Connectez-vous automatiquement à l'aide de votre session ZoomMate cookies à partir de Chrome.";
 "BY USAGE" = "Classé par utilisation";
@@ -1883,6 +1885,7 @@
 "Details for %@" = "Détails pour %@";
 "EST. %@" = "Estimation %@";
 "Enable Antigravity provider" = "Activer le fournisseur Antigravity";
+"Enable a provider in CodexBar → Settings → Providers." = "Activez un fournisseur dans CodexBar → Réglages → Fournisseurs.";
 "Enable account widgets in CodexBar → Settings → Menu → Widgets. Then edit this widget to choose an account." = "Activez les widgets de compte dans CodexBar → Paramètres → Menu → Widgets. Modifiez ensuite ce widget pour choisir un compte.";
 "Error: %@" = "Erreur : %@";
 "Examples: alt+cmd+2, shift+right. Refresh (cmd+r), Settings (cmd+,) and Quit (cmd+q) are reserved." = "Exemples : alt+cmd+2, shift+right. Actualiser (cmd+r), Paramètres (cmd+,) et Quitter (cmd+q) sont réservés.";
@@ -2097,10 +2100,7 @@
 "Top models:" = "Top modèles :";
 "Two quota burn-down charts in one tile." = "Deux graphiques de réduction des quotas dans une seule vignette.";
 "Usage & spend come from your console.groq.com browser session automatically. An API key is optional and only adds Enterprise Prometheus metrics." = "L'utilisation et les dépenses proviennent automatiquement de votre session de navigateur console.groq.com. Une clé API est facultative et ajoute uniquement Enterprise Prometheus Indicateur.";
-"Usage data appears after a refresh." = "Les données d'utilisation apparaissent après une actualisation.";
-"Usage data will appear once the app refreshes." = "Les données d'utilisation apparaîtront une fois l'application actualisée.";
 "Usage history chart with recent totals." = "Graphique de l'historique d'utilisation avec les totaux récents.";
-"Usage history will appear after a refresh." = "L'historique d'utilisation apparaîtra après une actualisation.";
 "Usage limit" = "Limite d'utilisation";
 "Usage limits and reset countdowns for one saved account." = "Limites d'utilisation et réinitialisation des comptes à rebours pour un compte enregistré.";
 "Usage widget with a provider switcher." = "Widget d'utilisation avec un sélecteur de fournisseur.";
@@ -2198,6 +2198,8 @@
 "Poe usage history is unavailable." = "L’historique d’utilisation du Poe n’est pas disponible.";
 "Stored in ~/.codexbar/config.json. Get your key from poe.com/api/keys." = "Stocké dans ~/.codexbar/config.json. Obtenez votre clé à partir de poe.com/api/keys.";
 "Billing" = "Facturation";
+"Invoice billing" = "Paiement sur facture";
+"Prepaid" = "Prépaiement";
 "Rate limit" = "Limite de requêtes";
 "Billing and rate-limit data from the v0 Platform API" = "Données de facturation et de limite de débit de la plateforme v0 API";
 "v0 cost history is not available via the Platform API." = "L’historique des coûts v0 n’est pas disponible via la plateforme API.";
@@ -2444,6 +2446,7 @@
 "Core Monthly" = "Mensuel de base";
 "Bobcoin usage" = "Utilisation du Bobcoin";
 "Code 7-day" = "Code 7 jours Quota";
+"Other features" = "Autres fonctionnalités";
 "Quota services" = "Services Quota";
 "Billing history" = "Historique de facturation";
 "Renews" = "Renouvelle";
@@ -2477,7 +2480,7 @@
 "Optional. Select each profile's .gemini folder to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "Facultatif. Sélectionnez le dossier .gemini de chaque profil pour regrouper l’historique local des jetons et des coûts. Le répertoire personnel principal est toujours inclus. Cela ne modifie ni la connexion ni les quotas.";
 
 /* Selected browser profile */
-"Browser profile" = "Profil du navigateur";
+"Browser profile" = "Profil de navigateur";
 "Unavailable profile: %@" = "Profil indisponible : %@";
 "Read only the selected %@ profile. Accounts are never selected automatically." = "Lire uniquement le profil %@ sélectionné. Les comptes ne sont jamais sélectionnés automatiquement.";
 "Langdock cost usage is not supported." = "Le suivi des coûts de Langdock n’est pas pris en charge.";
@@ -2549,7 +2552,7 @@
 "spend_performance_cache_help" = "Entrée en cache divisée par l’entrée totale sur les tours de dialogue admissibles. Pondération par les tokens d’entrée, avec affichage de la couverture des échantillons.";
 "spend_performance_metric_help" = "À propos de ces observations";
 "merged_icon_source_title" = "Source de l’icône combinée";
-"merged_icon_source_subtitle" = "Choisissez le fournisseur affiché par l’icône combinée réduite.";
+"merged_icon_source_subtitle" = "« Utilisation la plus élevée » compare uniquement les quotas. Pour les fournisseurs sans quota, utilisez « Sélection actuelle ».";
 "merged_icon_source_current_selection" = "Sélection actuelle";
 "merged_icon_source_highest_usage" = "Utilisation la plus élevée";
 "merged_icon_source_frontmost_app" = "Application du fournisseur au premier plan";
@@ -2653,7 +2656,6 @@
 "Also restores the provider order in the menu bar. Can be undone." = "Rétablit aussi l’ordre des fournisseurs dans la barre des menus. Cette action peut être annulée.";
 "Local Codex details; excluded from combined totals." = "Détails Codex locaux ; exclus des totaux combinés.";
 
-"Auto uses an API key when configured, otherwise browser cookies." = "Auto uses an API key when configured, otherwise browser cookies.";
 "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY." = "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY.";
 /* OpenAI organization rate limits and live usage */
 "%@ tokens · %@ requests" = "%@ jetons · %@ requêtes";
@@ -2785,3 +2787,173 @@
 "Leave blank to keep the saved credential." = "Laissez ce champ vide pour conserver les identifiants enregistrés.";
 
 "No personal budget configured" = "Aucun budget personnel configuré";
+
+"monthly_daily_target_format" = "≈ %@ / jour pour tenir jusqu’à la réinitialisation";
+
+"Trae CN" = "Trae CN";
+"Show Trae CN usage" = "Afficher l’utilisation de Trae CN";
+"Sign in to Trae CN at trae.cn, then refresh CodexBar." = "Connectez-vous à Trae CN sur trae.cn, puis actualisez CodexBar.";
+"Trae CN usage response format changed." = "Le format de la réponse d’utilisation de Trae CN a changé.";
+"Trae CN request failed. Try refreshing later." = "La requête Trae CN a échoué. Réessayez d’actualiser plus tard.";
+"Use --provider copilot." = "Utilisez --provider copilot.";
+"Config changed during login. Please try again." = "La configuration a changé pendant la connexion. Veuillez réessayer.";
+
+// Session usage browser
+"Search sessions" = "Rechercher des sessions";
+"No matching sessions" = "Aucune session correspondante";
+"Select a session" = "Sélectionner une session";
+"Cached input is included in input; reasoning is included in output." = "Les entrées en cache sont incluses dans les entrées ; les tokens de raisonnement sont inclus dans les sorties.";
+"Recent activity" = "Activité récente";
+"Sort by" = "Trier par";
+"Ascending" = "Croissant";
+"Descending" = "Décroissant";
+"Each turn includes its recorded model calls within this period. Messages sharing a turn cannot be priced separately." = "Chaque tour inclut ses requêtes au modèle enregistrées sur cette période. Les messages du même tour ne peuvent pas être chiffrés séparément.";
+"No turn-level usage records are available." = "Aucune donnée d’utilisation par tour disponible.";
+"Unattributed usage" = "Utilisation non attribuée";
+"Turn %d" = "Tour %d";
+"Model requests" = "Requêtes au modèle";
+"Tool activity has no separate recorded token or monetary cost." = "Aucun coût distinct en tokens ou en argent n’est enregistré pour les appels d’outils.";
+"Request %d" = "Requête %d";
+
+"Request details exceed the limit." = "Les détails des requêtes dépassent la limite.";
+
+"Request details are unavailable. Refresh usage and try again." = "Les détails des requêtes ne sont pas disponibles. Actualisez l’utilisation et réessayez.";
+"Primary" = "Principale";
+"Secondary" = "Secondaire";
+"Tertiary" = "Tertiaire";
+
+/* Chatbox AI */
+"Chatbox AI" = "Chatbox AI";
+"Show Chatbox AI usage" = "Afficher l’utilisation de Chatbox AI";
+"Chatbox AI license key is invalid. Update it in Settings." = "La clé de licence Chatbox AI est invalide. Mettez-la à jour dans les réglages.";
+"Chatbox AI denied access. Check your license." = "Chatbox AI a refusé l’accès. Vérifiez votre licence.";
+"Chatbox AI is rate limiting requests. Try again later." = "Chatbox AI limite la fréquence des requêtes. Réessayez plus tard.";
+"Chatbox AI request failed. Try refreshing later." = "La requête Chatbox AI a échoué. Réessayez d’actualiser plus tard.";
+"Chatbox AI returned an unrecognized response. Update CodexBar and try again." = "Chatbox AI a renvoyé une réponse inconnue. Mettez CodexBar à jour et réessayez.";
+
+/* abliteration.ai */
+"abliteration.ai" = "abliteration.ai";
+"Show abliteration.ai usage" = "Afficher l’utilisation d’abliteration.ai";
+"abliteration.ai is rate limiting requests. Try again later." = "abliteration.ai limite la fréquence des requêtes. Réessayez plus tard.";
+"abliteration.ai request failed. Try refreshing later." = "La requête abliteration.ai a échoué. Réessayez d’actualiser plus tard.";
+"abliteration.ai returned an unrecognized response. Update CodexBar and try again." = "abliteration.ai a renvoyé une réponse inconnue. Mettez CodexBar à jour et réessayez.";
+"Check your API key in Settings." = "Vérifiez votre clé API dans les réglages.";
+"Kimi Code" = "Kimi Code";
+
+"OpenCode local history" = "Historique local d’OpenCode";
+
+"Show this Mac's recorded OpenCode usage in Codex history. Off by default; scoped or alternate CODEX_HOME locations always stay excluded." = "Affiche l’utilisation d’OpenCode enregistrée sur ce Mac dans l’historique de Codex. Désactivé par défaut ; les emplacements CODEX_HOME à portée restreinte ou alternatifs restent toujours exclus.";
+"Auto uses the active saved session, otherwise an API key or browser cookies." = "Auto utilise la session enregistrée active, sinon une clé API ou les cookies du navigateur.";
+"Store multiple Command Code subscription sessions." = "Stockez plusieurs sessions d’abonnement à Command Code.";
+
+"codex_reset_credit_expiry_notifications_title" = "Expiration des crédits de réinitialisation Codex";
+
+"codex_reset_credit_expiry_notifications_subtitle" = "Ajoute des rappels à l’actualisation de l’utilisation, 1 jour et 1 heure avant l’expiration.";
+/* OpenDesign */
+"OpenDesign" = "OpenDesign";
+"Show OpenDesign usage" = "Afficher l’utilisation d’OpenDesign";
+"Sign in to OpenDesign, then refresh CodexBar." = "Connectez-vous à OpenDesign, puis actualisez CodexBar.";
+"OpenDesign usage response format changed." = "Le format de la réponse d’utilisation d’OpenDesign a changé.";
+"OpenDesign billing access was denied." = "L’accès à la facturation d’OpenDesign a été refusé.";
+"OpenDesign request failed. Try again later." = "La requête OpenDesign a échoué. Réessayez plus tard.";
+"OpenDesign subscription usage is unavailable for this workspace." = "L’utilisation de l’abonnement OpenDesign n’est pas disponible pour cet espace de travail.";
+"upcoming_reset_notifications_title" = "Avertissements avant réinitialisation";
+"upcoming_reset_notifications_subtitle" = "Avertit pour Codex avant que la limite hebdomadaire ne se réinitialise, tant que le quota est inutilisé.";
+"upcoming_reset_notification_title" = "%1$@ %2$@ : réinitialisation imminente";
+"upcoming_reset_notification_body" = "%1$@ du quota est encore inutilisé. Il se réinitialise dans %2$@ et le quota inutilisé est perdu.";
+"upcoming_reset_notification_body_with_account" = "Compte %1$@. %2$@ du quota est encore inutilisé. Il se réinitialise dans %3$@ et le quota inutilisé est perdu.";
+"Sign in to DeepSeek Platform in a Chromium-based browser for detailed usage." = "Connectez-vous à DeepSeek Platform dans un navigateur basé sur Chromium pour afficher l’utilisation détaillée.";
+"Select a DeepSeek browser profile in Settings." = "Sélectionnez un profil de navigateur DeepSeek dans Réglages.";
+"menu_bar_layout_token_separator_glyph_accessibility" = "Séparateur %@";
+"menu_bar_layout_separator_pipe" = "Barre verticale";
+"menu_bar_layout_separator_slash" = "Barre oblique";
+"menu_bar_layout_separator_hyphen" = "Trait d’union";
+"menu_bar_layout_separator_bullet" = "Puce";
+"menu_bar_layout_separator_diamond" = "Losange plein";
+"menu_bar_layout_separator_hollowDiamond" = "Losange vide";
+"menu_bar_layout_separator_tilde" = "Tilde";
+"menu_bar_layout_separator_doubleBar" = "Double barre verticale";
+"Rename" = "Renommer";
+"Rename account" = "Renommer le compte";
+"Account name" = "Nom du compte";
+"Leave blank to use the default name." = "Laissez ce champ vide pour utiliser le nom par défaut.";
+"Rewards" = "Récompenses";
+"Reward expiry" = "Expiration des récompenses";
+"China (CNY) is the default. International accounts use https://api.siliconflow.com (USD)." = "La Chine (CNY) est la valeur par défaut. Les comptes internationaux utilisent https://api.siliconflow.com (USD).";
+"https://api.siliconflow.cn" = "https://api.siliconflow.cn";
+"SiliconFlow API origin must be https://api.siliconflow.cn or https://api.siliconflow.com." = "L’origine de l’API SiliconFlow doit être https://api.siliconflow.cn ou https://api.siliconflow.com.";
+"SiliconFlow refused the balance query. Check the balance in the SiliconFlow console." = "SiliconFlow a refusé la demande de solde. Vérifiez le solde dans la console SiliconFlow.";
+
+"SiliconFlow" = "SiliconFlow";
+"Show SiliconFlow usage" = "Afficher l’utilisation de SiliconFlow";
+"SiliconFlow is rate limiting requests. Try again later." = "SiliconFlow limite la fréquence des requêtes. Réessayez plus tard.";
+"SiliconFlow request failed. Try refreshing later." = "La requête SiliconFlow a échoué. Réessayez d’actualiser plus tard.";
+"SiliconFlow returned an unrecognized response. Update CodexBar and try again." = "SiliconFlow a renvoyé une réponse inconnue. Mettez CodexBar à jour et réessayez.";
+"Sign in to cloud.siliconflow.cn in your browser, then refresh CodexBar." = "Connectez-vous à cloud.siliconflow.cn dans votre navigateur, puis actualisez CodexBar.";
+"The SiliconFlow China balance API was retired. Switch SiliconFlow to Web and sign in to cloud.siliconflow.cn." = "L’API de solde SiliconFlow pour la Chine a été retirée. Choisissez Web comme source pour SiliconFlow et connectez-vous à cloud.siliconflow.cn.";
+"SiliconFlow denied access to the console balance (HTTP 403). Open cloud.siliconflow.cn, check that this account can view billing, then refresh." = "SiliconFlow a refusé l’accès au solde de la console (HTTP 403). Ouvrez cloud.siliconflow.cn, vérifiez que ce compte peut voir la facturation, puis actualisez.";
+"Claude Platform session validated and saved." = "La session Claude Platform a été validée et enregistrée.";
+"Use %@ or %@." = "Utilisez %@ ou %@.";
+"Sign in at %@. Supply its Cookie header containing sessionKey privately to %@. Then run %@." = "Connectez-vous à %@. Transmettez de manière privée son en-tête Cookie contenant sessionKey à %@. Exécutez ensuite %@.";
+"Read cookie header from stdin" = "Lire l’en-tête de cookie depuis stdin";
+"User-Agent" = "User-Agent";
+"Optional. Paste the User-Agent value from the same request as the Cookie." = "Facultatif. Collez la valeur User-Agent de la même requête que l’en-tête Cookie.";
+"Paste the WorkBuddy User-Agent as a single request header value." = "Collez le User-Agent de WorkBuddy sous forme d’une seule valeur d’en-tête de requête.";
+"TypeSafe billing overview could not be read. Open https://console.typesafe.ai/billing to check access; if the page opens, report the integration failure." = "Impossible de lire le récapitulatif de facturation TypeSafe. Ouvrez https://console.typesafe.ai/billing pour vérifier l’accès ; si la page s’ouvre, signalez le problème d’intégration.";
+"No TypeSafe session cookies found. Sign in at console.typesafe.ai/billing or paste a Cookie header." = "Aucun cookie de session TypeSafe trouvé. Connectez-vous sur console.typesafe.ai/billing ou collez un en-tête Cookie.";
+
+"Tripo" = "Tripo";
+"Show Tripo usage" = "Afficher l’utilisation de Tripo";
+"Tripo is rate limiting requests. Try again later." = "Tripo limite la fréquence des requêtes. Réessayez plus tard.";
+"Tripo request failed. Try refreshing later." = "La requête Tripo a échoué. Réessayez d’actualiser plus tard.";
+"Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo a renvoyé une réponse inconnue. Mettez CodexBar à jour et réessayez.";
+
+/* Provider setup guidance. */
+"Authorize GitHub's device code to save a Copilot token account." = "Autorisez le code d’appareil GitHub pour enregistrer un compte avec jeton Copilot.";
+"Supply a GitHub token accepted by the Copilot usage API." = "Fournissez un jeton GitHub accepté par l’API d’utilisation de Copilot.";
+"Optional, best-effort budgets for public github.com only. Enable Budget extras in the macOS app; the browser session must match the token account. Quota usage does not need cookies." = "Budgets facultatifs, sans garantie, pour github.com public uniquement. Activez les options de budget dans l’app macOS ; la session du navigateur doit correspondre au compte du jeton. Les quotas ne nécessitent pas de cookies.";
+"In the macOS app, select manual cookie source and supply the matching GitHub Cookie header." = "Dans l’app macOS, sélectionnez la source de cookies manuelle et fournissez l’en-tête Cookie GitHub correspondant.";
+"Sign in to GitHub in a supported browser and select automatic cookie import in the macOS app." = "Connectez-vous à GitHub dans un navigateur compatible et sélectionnez l’importation automatique des cookies dans l’app macOS.";
+"Use an organization Admin API key for organization costs and usage. Project/service-account keys cannot read those endpoints." = "Utilisez une clé API Admin d’organisation pour les coûts et l’utilisation de l’organisation. Les clés de projet ou de compte de service ne peuvent pas lire ces points de terminaison.";
+"A normal API key supports only best-effort legacy balance fallback, not organization usage. Configured keys with project scoping do not use that fallback." = "Une clé API normale permet uniquement un accès de secours à l’ancien solde, sans garantie, pas à l’utilisation de l’organisation. Les clés configurées limitées à un projet n’utilisent pas ce recours.";
+"Supply a key, HTTPS resource endpoint, and deployment name. API version is optional. A usage refresh sends a potentially billable validation request, not a usage-history query." = "Fournissez une clé, un point de terminaison de ressource HTTPS et un nom de déploiement. La version de l’API est facultative. L’actualisation envoie une requête de validation potentiellement facturable, pas une requête d’historique d’utilisation.";
+"Mistral session expired or invalid." = "La session Mistral a expiré ou n’est pas valide.";
+"The command reads a piped API key and saves it as a standalone key. A selected API token account overrides the standalone key." = "La commande lit une clé API transmise par un tube et l'enregistre comme clé indépendante. Un compte de jeton API sélectionné est prioritaire sur la clé indépendante.";
+"Use an API key with user_read permission for subscription usage. The command saves a standalone key; a selected API key account takes priority." = "Utilisez une clé API avec l'autorisation user_read pour consulter l'utilisation de l'abonnement. La commande enregistre une clé indépendante ; le compte de clé API sélectionné est prioritaire.";
+"Web" = "Web";
+"Credits per million tokens" = "Crédits par million de jetons";
+"Paused during grace period" = "En pause pendant le délai de grâce";
+"Google Developer Program exposes the current monthly Cloud credit, not local token cost history." = "Google Developer Program affiche le crédit Cloud mensuel actuel, et non l'historique local des coûts de jetons.";
+"Paste a me.developers.google.com Cookie header from a signed-in Google account." = "Collez un en-tête Cookie de me.developers.google.com provenant d'un compte Google connecté.";
+"Billing account" = "Compte de facturation";
+"Granted" = "Accordé";
+"Not applied" = "Non appliqué";
+"%@ of %@ left" = "%@ restants sur %@";
+"No Cloud credit found. Check your Google Developer Program benefits." = "Aucun crédit Cloud trouvé. Vérifiez vos avantages Google Developer Program.";
+"Google Developer Program" = "Google Developer Program";
+"Browser session" = "Session du navigateur";
+"Google Developer Program is rate limiting requests. Try again later." = "Google Developer Program limite la fréquence des requêtes. Réessayez plus tard.";
+"Google Developer Program request failed. Try refreshing later." = "La requête Google Developer Program a échoué. Réessayez d’actualiser plus tard.";
+"Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program a renvoyé une réponse inconnue. Mettez CodexBar à jour et réessayez.";
+"Google session expired or invalid." = "La session Google a expiré ou n’est pas valide.";
+"No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "Aucun cookie de session Google Developer Program trouvé. Connectez-vous sur me.developers.google.com/benefits ou collez un en-tête Cookie.";
+
+"Enterprise" = "Enterprise";
+"Personal credits" = "Crédits personnels";
+"Standard remaining" = "Standard restant";
+"Select remaining" = "Select restant";
+"Remaining credits" = "Crédits restants";
+"Notion Credits" = "Crédits Notion";
+"Notion did not provide usable personal AI allowances for this workspace. Check AI usage for the selected workspace in Notion, then refresh CodexBar again." = "Notion n’a pas fourni de quotas personnels d’IA utilisables pour cet espace de travail. Vérifiez l’utilisation de l’IA de l’espace sélectionné dans Notion, puis actualisez à nouveau CodexBar.";
+"Select" = "Select";
+"TrustedRouter" = "TrustedRouter";
+"Show TrustedRouter usage" = "Afficher l’utilisation de TrustedRouter";
+"TrustedRouter is rate limiting requests. Try again later." = "TrustedRouter limite la fréquence des requêtes. Réessayez plus tard.";
+"TrustedRouter request failed. Try refreshing later." = "La requête TrustedRouter a échoué. Réessayez d’actualiser plus tard.";
+"TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter a renvoyé une réponse inconnue. Mettez CodexBar à jour et réessayez.";
+"MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo a renvoyé une réponse inconnue. Mettez CodexBar à jour et réessayez.";
+"China mainland" = "Chine continentale";
+"Singapore" = "Singapour";
+"MiMo is rate limiting requests. Try again later." = "MiMo limite la fréquence des requêtes. Réessayez plus tard.";
+"MiMo request failed. Try refreshing later." = "La requête MiMo a échoué. Réessayez d’actualiser plus tard.";
+"Skip cost refresh" = "Ignorer l’actualisation des coûts";

@@ -15,7 +15,7 @@ import Testing
 @Suite("QuotaProviderList contract")
 struct QuotaProviderListTests {
     @Test
-    func `Provider list has expected count (90 after v0.79 catch-up)`() {
+    func `Provider list has 99 entries and appends the four new providers`() {
         // 25 base → 27 in iOS 1.5.0 (Abacus + Mistral) → 38 in iOS 1.6.0
         // (11 new from Mac v0.24+v0.25) → 40 in iOS 1.7.0 (Moonshot +
         // AWS Bedrock from upstream v0.26.0) → 45 in iOS 1.8.0 (Grok,
@@ -31,11 +31,14 @@ struct QuotaProviderListTests {
         // in iOS 1.21.0 (IBM Bob; Fireworks has no quota window) → 78 in
         // iOS 2.1.0 (providers through Mac v0.66) → 81 in iOS 2.3.0 → 83 in iOS 2.6.0 → 84 with Langdock (Mac v0.73)
         // → 87 with Aerostack, Cosmic AI, and Tavily (Mac v0.74)
-        // → 88 with Claude Platform (Mac v0.76)
-        // (xKiro, Raycast, and Aixy from Mac v0.67).
+        // → 88 with Claude Platform (Mac v0.76), 90 with Future AGI/Munito,
+        // 95 with the v0.80–v0.82 additions, then 99 with the v0.84–v0.85 additions.
         // Must stay synced with
         // iOS-side test in CodexBarMobileTests/QuotaProviderListTests.swift.
-        #expect(QuotaProviderList.providers.count == 90)
+        #expect(QuotaProviderList.providers.count == 99)
+        #expect(QuotaProviderList.providers.suffix(4).map(\.id) == [
+            "siliconflow", "tripo", "googledeveloper", "trustedrouter",
+        ])
     }
 
     @Test
@@ -99,7 +102,7 @@ struct QuotaProviderListTests {
     }
 
     @Test
-    func `iOS subscription count is 90 × 3 = 270 (depleted + restored + warning)`() {
+    func `iOS subscription count is 99 × 3 = 297 (depleted + restored + warning)`() {
         // 54 → 76 in iOS 1.5.x → 114 in iOS 1.6.0 (38 × 3 after adding
         // the "warning" state for pre-depletion threshold pushes) →
         // 120 in iOS 1.7.0 (40 × 3 after the v0.26 catch-up) →
@@ -119,14 +122,15 @@ struct QuotaProviderListTests {
         // (81 × 3 after adding xKiro, Raycast, and Aixy) → 249 in iOS 2.6.0
         // (83 × 3 after adding Muse (muse.ai) and WorkBuddy) → 252 (84 × 3 with Langdock)
         // → 261 (87 × 3 with Aerostack, Cosmic AI, and Tavily).
-        // → 264 (88 × 3 with Claude Platform).
+        // → 264 (88 × 3 with Claude Platform), 270 with Future AGI/Munito,
+        // 285 (95 × 3) with the v0.80–v0.82 additions, then 297 (99 × 3) after v0.85.
         // If this fails,
         // someone either dropped a provider or changed the state
         // matrix without updating the iOS subscription setup in
         // `QuotaTransitionSubscriptions.makeConfigs()`.
         let states = ["depleted", "restored", "warning"]
         let subscriptionCount = QuotaProviderList.providers.count * states.count
-        #expect(subscriptionCount == 270)
+        #expect(subscriptionCount == 297)
     }
 
     @Test

@@ -34,12 +34,17 @@ interface CodexBarRateWindow {
   /** Stable identity and provider-authored label for a promoted named window. */
   id?: string | null;
   label?: string | null;
+  /** Optional label for generic cards and CLI text; trimmed, at most 256 UTF-8 bytes. */
+  title?: string | null;
   usedPercent: number;
   windowMinutes?: number | null;
   /** Calendar/quota period for budgets whose reset interval may be unknown. */
   period?: "session" | "daily" | "weekly" | "monthly" | "lifetime" | null;
   resetsAt?: Date | string | null;
   resetDescription?: string | null;
+  /** Absolute allowance; unit is credits, requests, or an ISO currency code. */
+  quotaLimit?: number | null;
+  quotaUnit?: string | null;
   nextRegenPercent?: number | null;
 }
 
@@ -97,6 +102,8 @@ interface CodexBarDetailRow {
   severity?: "normal" | "warning" | "critical" | null;
   /** Finite consumed fraction, from 0 through 1 inclusive. */
   progress?: number | null;
+  /** Finite expected consumed fraction from 0 through 1 inclusive; marks pace on the progress bar independently of severity. Ignored without progress. */
+  pace?: number | null;
   /** Finite raw usage, independent of the display string and progress. */
   usageValue?: number | null;
 }
@@ -114,6 +121,13 @@ interface CodexBarDetailSection {
   chart?: CodexBarDetailChart | null;
 }
 
+interface CodexBarMenuBarItem {
+  title: string;
+  iconProvider?: string | null;
+  /** Native extra-window ID. Missing/unmeasured references show unavailable, never another window. */
+  windowID?: string | null;
+}
+
 interface CodexBarUsageSnapshot {
   /** Explicitly declares a successful response with no displayable usage or identity. Other fields are still validated. */
   empty?: boolean;
@@ -126,6 +140,10 @@ interface CodexBarUsageSnapshot {
   /** Exact provider-reported daily spend. The host validates and sums every numeric row. */
   costUsage?: CodexBarCostUsageSnapshot | null;
   identity?: CodexBarIdentitySnapshot | null;
+  /** Built-in provider ID for the menu-bar/switcher logo only. Send only when ctx.env.supportsIconProvider === true. */
+  iconProvider?: string | null;
+  /** Up to 8 ordered logo/percentage pairs in one status item. Requires ctx.env.supportsMenuBarItems === true. */
+  menuBarItems?: CodexBarMenuBarItem[] | null;
   subscriptionRenewsAt?: Date | string | null;
   subscriptionExpiresAt?: Date | string | null;
   dataConfidence?: "exact" | "estimated" | "percentOnly" | "unknown";
@@ -286,6 +304,9 @@ interface CodexBarPluginContext {
   readonly fail: Readonly<CodexBarFailures>;
   readonly env: {
     readonly timeZone: string;
+    /** Older hosts omit this flag and reject the iconProvider snapshot field. */
+    readonly supportsIconProvider?: boolean;
+    readonly supportsMenuBarItems?: boolean;
   };
   readonly cache: {
     get<T = unknown>(key: string): T | undefined;
@@ -313,6 +334,8 @@ interface CodexBarProviderDefinition {
   /** Defaults to true: a switcher tab when Merge Icons is on. False keeps an appended card. */
   topLevel?: boolean;
   endpoints: CodexBarEndpoint[];
+  /** Optional approved browser link; a setting must be plain and resolve to a declared endpoint origin. */
+  dashboardURL?: string | { setting: string };
   auth?: CodexBarAuth;
   settings: CodexBarSetting[];
   /** Grants declared cookie access, HTTP status handling, or bounded non-secret persistent state. */

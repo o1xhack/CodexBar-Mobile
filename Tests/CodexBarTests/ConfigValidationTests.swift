@@ -106,6 +106,15 @@ struct ConfigValidationTests {
     }
 
     @Test
+    func `allows OpenCode Go API source with an ambient CLI login`() {
+        let config = CodexBarConfig(providers: [ProviderConfig(id: .opencodego, source: .api)])
+
+        let issues = CodexBarConfigValidator.validate(config)
+
+        #expect(!issues.contains { $0.provider == .opencodego && $0.code == "api_key_missing" })
+    }
+
+    @Test
     func `accepts legacy factory cli source as compatibility alias`() {
         var config = CodexBarConfig.makeDefault()
         config.setProviderConfig(ProviderConfig(id: .factory, source: .cli))
@@ -322,7 +331,7 @@ struct ConfigValidationTests {
 
         #expect(issue.message ==
             "enterpriseHost is set but only aixy, azureopenai, bifrost, clawrouter, copilot, kimi, litellm, llmman, " +
-            "llmproxy, openrouter, sub2api, and wayfinder " +
+            "llmproxy, openrouter, siliconflow, sub2api, and wayfinder " +
             "support enterpriseHost.")
     }
 

@@ -6,6 +6,16 @@ import Testing
 @Suite("v0.45 provider presentation")
 struct V045ProviderPresentationTests {
     @Test
+    func `Google Developer Program window keeps its credit label`() {
+        #expect(ProviderWindowLabel.localized(
+            "Cloud credits", fallback: "Limit", providerID: "googledeveloper",
+            locale: Locale(identifier: "zh-Hans")) == "云端额度")
+        #expect(ProviderWindowLabel.localized(
+            "Cloud credits", fallback: "Limit", providerID: "googledeveloper",
+            locale: Locale(identifier: "en")) == "Cloud credits")
+    }
+
+    @Test
     func `canonical generic window labels map to localized semantic keys`() {
         #expect(ProviderWindowLabel.localizationKey(for: "Daily") == "v045_window_daily")
         #expect(ProviderWindowLabel.localizationKey(for: "Weekly") == "v045_window_weekly")
@@ -23,6 +33,24 @@ struct V045ProviderPresentationTests {
         #expect(ProviderWindowLabel.localizationKey(for: "Provider custom lane") == nil)
         #expect(ProviderWindowLabel.localized("Provider custom lane", fallback: "Limit") == "Provider custom lane")
         #expect(ProviderWindowLabel.localized("Fable only", fallback: "Limit").contains("Fable"))
+    }
+
+    @Test
+    func `organization and reward windows retain their localized distinctions`() {
+        let expectations: [(locale: String, organization: String, rewards: String)] = [
+            ("en", "Organization", "Rewards"),
+            ("zh-Hans", "组织", "奖励额度"),
+            ("zh-Hant", "組織", "獎勵額度"),
+            ("ja", "組織", "報酬クレジット"),
+        ]
+        for expectation in expectations {
+            let locale = Locale(identifier: expectation.locale)
+            #expect(ProviderWindowLabel.localized(
+                "Organization", fallback: "Limit", providerID: "perplexity", locale: locale) == expectation
+                .organization)
+            #expect(ProviderWindowLabel.localized(
+                "Rewards", fallback: "Limit", providerID: "workbuddy", locale: locale) == expectation.rewards)
+        }
     }
 
     @Test

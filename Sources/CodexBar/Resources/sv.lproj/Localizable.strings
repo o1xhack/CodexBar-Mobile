@@ -1,4 +1,5 @@
 /* Swedish localization for CodexBar */
+"Copilot subscription ended" = "Copilot-prenumerationen har upphört";
 
 /* iCloud Sync */
 "+ %d more" = "+ %d till";
@@ -168,7 +169,7 @@
 "Local token history is unavailable or incomplete." = "Lokal tokenhistorik saknas eller är ofullständig.";
 "Could not add Codex account" = "Kunde inte lägga till Codex-konto";
 "Could not open Terminal for Gemini" = "Kunde inte öppna Terminal för Gemini";
-"Could not start claude /login" = "Kunde inte starta claude /login";
+"Claude OAuth credentials read failed: CodexBar's Claude OAuth cache is temporarily unavailable in macOS Keychain. Check that the login keychain is unlocked in Keychain Access, then retry Refresh." = "Det gick inte att läsa Claude OAuth-inloggningsuppgifterna: CodexBars Claude OAuth-cache är tillfälligt otillgänglig i macOS-nyckelringen. Kontrollera i Nyckelhanterare att inloggningsnyckelringen är upplåst och försök sedan uppdatera igen.";
 "Could not start codex login" = "Kunde inte starta codex login";
 "Could not switch system account" = "Kunde inte byta systemkonto";
 "Credits" = "Krediter";
@@ -177,6 +178,7 @@
 "Individual credits" = "Individuella krediter";
 "Workspace" = "Arbetsyta";
 "Credits history" = "Kredithistorik";
+"Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser." = "Sessionen i Cursor-appen har gått ut — öppna Cursor för att logga in igen eller logga in på cursor.com i webbläsaren.";
 "Cursor login failed" = "Cursor-inloggning misslyckades";
 "Custom" = "Anpassat";
 "Custom Path" = "Anpassad sökväg";
@@ -620,7 +622,6 @@
 
 /* Display Pane */
 "menu_bar_style_title" = "Menyradsstil";
-"menu_bar_style_subtitle" = "Hur menyradsobjektet visas.";
 "menu_bar_inactive_display_contrast_title" = "Förbättra synligheten på inaktiva skärmar";
 "menu_bar_inactive_display_contrast_subtitle" = "Använder kontrastrik rendering så att ikonen och mätvärdet förblir läsbara på andra skärmar.";
 "menu_bar_style_critters" = "Figurer";
@@ -734,6 +735,8 @@
 "acknowledgements_authors" = "Upphovspersoner";
 "acknowledgements_license" = "Licens";
 "check_updates_auto" = "Sök efter uppdateringar automatiskt";
+"install_updates_auto" = "Hämta och installera uppdateringar automatiskt";
+"install_updates_auto_subtitle" = "När det är av tillfrågas du innan en ny version installeras.";
 "update_channel" = "Uppdateringskanal";
 "check_for_updates" = "Sök efter uppdateringar…";
 "updates_unavailable" = "Uppdateringar är inte tillgängliga i det här bygget.";
@@ -1091,6 +1094,7 @@
 "Kiro menu bar value" = "Kiro-värde i menyraden";
 "CodexBar could not read managed account storage. Recover the store before adding another account." = "CodexBar kunde inte läsa hanterad kontolagring. Återställ lagringen innan du lägger till ett konto till.";
 "Using CLI fallback" = "Använder CLI-reserv";
+"%@ is unavailable. Edit the widget to choose a provider." = "%@ är inte tillgänglig. Redigera widgeten för att välja en leverantör.";
 "%@ web API access is disabled." = "%@-åtkomst till webb-API är inaktiverad.";
 "tokens" = "token";
 "%@ / %@ (%@ remaining)" = "%@ / %@ (%@ kvar)";
@@ -1203,7 +1207,6 @@
 "Open T3 Chat Settings" = "Öppna T3 Chat-inställningar";
 "after next regen" = "efter nästa regenerering";
 "%.0f%% used" = "%.0f%% använt";
-"claude /login exited with status %d." = "claude /login avslutades med status %d.";
 "%d days of cost data" = "%d dagar med kostnadsdata";
 "Open legacy provider docs" = "Öppna äldre leverantörsdokumentation";
 "Secret access key" = "Hemlig åtkomstnyckel";
@@ -1292,7 +1295,8 @@
 "CodexBar could not update managed account storage." = "CodexBar kunde inte uppdatera hanterad kontolagring.";
 "Clear" = "Rensa";
 "No matching providers" = "Inga matchande leverantörer";
-"Search providers" = "Sök leverantörer";
+"No matching settings or providers" = "Inga matchande inställningar eller leverantörer";
+"Search settings" = "Sök i inställningar";
 
 "language_vietnamese" = "Vietnamesiska";
 "language_arabic" = "العربية";
@@ -1343,11 +1347,8 @@
 "Share Stats…" = "Dela statistik…";
 "Stats copied" = "Statistiken kopierades";
 "DeepSeek this month token usage trend" = "Trend för DeepSeek-tokenanvändning den här månaden";
-"Chrome profile" = "Chrome-profil";
 "Choose which signed-in DeepSeek Platform session supplies detailed usage." = "Välj vilken inloggad DeepSeek Platform-session som ska ge detaljerad användning.";
 "Detailed usage unavailable." = "Detaljerad användning är inte tillgänglig.";
-"Sign in to DeepSeek Platform in Chrome for detailed usage." = "Logga in på DeepSeek Platform i Chrome för detaljerad användning.";
-"Select a DeepSeek Chrome profile in Settings." = "Välj en DeepSeek Chrome-profil i Inställningar.";
 "Select profile…" = "Välj profil…";
 
 "%@: %@" = "%@: %@";
@@ -1409,6 +1410,7 @@
 /* Menu bar layout editor */
 "menu_bar_layout_title" = "Layout";
 "menu_bar_layout_footer" = "Dra brickor för att ordna menyraden. Klicka på en bricka för att lägga till den; markera en placerad bricka och tryck Delete för att ta bort den.";
+"menu_bar_layout_footer_requires_icon_and_percent" = "Layouten gäller endast för menyradsstilen ”%@”. Välj den stilen ovan för att redigera den.";
 "menu_bar_layout_group_identity" = "Identitet";
 "menu_bar_layout_group_usage" = "Användning";
 "menu_bar_layout_group_time" = "Tid";
@@ -1579,7 +1581,7 @@
 "icloud_sync_phase_idle" = "Idle";
 "mobile_section_dev_test" = "DEV — iOS Push Test";
 "icloud_sync_phase_provider_upload" = "Provider upload";
-"mobile_toggle_mock_subtitle" = "Skickar 121 stabila testsnapshots för 111 leverantörs-ID:n vid varje synkronisering, inklusive flera konton, sub2api, Wayfinder och reservfall för okända leverantörer. Testadresser använder toppdomänen `.test`, så iPhone visar ett MOCK-märke. När detta stängs av kan CloudKit ta bort testposterna inom ungefär en synkroniseringscykel. Av som standard.";
+"mobile_toggle_mock_subtitle" = "Skickar 125 stabila testsnapshots för 115 leverantörs-ID:n vid varje synkronisering, inklusive flera konton, sub2api, Wayfinder och reservfall för okända leverantörer. Testadresser använder toppdomänen `.test`, så iPhone visar ett MOCK-märke. När detta stängs av kan CloudKit ta bort testposterna inom ungefär en synkroniseringscykel. Av som standard.";
 "mobile_dev_depleted" = "Depleted";
 "mobile_toggle_sync_subtitle" = "Pushes usage data to iCloud so the iOS companion app can display it.";
 "mobile_toggle_push_subtitle" = "When a session quota is depleted or restored, send a visible alert push to the iOS companion app via iCloud. This is independent of Mac local notifications — you can keep Mac quiet but still get alerts on your iPhone.";
@@ -1640,7 +1642,7 @@
 "7-day usage" = "7-dagarsanvändning";
 "Total usage" = "Total användning";
 "claude_oauth_keychain_access_disabled" = "Åtkomst till Keychain är inaktiverad, så CodexBar kan inte läsa Claudes inloggningsuppgifter.";
-"claude_oauth_keychain_access_revoked" = "Åtkomsten till Claudes nyckelring återkallades när Claude Code roterade token. Klicka på Uppdatera för att ge åtkomst igen, eller byt Claudes användningskälla till CLI/Web.";
+"claude_oauth_keychain_access_revoked" = "Claudes OAuth-inloggningsuppgifter är för närvarande inte tillgängliga för CodexBar. Klicka på Uppdatera för att försöka få åtkomst igen, eller byt Claudes användningskälla till CLI/Web.";
 "claude_showing_last_known_usage" = "Visar senast kända användning, registrerad %@.";
 "claude_limited_usage_detail" = "Begränsade användningsdetaljer";
 /* Spend dashboard cost analysis */
@@ -1828,7 +1830,7 @@
 "Automatic imports longcat.chat cookies from your browser." = "Automatisk import av longcat.chat cookies från din webbläsare.";
 "Automatically imports browser cookies for budget extras." = "Importerar automatiskt webbläsaren cookies för budgettillägg.";
 "Automatically imports browser cookies for github.com budget extras." = "Importerar automatiskt webbläsaren cookies för github.com budgettillägg.";
-"Automatically imports the app.devin.ai session from Chromium browsers." = "Importerar automatiskt app.devin.ai-sessionen från Chromium-webbläsare.";
+"Automatically imports the app.devin.ai session from the Devin app or Chromium browsers." = "Importerar automatiskt app.devin.ai-sessionen från Devin-appen eller Chromium-webbläsare.";
 "Automatically imports the browser session cookie." = "Importerar automatiskt webbläsarsessionen cookie.";
 "Automatically signs in using your ZoomMate session cookies from Chrome." = "Loggar in automatiskt med din ZoomMate-session cookies från Chrome.";
 "BY USAGE" = "Rangordnat efter användning";
@@ -1883,6 +1885,7 @@
 "Details for %@" = "Detaljer för %@";
 "EST. %@" = "Uppskattad %@";
 "Enable Antigravity provider" = "Aktivera Antigravity-leverantör";
+"Enable a provider in CodexBar → Settings → Providers." = "Aktivera en leverantör i CodexBar → Inställningar → Leverantörer.";
 "Enable account widgets in CodexBar → Settings → Menu → Widgets. Then edit this widget to choose an account." = "Aktivera kontowidgetar i CodexBar → Inställningar → Meny → Widgets. Redigera sedan denna widget för att välja ett konto.";
 "Error: %@" = "Fel: %@";
 "Examples: alt+cmd+2, shift+right. Refresh (cmd+r), Settings (cmd+,) and Quit (cmd+q) are reserved." = "Exempel: alt+cmd+2, shift+right. Uppdatera (cmd+r), Inställningar (cmd+,) och Avsluta (cmd+q) är reserverade.";
@@ -2097,10 +2100,7 @@
 "Top models:" = "Toppmodeller:";
 "Two quota burn-down charts in one tile." = "Två Kvot nedbränningsdiagram i en bricka.";
 "Usage & spend come from your console.groq.com browser session automatically. An API key is optional and only adds Enterprise Prometheus metrics." = "Användning och utgifter kommer automatiskt från din console.groq.com webbläsarsession. En API-nyckel är valfri och lägger endast till Enterprise Prometheus Mått.";
-"Usage data appears after a refresh." = "Användningsdata visas efter en uppdatering.";
-"Usage data will appear once the app refreshes." = "Användningsdata visas när appen uppdateras.";
 "Usage history chart with recent totals." = "Användningshistorikdiagram med senaste summor.";
-"Usage history will appear after a refresh." = "Användningshistorik kommer att visas efter en uppdatering.";
 "Usage limit" = "Användningsgräns";
 "Usage limits and reset countdowns for one saved account." = "Användningsgränser och återställ nedräkningar för ett sparat konto.";
 "Usage widget with a provider switcher." = "Användningswidget med en leverantörsväxlare.";
@@ -2198,6 +2198,8 @@
 "Poe usage history is unavailable." = "Användningshistoriken för Poe är inte tillgänglig.";
 "Stored in ~/.codexbar/config.json. Get your key from poe.com/api/keys." = "Lagrat i ~/.codexbar/config.json. Få din nyckel från poe.com/api/keys.";
 "Billing" = "Fakturering";
+"Invoice billing" = "Fakturabetalning";
+"Prepaid" = "Förbetalt";
 "Rate limit" = "Gräns för anropsfrekvens";
 "Billing and rate-limit data from the v0 Platform API" = "Faktureringsdata och gränser för anropsfrekvens från v0-plattformens API";
 "v0 cost history is not available via the Platform API." = "v0 kostnadshistorik är inte tillgänglig via plattformen API.";
@@ -2444,6 +2446,7 @@
 "Core Monthly" = "Core Monthly";
 "Bobcoin usage" = "Bobcoin användning";
 "Code 7-day" = "Kod 7-dagars Kvot";
+"Other features" = "Övriga funktioner";
 "Quota services" = "Kvot tjänster";
 "Billing history" = "Faktureringshistorik";
 "Renews" = "Förnyar";
@@ -2549,7 +2552,7 @@
 "spend_performance_cache_help" = "Cachade indata dividerade med totala indata för de samtalsturer som kan räknas med. Viktat efter indatatoken, med mätningarnas täckning angiven.";
 "spend_performance_metric_help" = "Om dessa observationer";
 "merged_icon_source_title" = "Källa för kombinerad ikon";
-"merged_icon_source_subtitle" = "Välj vilken leverantör den hopfällda kombinerade ikonen visar.";
+"merged_icon_source_subtitle" = "”Högsta användning” jämför endast kvoter. Använd ”Aktuellt val” för leverantörer utan kvoter.";
 "merged_icon_source_current_selection" = "Aktuellt val";
 "merged_icon_source_highest_usage" = "Högsta användning";
 "merged_icon_source_frontmost_app" = "Leverantörsapp i förgrunden";
@@ -2653,7 +2656,6 @@
 "Also restores the provider order in the menu bar. Can be undone." = "Återställer även leverantörsordningen i menyraden. Kan ångras.";
 "Local Codex details; excluded from combined totals." = "Lokala Codex-detaljer; ingår inte i de sammanlagda totalerna.";
 
-"Auto uses an API key when configured, otherwise browser cookies." = "Auto uses an API key when configured, otherwise browser cookies.";
 "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY." = "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY.";
 /* OpenAI organization rate limits and live usage */
 "%@ tokens · %@ requests" = "%@ token · %@ förfrågningar";
@@ -2785,3 +2787,173 @@
 "Leave blank to keep the saved credential." = "Lämna tomt för att behålla de sparade inloggningsuppgifterna.";
 
 "No personal budget configured" = "Ingen personlig budget har konfigurerats";
+
+"monthly_daily_target_format" = "≈ %@ / dag för att räcka till återställningen";
+
+"Trae CN" = "Trae CN";
+"Show Trae CN usage" = "Visa Trae CN-användning";
+"Sign in to Trae CN at trae.cn, then refresh CodexBar." = "Logga in på Trae CN på trae.cn och uppdatera sedan CodexBar.";
+"Trae CN usage response format changed." = "Formatet på användningssvaret från Trae CN har ändrats.";
+"Trae CN request failed. Try refreshing later." = "Trae CN-förfrågan misslyckades. Försök uppdatera senare.";
+"Use --provider copilot." = "Använd --provider copilot.";
+"Config changed during login. Please try again." = "Konfigurationen ändrades under inloggningen. Försök igen.";
+
+// Session usage browser
+"Search sessions" = "Sök sessioner";
+"No matching sessions" = "Inga matchande sessioner";
+"Select a session" = "Välj en session";
+"Cached input is included in input; reasoning is included in output." = "Cachelagrad indata ingår i indata; resonemangstoken ingår i utdata.";
+"Recent activity" = "Senaste aktivitet";
+"Sort by" = "Sortera efter";
+"Ascending" = "Stigande";
+"Descending" = "Fallande";
+"Each turn includes its recorded model calls within this period. Messages sharing a turn cannot be priced separately." = "Varje tur innehåller modellförfrågningar som registrerats under perioden. Meddelanden i samma tur kan inte prissättas separat.";
+"No turn-level usage records are available." = "Inga användningsdata per tur finns tillgängliga.";
+"Unattributed usage" = "Ej tilldelad användning";
+"Turn %d" = "Tur %d";
+"Model requests" = "Modellförfrågningar";
+"Tool activity has no separate recorded token or monetary cost." = "Inga separata token- eller penningkostnader registreras för verktygsanrop.";
+"Request %d" = "Förfrågan %d";
+
+"Request details exceed the limit." = "Förfrågningsdetaljerna överskrider gränsen.";
+
+"Request details are unavailable. Refresh usage and try again." = "Förfrågningsdetaljerna är inte tillgängliga. Uppdatera användningen och försök igen.";
+"Primary" = "Primärt";
+"Secondary" = "Sekundärt";
+"Tertiary" = "Tertiärt";
+
+/* Chatbox AI */
+"Chatbox AI" = "Chatbox AI";
+"Show Chatbox AI usage" = "Visa Chatbox AI-användning";
+"Chatbox AI license key is invalid. Update it in Settings." = "Licensnyckeln för Chatbox AI är ogiltig. Uppdatera den i Inställningar.";
+"Chatbox AI denied access. Check your license." = "Chatbox AI nekade åtkomst. Kontrollera din licens.";
+"Chatbox AI is rate limiting requests. Try again later." = "Chatbox AI begränsar antalet förfrågningar. Försök igen senare.";
+"Chatbox AI request failed. Try refreshing later." = "Chatbox AI-förfrågan misslyckades. Försök uppdatera senare.";
+"Chatbox AI returned an unrecognized response. Update CodexBar and try again." = "Chatbox AI returnerade ett okänt svar. Uppdatera CodexBar och försök igen.";
+
+/* abliteration.ai */
+"abliteration.ai" = "abliteration.ai";
+"Show abliteration.ai usage" = "Visa abliteration.ai-användning";
+"abliteration.ai is rate limiting requests. Try again later." = "abliteration.ai begränsar antalet förfrågningar. Försök igen senare.";
+"abliteration.ai request failed. Try refreshing later." = "abliteration.ai-förfrågan misslyckades. Försök uppdatera senare.";
+"abliteration.ai returned an unrecognized response. Update CodexBar and try again." = "abliteration.ai returnerade ett okänt svar. Uppdatera CodexBar och försök igen.";
+"Check your API key in Settings." = "Kontrollera din API-nyckel i Inställningar.";
+"Kimi Code" = "Kimi Code";
+
+"OpenCode local history" = "Lokal OpenCode-historik";
+
+"Show this Mac's recorded OpenCode usage in Codex history. Off by default; scoped or alternate CODEX_HOME locations always stay excluded." = "Visar OpenCode-användningen som registrerats på den här Mac-datorn i Codex-historiken. Avstängt som standard; CODEX_HOME-platser med begränsad omfattning eller alternativa platser förblir alltid undantagna.";
+"Auto uses the active saved session, otherwise an API key or browser cookies." = "Automatiskt använder den aktiva sparade sessionen, annars en API-nyckel eller webbläsarcookies.";
+"Store multiple Command Code subscription sessions." = "Spara flera prenumerationssessioner för Command Code.";
+
+"codex_reset_credit_expiry_notifications_title" = "Codex-återställningskrediter löper ut";
+
+"codex_reset_credit_expiry_notifications_subtitle" = "Lägger till påminnelser när användningen uppdateras, 1 dag och 1 timme före utgången.";
+/* OpenDesign */
+"OpenDesign" = "OpenDesign";
+"Show OpenDesign usage" = "Visa OpenDesign-användning";
+"Sign in to OpenDesign, then refresh CodexBar." = "Logga in på OpenDesign och uppdatera sedan CodexBar.";
+"OpenDesign usage response format changed." = "Formatet på användningssvaret från OpenDesign har ändrats.";
+"OpenDesign billing access was denied." = "Åtkomst till OpenDesigns faktureringsuppgifter nekades.";
+"OpenDesign request failed. Try again later." = "Förfrågan till OpenDesign misslyckades. Försök igen senare.";
+"OpenDesign subscription usage is unavailable for this workspace." = "OpenDesign-abonnemangets användning är inte tillgänglig för den här arbetsytan.";
+"upcoming_reset_notifications_title" = "Varningar för kommande återställning";
+"upcoming_reset_notifications_subtitle" = "Varnar för Codex innan veckogränsen återställs medan kvoten fortfarande är delvis oanvänd.";
+"upcoming_reset_notification_title" = "Gräns för %1$@ återställs snart (%2$@)";
+"upcoming_reset_notification_body" = "%1$@ av kvoten används fortfarande inte. Den återställs om %2$@ och oanvänd kvot går förlorad.";
+"upcoming_reset_notification_body_with_account" = "Konto %1$@. %2$@ av kvoten används fortfarande inte. Den återställs om %3$@ och oanvänd kvot går förlorad.";
+"Sign in to DeepSeek Platform in a Chromium-based browser for detailed usage." = "Logga in på DeepSeek Platform i en Chromium-baserad webbläsare för detaljerad användning.";
+"Select a DeepSeek browser profile in Settings." = "Välj en DeepSeek-webbläsarprofil i Inställningar.";
+"menu_bar_layout_token_separator_glyph_accessibility" = "Avgränsare %@";
+"menu_bar_layout_separator_pipe" = "Lodrätt streck";
+"menu_bar_layout_separator_slash" = "Snedstreck";
+"menu_bar_layout_separator_hyphen" = "Bindestreck";
+"menu_bar_layout_separator_bullet" = "Punkt";
+"menu_bar_layout_separator_diamond" = "Fylld romb";
+"menu_bar_layout_separator_hollowDiamond" = "Ofylld romb";
+"menu_bar_layout_separator_tilde" = "Tilde";
+"menu_bar_layout_separator_doubleBar" = "Dubbelt lodrätt streck";
+"Rename" = "Byt namn";
+"Rename account" = "Byt namn på konto";
+"Account name" = "Kontonamn";
+"Leave blank to use the default name." = "Lämna tomt för att använda standardnamnet.";
+"Rewards" = "Belöningar";
+"Reward expiry" = "Belöningarnas utgångsdatum";
+"China (CNY) is the default. International accounts use https://api.siliconflow.com (USD)." = "Kina (CNY) är standard. Internationella konton använder https://api.siliconflow.com (USD).";
+"https://api.siliconflow.cn" = "https://api.siliconflow.cn";
+"SiliconFlow API origin must be https://api.siliconflow.cn or https://api.siliconflow.com." = "SiliconFlows API-ursprung måste vara https://api.siliconflow.cn eller https://api.siliconflow.com.";
+"SiliconFlow refused the balance query. Check the balance in the SiliconFlow console." = "SiliconFlow nekade saldoförfrågan. Kontrollera saldot i SiliconFlow-konsolen.";
+
+"SiliconFlow" = "SiliconFlow";
+"Show SiliconFlow usage" = "Visa SiliconFlow-användning";
+"SiliconFlow is rate limiting requests. Try again later." = "SiliconFlow begränsar antalet förfrågningar. Försök igen senare.";
+"SiliconFlow request failed. Try refreshing later." = "SiliconFlow-förfrågan misslyckades. Försök uppdatera senare.";
+"SiliconFlow returned an unrecognized response. Update CodexBar and try again." = "SiliconFlow returnerade ett okänt svar. Uppdatera CodexBar och försök igen.";
+"Sign in to cloud.siliconflow.cn in your browser, then refresh CodexBar." = "Logga in på cloud.siliconflow.cn i webbläsaren och uppdatera sedan CodexBar.";
+"The SiliconFlow China balance API was retired. Switch SiliconFlow to Web and sign in to cloud.siliconflow.cn." = "SiliconFlows saldo-API för Kina har avvecklats. Ställ in källan för SiliconFlow på Webb och logga in på cloud.siliconflow.cn.";
+"SiliconFlow denied access to the console balance (HTTP 403). Open cloud.siliconflow.cn, check that this account can view billing, then refresh." = "SiliconFlow nekade åtkomst till konsolsaldot (HTTP 403). Öppna cloud.siliconflow.cn, kontrollera att kontot kan se fakturering och uppdatera sedan.";
+"Claude Platform session validated and saved." = "Claude Platform-sessionen har validerats och sparats.";
+"Use %@ or %@." = "Använd %@ eller %@.";
+"Sign in at %@. Supply its Cookie header containing sessionKey privately to %@. Then run %@." = "Logga in på %@. Skicka Cookie-headern med sessionKey privat till %@. Kör sedan %@.";
+"Read cookie header from stdin" = "Läs cookie-header från stdin";
+"User-Agent" = "User-Agent";
+"Optional. Paste the User-Agent value from the same request as the Cookie." = "Valfritt. Klistra in User-Agent-värdet från samma begäran som Cookie-huvudet.";
+"Paste the WorkBuddy User-Agent as a single request header value." = "Klistra in WorkBuddys User-Agent som ett enda värde för förfrågningshuvudet.";
+"TypeSafe billing overview could not be read. Open https://console.typesafe.ai/billing to check access; if the page opens, report the integration failure." = "Det gick inte att läsa TypeSafes faktureringsöversikt. Öppna https://console.typesafe.ai/billing för att kontrollera åtkomsten. Om sidan öppnas, rapportera integrationsfelet.";
+"No TypeSafe session cookies found. Sign in at console.typesafe.ai/billing or paste a Cookie header." = "Inga sessionskakor för TypeSafe hittades. Logga in på console.typesafe.ai/billing eller klistra in ett Cookie-huvud.";
+
+"Tripo" = "Tripo";
+"Show Tripo usage" = "Visa Tripo-användning";
+"Tripo is rate limiting requests. Try again later." = "Tripo begränsar antalet förfrågningar. Försök igen senare.";
+"Tripo request failed. Try refreshing later." = "Tripo-förfrågan misslyckades. Försök uppdatera senare.";
+"Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo returnerade ett okänt svar. Uppdatera CodexBar och försök igen.";
+
+/* Provider setup guidance. */
+"Authorize GitHub's device code to save a Copilot token account." = "Godkänn GitHubs enhetskod för att spara ett Copilot-tokenkonto.";
+"Supply a GitHub token accepted by the Copilot usage API." = "Ange en GitHub-token som accepteras av Copilots användnings-API.";
+"Optional, best-effort budgets for public github.com only. Enable Budget extras in the macOS app; the browser session must match the token account. Quota usage does not need cookies." = "Valfria budgetar utan garanti, endast för offentliga github.com. Aktivera budgettillägg i macOS-appen; webbläsarsessionen måste matcha tokenkontot. Kvoter kräver inga kakor.";
+"In the macOS app, select manual cookie source and supply the matching GitHub Cookie header." = "Välj manuell kakkälla i macOS-appen och ange motsvarande GitHub-Cookie-header.";
+"Sign in to GitHub in a supported browser and select automatic cookie import in the macOS app." = "Logga in på GitHub i en webbläsare som stöds och välj automatisk kakimport i macOS-appen.";
+"Use an organization Admin API key for organization costs and usage. Project/service-account keys cannot read those endpoints." = "Använd en Admin-API-nyckel för organisationens kostnader och användning. Projekt- och tjänstekontonycklar kan inte läsa dessa slutpunkter.";
+"A normal API key supports only best-effort legacy balance fallback, not organization usage. Configured keys with project scoping do not use that fallback." = "En vanlig API-nyckel stöder endast äldre saldo som reservlösning utan garanti, inte organisationsanvändning. Konfigurerade nycklar med projektavgränsning använder inte denna reservlösning.";
+"Supply a key, HTTPS resource endpoint, and deployment name. API version is optional. A usage refresh sends a potentially billable validation request, not a usage-history query." = "Ange en nyckel, HTTPS-resursslutpunkt och distributionsnamn. API-version är valfri. Uppdatering skickar en potentiellt debiterbar valideringsbegäran, inte en fråga om användningshistorik.";
+"Mistral session expired or invalid." = "Mistral-sessionen har gått ut eller är ogiltig.";
+"The command reads a piped API key and saves it as a standalone key. A selected API token account overrides the standalone key." = "Kommandot läser en API-nyckel som skickas via en pipe och sparar den som en fristående nyckel. Ett valt API-tokenkonto har företräde framför den fristående nyckeln.";
+"Use an API key with user_read permission for subscription usage. The command saves a standalone key; a selected API key account takes priority." = "Använd en API-nyckel med behörigheten user_read för att visa abonnemangsanvändningen. Kommandot sparar en separat nyckel; det valda API-nyckelkontot har företräde.";
+"Web" = "Webb";
+"Credits per million tokens" = "Krediter per miljon token";
+"Paused during grace period" = "Pausad under anståndsperioden";
+"Google Developer Program exposes the current monthly Cloud credit, not local token cost history." = "Google Developer Program visar den aktuella månatliga Cloud-krediten, inte den lokala tokenkostnadshistoriken.";
+"Paste a me.developers.google.com Cookie header from a signed-in Google account." = "Klistra in en Cookie-rubrik från me.developers.google.com för ett inloggat Google-konto.";
+"Billing account" = "Faktureringskonto";
+"Granted" = "Beviljat";
+"Not applied" = "Inte tillämpat";
+"%@ of %@ left" = "%@ av %@ kvar";
+"No Cloud credit found. Check your Google Developer Program benefits." = "Ingen Cloud-kredit hittades. Kontrollera dina förmåner i Google Developer Program.";
+"Google Developer Program" = "Google Developer Program";
+"Browser session" = "Webbläsarsession";
+"Google Developer Program is rate limiting requests. Try again later." = "Google Developer Program begränsar antalet förfrågningar. Försök igen senare.";
+"Google Developer Program request failed. Try refreshing later." = "Google Developer Program-förfrågan misslyckades. Försök uppdatera senare.";
+"Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program returnerade ett okänt svar. Uppdatera CodexBar och försök igen.";
+"Google session expired or invalid." = "Google-sessionen har gått ut eller är ogiltig.";
+"No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "Inga sessionskakor för Google Developer Program hittades. Logga in på me.developers.google.com/benefits eller klistra in ett Cookie-huvud.";
+
+"Enterprise" = "Enterprise";
+"Personal credits" = "Personliga krediter";
+"Standard remaining" = "Standard kvar";
+"Select remaining" = "Select kvar";
+"Remaining credits" = "Återstående krediter";
+"Notion Credits" = "Notion-krediter";
+"Notion did not provide usable personal AI allowances for this workspace. Check AI usage for the selected workspace in Notion, then refresh CodexBar again." = "Notion tillhandahöll inga användbara personliga AI-kvoter för den här arbetsytan. Kontrollera AI-användningen för den valda arbetsytan i Notion och uppdatera sedan CodexBar igen.";
+"Select" = "Select";
+"TrustedRouter" = "TrustedRouter";
+"Show TrustedRouter usage" = "Visa TrustedRouter-användning";
+"TrustedRouter is rate limiting requests. Try again later." = "TrustedRouter begränsar antalet förfrågningar. Försök igen senare.";
+"TrustedRouter request failed. Try refreshing later." = "TrustedRouter-förfrågan misslyckades. Försök uppdatera senare.";
+"TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter returnerade ett okänt svar. Uppdatera CodexBar och försök igen.";
+"MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo returnerade ett okänt svar. Uppdatera CodexBar och försök igen.";
+"China mainland" = "Fastlandskina";
+"Singapore" = "Singapore";
+"MiMo is rate limiting requests. Try again later." = "MiMo begränsar antalet förfrågningar. Försök igen senare.";
+"MiMo request failed. Try refreshing later." = "MiMo-förfrågan misslyckades. Försök uppdatera senare.";
+"Skip cost refresh" = "Hoppa över kostnadsuppdatering";

@@ -1,0 +1,488 @@
+import AppKit
+import CodexBarCore
+import SwiftUI
+
+/// System Settings-style sidebar: fixed app panes on top, one row per provider below.
+@MainActor
+struct SettingsSidebarView: View {
+    @Bindable var settings: SettingsStore
+    @Bindable var store: UsageStore
+    @Binding var selection: SettingsPane
+    var onSelectAbout: () -> Void = {}
+    var showsSortToolbar = true
+    @State private var searchText = ""
+    @Environment(\.undoManager) private var undoManager
+
+    var body: some View {
+        if #available(macOS 26.0, *) {
+            self.content
+                .searchable(text: self.$searchText, placement: .sidebar, prompt: L("Search settings"))
+                .toolbar {
+                    SettingsSidebarSortToolbar(
+                        isOn: self.$settings.providersSortedAlphabetically,
+                        enabledOnly: self.$settings.providersEnabledOnly,
+                        canRestore: self.settings.canRestoreDefaultProviderOrder,
+                        onRestore: self.restoreProviderOrder)
+                        .hidden(!self.showsSortToolbar)
+                }
+        } else {
+            VStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    SettingsSidebarSearchField(searchText: self.$searchText)
+                    SettingsSidebarSortToggle(
+                        isOn: self.$settings.providersSortedAlphabetically,
+                        enabledOnly: self.$settings.providersEnabledOnly,
+                        canRestore: self.settings.canRestoreDefaultProviderOrder,
+                        onRestore: self.restoreProviderOrder)
+                }
+                .padding(.horizontal, 8)
+                .padding(.top, 16)
+                .padding(.bottom, 8)
+
+                self.content
+            }
+            .padding(.horizontal, 8)
+        }
+    }
+
+    private var content: some View {
+        VStack(spacing: 0) {
+            List(selection: Binding(self.$selection)) {
+                self.appPanesSection
+                self.providersSection
+            }
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+
+            if self.settings.canUndoProviderOrderChange, let undoID = self.settings.providerOrderUndo?.id {
+                // A new reorder gets a fresh banner identity, so its fade timer restarts.
+                SettingsSidebarProviderOrderBanner {
+                    self.settings.undoProviderOrderChange()
+                }
+                .id(undoID)
+            }
+        }
+    }
+
+    private static let appPanes: [SettingsSidebarAppPane] = [
+        SettingsSidebarAppPane(pane: .general, systemImage: "gearshape.fill", color: .gray),
+        SettingsSidebarAppPane(pane: .iCloudSync, systemImage: "icloud.fill", color: .blue),
+        SettingsSidebarAppPane(pane: .usageSpend, systemImage: "chart.bar.fill", color: .green),
+        SettingsSidebarAppPane(pane: .notifications, systemImage: "bell.badge.fill", color: .red),
+        SettingsSidebarAppPane(pane: .menuBar, systemImage: "menubar.rectangle", color: .blue),
+        SettingsSidebarAppPane(pane: .menu, systemImage: "filemenu.and.selection", color: .teal),
+        SettingsSidebarAppPane(pane: .advanced, systemImage: "slider.horizontal.3", color: .purple),
+        SettingsSidebarAppPane(pane: .mobile, systemImage: "iphone", color: .indigo),
+        SettingsSidebarAppPane(pane: .hooks, systemImage: "bolt.horizontal.circle.fill", color: .orange),
+        SettingsSidebarAppPane(pane: .plugins, systemImage: "puzzlepiece.extension.fill", color: .indigo),
+        SettingsSidebarAppPane(pane: .about, systemImage: "info.circle.fill", color: .green),
+        SettingsSidebarAppPane(pane: .debug, systemImage: "ladybug.fill", color: .red),
+    ]
+
+    private var availableAppPanes: [SettingsSidebarAppPane] {
+        Self.appPanes.filter { $0.pane != .debug || self.settings.debugMenuEnabled }
+    }
+
+    private var filteredAppPanes: [SettingsSidebarAppPane] {
+        let matching = Set(SettingsSearch.filteredPanes(self.availableAppPanes.map(\.pane), query: self.searchText))
+        return self.availableAppPanes.filter { matching.contains($0.pane) }
+    }
+
+    private var appPanesSection: some View {
+        Section {
+            ForEach(self.filteredAppPanes, id: \.pane) { item in
+                if item.pane == .about {
+                    SettingsSidebarAboutRow(onSelect: self.onSelectAbout)
+                } else {
+                    SettingsSidebarPaneRow(pane: item.pane, systemImage: item.systemImage, color: item.color)
+                }
+            }
+        }
+    }
+
+    private var providersSection: some View {
+        let visibleProviders = self.filteredProviders
+        return Section {
+            ForEach(visibleProviders, id: \.self) { provider in
+                self.providerRow(provider)
+            }
+            .onMove { fromOffsets, toOffset in
+                guard self.canReorderProviders else { return }
+                if self.settings.moveVisibleProviders(
+                    visibleProviders.map(\.instanceID), fromOffsets: fromOffsets, toOffset: toOffset)
+                {
+                    self.settings.registerProviderOrderUndo(in: self.undoManager)
+                }
+            }
+
+            if visibleProviders.isEmpty, self.filteredAppPanes.isEmpty || !self.hasSearchQuery {
+                Text(self.hasSearchQuery ? L("No matching settings or providers") : L("No matching providers"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button(L("Clear filters")) {
+                    self.searchText = ""
+                    self.settings.providersEnabledOnly = false
+                }
+                .buttonStyle(.plain)
+            }
+        } header: {
+            HStack(spacing: 4) {
+                Text(L("tab_providers"))
+                Spacer()
+                Text(String(format: L("providers_on_count"), self.enabledProviderCount))
+                    .foregroundStyle(.tertiary)
+                    .monospacedDigit()
+                    .padding(.trailing, 10)
+            }
+        }
+    }
+
+    private func providerRow(_ provider: UsageProvider) -> some View {
+        SettingsSidebarProviderRow(
+            provider: provider,
+            store: self.store,
+            isEnabled: self.enabledBinding(for: provider))
+            .tag(SettingsPane.provider(provider.instanceID))
+            .moveDisabled(!self.canReorderProviders)
+    }
+
+    private func restoreProviderOrder() {
+        if self.settings.restoreDefaultProviderOrder() { self.settings.registerProviderOrderUndo(in: self.undoManager) }
+    }
+
+    private var orderedProviders: [UsageProvider] {
+        guard self.settings.providersSortedAlphabetically else {
+            return self.settings.orderedProviders().compactMap(\.firstPartyProvider)
+        }
+        return CodexBarConfig.alphabeticalProviderOrder(enablement: { provider in
+            self.settings.isProviderEnabled(provider: provider, metadata: self.store.metadata(for: provider))
+        })
+    }
+
+    private var filteredProviders: [UsageProvider] {
+        let providers = self.orderedProviders.filter { provider in
+            !self.settings.providersEnabledOnly
+                || self.settings.isProviderEnabled(provider: provider, metadata: self.store.metadata(for: provider))
+        }
+        return ProvidersPane.filteredProviders(
+            providers,
+            query: self.searchText,
+            displayName: { self.store.metadata(for: $0).displayName })
+    }
+
+    private var enabledProviderCount: Int {
+        self.orderedProviders.count(where: { provider in
+            self.settings.isProviderEnabled(provider: provider, metadata: self.store.metadata(for: provider))
+        })
+    }
+
+    private var hasSearchQuery: Bool {
+        !self.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var canReorderProviders: Bool {
+        !self.settings.providersSortedAlphabetically && !self.settings.providersEnabledOnly && !self.hasSearchQuery
+    }
+
+    private func enabledBinding(for provider: UsageProvider) -> Binding<Bool> {
+        let meta = self.store.metadata(for: provider)
+        return Binding(
+            get: { self.settings.isProviderEnabled(provider: provider, metadata: meta) },
+            set: { newValue in
+                self.settings.setProviderEnabled(provider: provider, metadata: meta, enabled: newValue)
+            })
+    }
+}
+
+private struct SettingsSidebarAppPane: Hashable {
+    let pane: SettingsPane
+    let systemImage: String
+    let color: Color
+}
+
+@MainActor
+private struct SettingsSidebarPaneRow: View {
+    let pane: SettingsPane
+    let systemImage: String
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 8) {
+            SettingsIconChip(systemImage: self.systemImage, color: self.color)
+            Text(self.pane.title)
+        }
+        .tag(self.pane)
+    }
+}
+
+@MainActor
+private struct SettingsSidebarAboutRow: View {
+    let onSelect: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let icon = NSApplication.shared.applicationIconImage {
+                Image(nsImage: icon)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: SettingsIconChip.side, height: SettingsIconChip.side)
+                    .accessibilityHidden(true)
+            } else {
+                SettingsIconChip(systemImage: "info.circle.fill", color: .green)
+            }
+            Text(SettingsPane.about.title)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        // List selection ignores clicks on the already-selected row; this also returns a pushed subpage to About.
+        .simultaneousGesture(TapGesture().onEnded { self.onSelect() })
+        .tag(SettingsPane.about)
+    }
+}
+
+@MainActor
+struct SettingsSidebarProviderRow: View {
+    let provider: UsageProvider
+    @Bindable var store: UsageStore
+    @Binding var isEnabled: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Group {
+                if let brand = ProviderBrandIcon.image(for: self.provider) {
+                    Image(nsImage: brand)
+                        .resizable()
+                        .scaledToFit()
+                } else {
+                    Image(systemName: "circle.dotted")
+                        .resizable()
+                        .scaledToFit()
+                }
+            }
+            .frame(width: 16, height: 16)
+            .foregroundStyle(self.isEnabled ? .primary : .secondary)
+            .accessibilityHidden(true)
+
+            Text(self.store.metadata(for: self.provider).displayName)
+                .foregroundStyle(self.isEnabled ? .primary : .secondary)
+
+            Spacer(minLength: 4)
+
+            if self.store.refreshingProviders.contains(self.provider.instanceID) {
+                ProgressView()
+                    .controlSize(.mini)
+            }
+
+            if self.isEnabled, self.store.statusChecksEnabled {
+                Circle()
+                    .fill(Self.statusColor(for: self.store.status(for: self.provider)?.indicator))
+                    .frame(width: 6, height: 6)
+                    .help(Self.statusDescription(for: self.store.status(for: self.provider)?.indicator))
+                    .accessibilityHidden(true)
+            }
+        }
+        .opacity(self.isEnabled ? 1 : 0.62)
+        .contextMenu {
+            Button(self.isEnabled ? L("Disable") : L("Enable")) {
+                self.isEnabled.toggle()
+            }
+        }
+        .accessibilityLabel(self.accessibilityLabel)
+    }
+
+    private var accessibilityLabel: String {
+        Self.accessibilityLabel(
+            name: self.store.metadata(for: self.provider).displayName,
+            isEnabled: self.isEnabled,
+            statusChecksEnabled: self.store.statusChecksEnabled,
+            indicator: self.store.status(for: self.provider)?.indicator)
+    }
+
+    nonisolated static func accessibilityLabel(
+        name: String,
+        isEnabled: Bool,
+        statusChecksEnabled: Bool,
+        indicator: ProviderStatusIndicator?) -> String
+    {
+        guard isEnabled else { return "\(name) — \(L("Disabled"))" }
+        guard statusChecksEnabled else { return name }
+        return "\(name) — \(self.statusDescription(for: indicator))"
+    }
+
+    nonisolated static func statusDescription(for indicator: ProviderStatusIndicator?) -> String {
+        L("Provider service status: %@", (indicator ?? .unknown).label)
+    }
+
+    nonisolated static func statusColor(for indicator: ProviderStatusIndicator?) -> Color {
+        switch indicator ?? .unknown {
+        case .none: .green
+        case .minor: .yellow
+        case .major: .orange
+        case .critical: .red
+        case .maintenance, .unknown: .gray
+        }
+    }
+}
+
+private struct SettingsSidebarProviderOrderBanner: View {
+    private enum AccessibilityElement: Hashable {
+        case banner
+        case message
+        case undo
+    }
+
+    static let visibleDuration: Duration = .seconds(4)
+
+    let onUndo: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isVisible = true
+    @State private var isHovering = false
+    @FocusState private var isUndoFocused: Bool
+    @AccessibilityFocusState private var accessibilityFocus: AccessibilityElement?
+
+    private var isInteracting: Bool {
+        self.isHovering || self.isUndoFocused || self.accessibilityFocus != nil
+    }
+
+    var body: some View {
+        ZStack {
+            if self.isVisible {
+                HStack {
+                    Text(L("Provider order updated"))
+                        .accessibilityFocused(self.$accessibilityFocus, equals: .message)
+                    Spacer(minLength: 4)
+                    Button(L("Undo"), action: self.onUndo)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.accentColor)
+                        .focused(self.$isUndoFocused)
+                        .accessibilityFocused(self.$accessibilityFocus, equals: .undo)
+                }
+                .font(.caption)
+                .padding(8)
+                .contentShape(Rectangle())
+                .onHover { self.isHovering = $0 }
+                .accessibilityElement(children: .contain)
+                .accessibilityFocused(self.$accessibilityFocus, equals: .banner)
+                .transition(.opacity)
+            }
+        }
+        .task(id: self.isInteracting) {
+            guard !self.isInteracting else { return }
+            try? await Task.sleep(for: Self.visibleDuration)
+            guard !Task.isCancelled, !self.isInteracting else { return }
+            withAnimation(self.reduceMotion ? nil : .easeOut(duration: 0.4)) { self.isVisible = false }
+        }
+    }
+}
+
+private struct SettingsSidebarSearchField: View {
+    @Binding var searchText: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+            TextField(L("Search settings"), text: self.$searchText)
+                .textFieldStyle(.plain)
+
+            if !self.searchText.isEmpty {
+                Button {
+                    self.searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(L("Clear"))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .font(.callout)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color(nsColor: .textBackgroundColor).opacity(0.6)))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 1))
+    }
+}
+
+/// macOS 26+ sidebar toolbar group: a standard toolbar toggle (which shows its own on state) and a
+/// sorting menu, so the toolbar supplies their shared Liquid Glass.
+private struct SettingsSidebarSortToolbar: ToolbarContent {
+    @Binding var isOn: Bool
+    @Binding var enabledOnly: Bool
+    let canRestore: Bool
+    let onRestore: () -> Void
+
+    var body: some ToolbarContent {
+        ToolbarItemGroup {
+            Toggle(isOn: self.$isOn) {
+                Label(L("Sort providers alphabetically"), systemImage: "arrow.up.arrow.down")
+            }
+            .help(self.isOn
+                ? L("Sorted alphabetically (enabled first) — click to use your custom order")
+                : L("Sort providers alphabetically (enabled first)"))
+
+            Menu {
+                Toggle(L("Only show enabled providers"), isOn: self.$enabledOnly)
+                Divider()
+                Button(L("Restore default order"), action: self.onRestore)
+                    .disabled(!self.canRestore)
+                    .help(L("Also restores the provider order in the menu bar. Can be undone."))
+            } label: {
+                Label(L("Provider sorting"), systemImage: "chevron.down")
+            }
+            .menuIndicator(.hidden)
+            .help(L("Provider sorting"))
+        }
+    }
+}
+
+private struct SettingsSidebarSortToggle: View {
+    @Binding var isOn: Bool
+    @Binding var enabledOnly: Bool
+    let canRestore: Bool
+    let onRestore: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button {
+                self.isOn.toggle()
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.callout)
+                    .foregroundStyle(self.isOn ? Color.accentColor : Color.secondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(self.isOn
+                ? L("Sorted alphabetically (enabled first) — click to use your custom order")
+                : L("Sort providers alphabetically (enabled first)"))
+            .accessibilityLabel(L("Sort providers alphabetically"))
+            .accessibilityAddTraits(self.isOn ? .isSelected : [])
+
+            Menu {
+                Toggle(L("Only show enabled providers"), isOn: self.$enabledOnly)
+                Divider()
+                Button(L("Restore default order"), action: self.onRestore)
+                    .disabled(!self.canRestore)
+                    .help(L("Also restores the provider order in the menu bar. Can be undone."))
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.caption2)
+                    .foregroundStyle(self.enabledOnly ? Color.accentColor : Color.secondary)
+                    .frame(width: 14, height: 24)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help(L("Provider sorting"))
+            .accessibilityLabel(L("Provider sorting"))
+        }
+    }
+}

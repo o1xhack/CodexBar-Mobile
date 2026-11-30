@@ -1,4 +1,5 @@
 /* Thai localization for CodexBar */
+"Copilot subscription ended" = "การสมัคร Copilot สิ้นสุดแล้ว";
 
 /* iCloud Sync */
 "+ %d more" = "+ อีก %d รายการ";
@@ -151,7 +152,7 @@
 "Local token history is unavailable or incomplete." = "ประวัติโทเคนในเครื่องไม่พร้อมใช้งานหรือไม่ครบถ้วน";
 "Could not add Codex account" = "ไม่สามารถเพิ่มบัญชี Codex ได้";
 "Could not open Terminal for Gemini" = "ไม่สามารถเปิดเทอร์มินัลสําหรับ Gemini";
-"Could not start claude /login" = "ไม่สามารถเริ่ม claude /login";
+"Claude OAuth credentials read failed: CodexBar's Claude OAuth cache is temporarily unavailable in macOS Keychain. Check that the login keychain is unlocked in Keychain Access, then retry Refresh." = "อ่านข้อมูลรับรอง Claude OAuth ไม่สำเร็จ: แคช Claude OAuth ของ CodexBar ในพวงกุญแจ macOS ไม่พร้อมใช้งานชั่วคราว ตรวจสอบว่าพวงกุญแจเข้าสู่ระบบไม่ได้ล็อกอยู่ในแอปการเข้าถึงพวงกุญแจ แล้วลองรีเฟรชอีกครั้ง";
 "Could not start codex login" = "ไม่สามารถเริ่มการเข้าสู่ระบบ codex";
 "Could not switch system account" = "ไม่สามารถสลับบัญชีระบบได้";
 "Credits" = "เครดิต";
@@ -160,6 +161,7 @@
 "Individual credits" = "หน่วยกิตส่วนบุคคล";
 "Workspace" = "พื้นที่ทํางาน";
 "Credits history" = "ประวัติเครดิต";
+"Cursor app session expired — open Cursor to sign in again, or sign in to cursor.com in your browser." = "เซสชันของแอป Cursor หมดอายุแล้ว — เปิด Cursor เพื่อเข้าสู่ระบบอีกครั้ง หรือเข้าสู่ระบบที่ cursor.com ในเบราว์เซอร์ของคุณ";
 "Cursor login failed" = "การเข้าสู่ระบบ Cursor ล้มเหลว";
 "Custom" = "กําหนดเอง";
 "Custom Path" = "เส้นทางที่กําหนดเอง";
@@ -627,7 +629,6 @@
 
 /* Display Pane */
 "menu_bar_style_title" = "รูปแบบแถบเมนู";
-"menu_bar_style_subtitle" = "รูปแบบการแสดงรายการในแถบเมนู";
 "menu_bar_inactive_display_contrast_title" = "เพิ่มการมองเห็นบนจอแสดงผลที่ไม่ได้ใช้งาน";
 "menu_bar_inactive_display_contrast_subtitle" = "ใช้การแสดงผลแบบคอนทราสต์สูงเพื่อให้ไอคอนและค่าชี้วัดอ่านได้บนจออื่น";
 "menu_bar_style_critters" = "ตัวการ์ตูน";
@@ -741,6 +742,8 @@
 "acknowledgements_authors" = "ผู้เขียน";
 "acknowledgements_license" = "สัญญาอนุญาต";
 "check_updates_auto" = "ตรวจสอบการอัปเดตโดยอัตโนมัติ";
+"install_updates_auto" = "ดาวน์โหลดและติดตั้งการอัปเดตโดยอัตโนมัติ";
+"install_updates_auto_subtitle" = "เมื่อปิดไว้ ระบบจะถามคุณก่อนติดตั้งเวอร์ชันใหม่";
 "update_channel" = "อัปเดตช่อง";
 "check_for_updates" = "ตรวจสอบการอัปเดต...";
 "updates_unavailable" = "การอัปเดตไม่พร้อมใช้งานในรุ่นนี้";
@@ -1061,10 +1064,7 @@
 "Today cash" = "เงินสดวันนี้";
 "DeepSeek 30 day token usage trend" = "DeepSeek แนวโน้มการใช้โทเค็น 30 วัน";
 "Detailed usage unavailable." = "ไม่มีข้อมูลการใช้งานโดยละเอียด";
-"Sign in to DeepSeek Platform in Chrome for detailed usage." = "ลงชื่อเข้าใช้ DeepSeek Platform ใน Chrome เพื่อดูรายละเอียดการใช้งาน";
-"Select a DeepSeek Chrome profile in Settings." = "เลือกโปรไฟล์ Chrome ของ DeepSeek ในการตั้งค่า";
 "DeepSeek this month token usage trend" = "แนวโน้มการใช้โทเค็น DeepSeek เดือนนี้";
-"Chrome profile" = "โปรไฟล์ Chrome";
 "Choose which signed-in DeepSeek Platform session supplies detailed usage." = "เลือกเซสชัน DeepSeek Platform ที่ลงชื่อเข้าใช้เพื่อแสดงรายละเอียดการใช้งาน";
 "Select profile…" = "เลือกโปรไฟล์…";
 "cache-hit input" = "อินพุต cache-hit";
@@ -1239,6 +1239,7 @@
 "Password" = "รหัสผ่าน";
 "%@ authentication is disabled." = "%@ การตรวจสอบสิทธิ์ถูกปิดใช้งาน";
 "%@ cookies are disabled." = "คุกกี้ %@ ถูกปิดใช้งาน";
+"%@ is unavailable. Edit the widget to choose a provider." = "%@ ไม่พร้อมใช้งาน แก้ไขวิดเจ็ตเพื่อเลือกผู้ให้บริการ";
 "%@ web API access is disabled." = "%@ การเข้าถึง API เว็บถูกปิดใช้งาน";
 "Disable %@ dashboard cookie usage." = "ปิดใช้งานการใช้คุกกี้แดชบอร์ด %@";
 "Keychain access is disabled in Advanced, so browser cookie import is unavailable." = "การเข้าถึง Keychain ถูกปิดใช้งานในขั้นสูง ดังนั้นการนําเข้าคุกกี้ของเบราว์เซอร์จึงไม่พร้อมใช้งาน";
@@ -1304,7 +1305,6 @@
 "Windsurf session JSON bundle" = "Windsurf เซสชัน JSON บันเดิล";
 "Workspace ID" = "รหัสพื้นที่ทํางาน";
 "Your StepFun platform password. Used to login and obtain a session token." = "รหัสผ่านแพลตฟอร์ม StepFun ของคุณ ใช้เพื่อเข้าสู่ระบบและรับโทเค็นเซสชัน";
-"claude /login exited with status %d." = "Claude /login ออกจากสถานะด้วยสถานะ %d";
 "codex login exited with status %d." = "เข้าสู่ระบบ Codex ออกพร้อมกับสถานะ %d";
 "Cookie: …\n\nor paste a cURL capture from the Abacus AI dashboard" = "คุกกี้: ... \n\n หรือวางการจับภาพ cURL จากแดชบอร์ด Abacus AI";
 "Cookie: …\n\nor paste the __Secure-next-auth.session-token value" = "คุกกี้: ... \n\n หรือวางค่า __Secure-next-auth.session-token";
@@ -1312,7 +1312,8 @@
 "session_id=...\n\nor paste just the session_id value" = "session_id=... \n\n หรือวางเฉพาะค่า session_id";
 "Clear" = "ล้างค่าการค้นหา";
 "No matching providers" = "ไม่มีผู้ให้บริการที่ตรงกัน";
-"Search providers" = "ผู้ให้บริการการค้นหา";
+"No matching settings or providers" = "ไม่มีการตั้งค่าหรือผู้ให้บริการที่ตรงกัน";
+"Search settings" = "ค้นหาการตั้งค่า";
 
 "language_vietnamese" = "เวียดนาม";
 "language_indonesian" = "บาฮาซาอินโดนีเซีย";
@@ -1414,6 +1415,7 @@
 /* Menu bar layout editor */
 "menu_bar_layout_title" = "เค้าโครง";
 "menu_bar_layout_footer" = "ลากโทเค็นเพื่อจัดเรียงแถบเมนู คลิกโทเค็นเพื่อเพิ่ม เลือกโทเค็นที่วางแล้วและกด Delete เพื่อลบ";
+"menu_bar_layout_footer_requires_icon_and_percent" = "เค้าโครงใช้ได้เฉพาะกับรูปแบบแถบเมนู “%@” เท่านั้น เลือกรูปแบบนั้นด้านบนเพื่อแก้ไข";
 "menu_bar_layout_group_identity" = "ข้อมูลระบุตัวตน";
 "menu_bar_layout_group_usage" = "การใช้";
 "menu_bar_layout_group_time" = "เวลา";
@@ -1562,7 +1564,7 @@
 "mobile_sync_status_syncing" = "กำลังซิงค์…";
 "mobile_sync_status_syncing_elapsed_format" = "กำลังซิงค์ — %@ · %d วินาที";
 "mobile_sync_status_syncing_phase_format" = "กำลังซิงค์ — %@…";
-"mobile_toggle_mock_subtitle" = "ส่งสแนปช็อตจำลองที่คงที่ 121 รายการ ครอบคลุม ID ผู้ให้บริการ 111 รายการทุกครั้งที่ซิงค์ รวมถึงกรณีหลายบัญชี, sub2api, Wayfinder และการสำรองสำหรับผู้ให้บริการที่ไม่รู้จัก อีเมลจำลองใช้ TLD `.test` ดังนั้น iPhone จะแสดงป้าย MOCK เมื่อปิดตัวเลือกนี้ CloudKit จะลบระเบียนจำลองภายในประมาณหนึ่งรอบการซิงค์ ปิดอยู่โดยค่าเริ่มต้น";
+"mobile_toggle_mock_subtitle" = "ส่งสแนปช็อตจำลองที่คงที่ 125 รายการ ครอบคลุม ID ผู้ให้บริการ 115 รายการทุกครั้งที่ซิงค์ รวมถึงกรณีหลายบัญชี, sub2api, Wayfinder และการสำรองสำหรับผู้ให้บริการที่ไม่รู้จัก อีเมลจำลองใช้ TLD `.test` ดังนั้น iPhone จะแสดงป้าย MOCK เมื่อปิดตัวเลือกนี้ CloudKit จะลบระเบียนจำลองภายในประมาณหนึ่งรอบการซิงค์ ปิดอยู่โดยค่าเริ่มต้น";
 "mobile_toggle_mock_title" = "ฉีดข้อมูลผู้ให้บริการจำลอง";
 "mobile_toggle_push_subtitle" = "เมื่อโควตาเซสชันหมดหรือกลับมาใช้งานได้ ให้ส่งการแจ้งเตือนแบบ push ที่มองเห็นได้ไปยังแอป iOS ผ่าน iCloud สิ่งนี้แยกจากการแจ้งเตือนในเครื่องของ Mac — คุณสามารถปิดเสียง Mac แต่ยังรับการแจ้งเตือนบน iPhone ได้";
 "mobile_toggle_push_title" = "การแจ้งเตือน Push ไปยัง iOS";
@@ -1645,7 +1647,7 @@
 "7-day usage" = "การใช้งาน 7 วัน";
 "Total usage" = "การใช้งานทั้งหมด";
 "claude_oauth_keychain_access_disabled" = "การเข้าถึง Keychain ถูกปิดใช้งาน จึงทำให้ CodexBar ไม่สามารถอ่านข้อมูลการลงชื่อเข้าใช้ Claude ได้";
-"claude_oauth_keychain_access_revoked" = "สิทธิ์เข้าถึงพวงกุญแจ Claude ถูกเพิกถอนจากการหมุนเวียนโทเค็นของ Claude Code คลิกรีเฟรชเพื่อให้สิทธิ์อีกครั้ง หรือเปลี่ยนแหล่งที่มาการใช้งาน Claude เป็น CLI/Web";
+"claude_oauth_keychain_access_revoked" = "ขณะนี้ CodexBar ไม่สามารถเข้าถึงข้อมูลรับรอง OAuth ของ Claude ได้ คลิกรีเฟรชเพื่อลองเข้าถึงอีกครั้ง หรือเปลี่ยนแหล่งที่มาการใช้งาน Claude เป็น CLI/Web";
 "claude_showing_last_known_usage" = "กำลังแสดงการใช้งานล่าสุดที่ทราบ ซึ่งบันทึกเมื่อ %@";
 "claude_limited_usage_detail" = "รายละเอียดการใช้งานมีจำกัด";
 /* Spend dashboard cost analysis */
@@ -1833,7 +1835,7 @@
 "Automatic imports longcat.chat cookies from your browser." = "นำเข้า longcat.chat cookies จากเบราว์เซอร์ของคุณโดยอัตโนมัติ";
 "Automatically imports browser cookies for budget extras." = "นำเข้าเบราว์เซอร์ cookies โดยอัตโนมัติเพื่อเพิ่มงบประมาณ";
 "Automatically imports browser cookies for github.com budget extras." = "นำเข้าเบราว์เซอร์ cookies โดยอัตโนมัติสำหรับงบประมาณพิเศษ github.com";
-"Automatically imports the app.devin.ai session from Chromium browsers." = "นำเข้าเซสชัน app.devin.ai จากเบราว์เซอร์ Chromium โดยอัตโนมัติ";
+"Automatically imports the app.devin.ai session from the Devin app or Chromium browsers." = "นำเข้าเซสชัน app.devin.ai จากแอป Devin หรือเบราว์เซอร์ Chromium โดยอัตโนมัติ";
 "Automatically imports the browser session cookie." = "นำเข้าเซสชันเบราว์เซอร์ cookie โดยอัตโนมัติ";
 "Automatically signs in using your ZoomMate session cookies from Chrome." = "ลงชื่อเข้าใช้โดยอัตโนมัติโดยใช้เซสชัน ZoomMate ของคุณ cookies จาก Chrome";
 "BY USAGE" = "จัดอันดับตามการใช้งาน";
@@ -1888,6 +1890,7 @@
 "Details for %@" = "รายละเอียดสำหรับ %@";
 "EST. %@" = "ประมาณการ %@";
 "Enable Antigravity provider" = "เปิดใช้งานผู้ให้บริการ Antigravity";
+"Enable a provider in CodexBar → Settings → Providers." = "เปิดใช้งานผู้ให้บริการใน CodexBar → การตั้งค่า → ผู้ให้บริการ";
 "Enable account widgets in CodexBar → Settings → Menu → Widgets. Then edit this widget to choose an account." = "เปิดใช้งานวิดเจ็ตบัญชีใน CodexBar → การตั้งค่า → เมนู → วิดเจ็ต จากนั้นแก้ไขวิดเจ็ตนี้เพื่อเลือกบัญชี";
 "Error: %@" = "ข้อผิดพลาด: %@";
 "Examples: alt+cmd+2, shift+right. Refresh (cmd+r), Settings (cmd+,) and Quit (cmd+q) are reserved." = "ตัวอย่าง: alt+cmd+2, shift+right รีเฟรช (cmd+r), การตั้งค่า (cmd+,) และออก (cmd+q) สงวนไว้";
@@ -2102,10 +2105,7 @@
 "Top models:" = "รุ่นยอดนิยม:";
 "Two quota burn-down charts in one tile." = "แผนภูมิเบิร์นดาวน์ โควต้า สองแผนภูมิในไทล์เดียว";
 "Usage & spend come from your console.groq.com browser session automatically. An API key is optional and only adds Enterprise Prometheus metrics." = "การใช้งานและการใช้จ่ายมาจากเซสชันเบราว์เซอร์ console.groq.com ของคุณโดยอัตโนมัติ คีย์ API เป็นทางเลือก และเพิ่มเฉพาะ Enterprise Prometheus เมตริก เท่านั้น";
-"Usage data appears after a refresh." = "ข้อมูลการใช้งานจะปรากฏขึ้นหลังจากการรีเฟรช";
-"Usage data will appear once the app refreshes." = "ข้อมูลการใช้งานจะปรากฏขึ้นเมื่อแอปรีเฟรช";
 "Usage history chart with recent totals." = "แผนภูมิประวัติการใช้งานพร้อมผลรวมล่าสุด";
-"Usage history will appear after a refresh." = "ประวัติการใช้งานจะปรากฏขึ้นหลังจากการรีเฟรช";
 "Usage limit" = "ขีดจำกัดการใช้งาน";
 "Usage limits and reset countdowns for one saved account." = "ขีดจำกัดการใช้งานและรีเซ็ตการนับถอยหลังสำหรับบัญชีที่บันทึกไว้หนึ่งบัญชี";
 "Usage widget with a provider switcher." = "วิดเจ็ตการใช้งานพร้อมตัวสลับผู้ให้บริการ";
@@ -2203,6 +2203,8 @@
 "Poe usage history is unavailable." = "ประวัติการใช้งาน Poe ไม่พร้อมใช้งาน";
 "Stored in ~/.codexbar/config.json. Get your key from poe.com/api/keys." = "เก็บไว้ใน ~/.codexbar/config.json รับรหัสของคุณจาก poe.com/api/keys";
 "Billing" = "การเรียกเก็บเงิน";
+"Invoice billing" = "การชำระเงินตามใบแจ้งหนี้";
+"Prepaid" = "ชำระเงินล่วงหน้า";
 "Rate limit" = "ขีดจำกัดอัตรา";
 "Billing and rate-limit data from the v0 Platform API" = "ข้อมูลการเรียกเก็บเงินและการจำกัดอัตราจากแพลตฟอร์ม v0 API";
 "v0 cost history is not available via the Platform API." = "ไม่มีประวัติต้นทุน v0 ผ่านทางแพลตฟอร์ม API";
@@ -2449,6 +2451,7 @@
 "Core Monthly" = "หลักรายเดือน";
 "Bobcoin usage" = "การใช้งาน Bobcoin";
 "Code 7-day" = "รหัส 7 วัน โควต้า";
+"Other features" = "ฟีเจอร์อื่น ๆ";
 "Quota services" = "บริการ โควต้า";
 "Billing history" = "ประวัติการเรียกเก็บเงิน";
 "Renews" = "ต่ออายุ";
@@ -2554,7 +2557,7 @@
 "spend_performance_cache_help" = "อินพุตที่แคชไว้หารด้วยอินพุตทั้งหมดจากรอบที่เข้าเกณฑ์ ถ่วงน้ำหนักตามจำนวนโทเค็นอินพุต พร้อมแสดงความครอบคลุมของตัวอย่าง";
 "spend_performance_metric_help" = "เกี่ยวกับข้อมูลที่สังเกตได้เหล่านี้";
 "merged_icon_source_title" = "แหล่งที่มาของไอคอนรวม";
-"merged_icon_source_subtitle" = "เลือกผู้ให้บริการที่จะแสดงบนไอคอนรวมเมื่อยุบ";
+"merged_icon_source_subtitle" = "“การใช้งานสูงสุด” เปรียบเทียบเฉพาะโควตา สำหรับผู้ให้บริการที่ไม่มีโควตา ให้ใช้ “ตัวเลือกปัจจุบัน”";
 "merged_icon_source_current_selection" = "ตัวเลือกปัจจุบัน";
 "merged_icon_source_highest_usage" = "การใช้งานสูงสุด";
 "merged_icon_source_frontmost_app" = "แอปผู้ให้บริการที่อยู่ด้านหน้า";
@@ -2658,7 +2661,6 @@
 "Also restores the provider order in the menu bar. Can be undone." = "คืนค่าลำดับผู้ให้บริการในแถบเมนูด้วย สามารถเลิกทำได้";
 "Local Codex details; excluded from combined totals." = "รายละเอียด Codex ในเครื่อง ไม่รวมอยู่ในยอดรวม";
 
-"Auto uses an API key when configured, otherwise browser cookies." = "Auto uses an API key when configured, otherwise browser cookies.";
 "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY." = "Stored in the CodexBar config file. You can also set COMMAND_CODE_API_KEY.";
 /* OpenAI organization rate limits and live usage */
 "%@ tokens · %@ requests" = "%@ โทเค็น · %@ คำขอ";
@@ -2788,3 +2790,173 @@
 "Leave blank to keep the saved credential." = "เว้นว่างไว้เพื่อใช้ข้อมูลรับรองที่บันทึกไว้ต่อไป";
 
 "No personal budget configured" = "ยังไม่ได้กำหนดงบประมาณส่วนตัว";
+
+"monthly_daily_target_format" = "≈ %@ / วัน เพื่อให้ใช้ได้จนถึงการรีเซ็ต";
+
+"Trae CN" = "Trae CN";
+"Show Trae CN usage" = "แสดงการใช้งาน Trae CN";
+"Sign in to Trae CN at trae.cn, then refresh CodexBar." = "ลงชื่อเข้าใช้ Trae CN ที่ trae.cn แล้วรีเฟรช CodexBar";
+"Trae CN usage response format changed." = "รูปแบบการตอบกลับข้อมูลการใช้งานของ Trae CN เปลี่ยนไป";
+"Trae CN request failed. Try refreshing later." = "คำขอ Trae CN ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
+"Use --provider copilot." = "ใช้ --provider copilot";
+"Config changed during login. Please try again." = "การกำหนดค่ามีการเปลี่ยนแปลงระหว่างเข้าสู่ระบบ โปรดลองอีกครั้ง";
+
+// Session usage browser
+"Search sessions" = "ค้นหาเซสชัน";
+"No matching sessions" = "ไม่พบเซสชันที่ตรงกัน";
+"Select a session" = "เลือกเซสชัน";
+"Cached input is included in input; reasoning is included in output." = "อินพุตที่แคชรวมอยู่ในอินพุตแล้ว และโทเค็นการให้เหตุผลรวมอยู่ในเอาต์พุตแล้ว";
+"Recent activity" = "กิจกรรมล่าสุด";
+"Sort by" = "จัดเรียงตาม";
+"Ascending" = "น้อยไปมาก";
+"Descending" = "มากไปน้อย";
+"Each turn includes its recorded model calls within this period. Messages sharing a turn cannot be priced separately." = "แต่ละรอบรวมคำขอโมเดลที่บันทึกในช่วงเวลานี้ ไม่สามารถคำนวณค่าใช้จ่ายแยกสำหรับข้อความในรอบเดียวกันได้";
+"No turn-level usage records are available." = "ไม่มีบันทึกการใช้งานแยกตามรอบ";
+"Unattributed usage" = "การใช้งานที่ไม่ระบุรอบ";
+"Turn %d" = "รอบที่ %d";
+"Model requests" = "คำขอโมเดล";
+"Tool activity has no separate recorded token or monetary cost." = "ไม่มีการบันทึกโทเคนหรือค่าใช้จ่ายแยกสำหรับการเรียกเครื่องมือ";
+"Request %d" = "คำขอที่ %d";
+
+"Request details exceed the limit." = "รายละเอียดคำขอเกินขีดจำกัด";
+
+"Request details are unavailable. Refresh usage and try again." = "ไม่สามารถแสดงรายละเอียดคำขอได้ โปรดรีเฟรชข้อมูลการใช้งานแล้วลองอีกครั้ง";
+"Primary" = "หลัก";
+"Secondary" = "รอง";
+"Tertiary" = "ลำดับที่สาม";
+
+/* Chatbox AI */
+"Chatbox AI" = "Chatbox AI";
+"Show Chatbox AI usage" = "แสดงการใช้งาน Chatbox AI";
+"Chatbox AI license key is invalid. Update it in Settings." = "คีย์ใบอนุญาต Chatbox AI ไม่ถูกต้อง โปรดอัปเดตในการตั้งค่า";
+"Chatbox AI denied access. Check your license." = "Chatbox AI ปฏิเสธการเข้าถึง โปรดตรวจสอบใบอนุญาตของคุณ";
+"Chatbox AI is rate limiting requests. Try again later." = "Chatbox AI กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
+"Chatbox AI request failed. Try refreshing later." = "คำขอ Chatbox AI ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
+"Chatbox AI returned an unrecognized response. Update CodexBar and try again." = "Chatbox AI ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
+
+/* abliteration.ai */
+"abliteration.ai" = "abliteration.ai";
+"Show abliteration.ai usage" = "แสดงการใช้งาน abliteration.ai";
+"abliteration.ai is rate limiting requests. Try again later." = "abliteration.ai กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
+"abliteration.ai request failed. Try refreshing later." = "คำขอ abliteration.ai ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
+"abliteration.ai returned an unrecognized response. Update CodexBar and try again." = "abliteration.ai ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
+"Check your API key in Settings." = "ตรวจสอบคีย์ API ของคุณในการตั้งค่า";
+"Kimi Code" = "Kimi Code";
+
+"OpenCode local history" = "ประวัติ OpenCode ในเครื่อง";
+
+"Show this Mac's recorded OpenCode usage in Codex history. Off by default; scoped or alternate CODEX_HOME locations always stay excluded." = "แสดงการใช้งาน OpenCode ที่บันทึกไว้บน Mac เครื่องนี้ในประวัติ Codex ปิดอยู่ตามค่าเริ่มต้น โดยจะไม่รวมตำแหน่ง CODEX_HOME ที่จำกัดขอบเขตหรือตำแหน่งอื่นเสมอ";
+"Auto uses the active saved session, otherwise an API key or browser cookies." = "อัตโนมัติจะใช้เซสชันที่บันทึกไว้ซึ่งกำลังใช้งาน หากไม่มี จะใช้คีย์ API หรือคุกกี้ของเบราว์เซอร์";
+"Store multiple Command Code subscription sessions." = "จัดเก็บเซสชันการสมัครสมาชิก Command Code หลายรายการ";
+
+"codex_reset_credit_expiry_notifications_title" = "การหมดอายุเครดิตรีเซ็ต Codex";
+
+"codex_reset_credit_expiry_notifications_subtitle" = "เพิ่มการแจ้งเตือนเมื่อรีเฟรชการใช้งาน 1 วันและ 1 ชั่วโมงก่อนหมดอายุ";
+/* OpenDesign */
+"OpenDesign" = "OpenDesign";
+"Show OpenDesign usage" = "แสดงการใช้งาน OpenDesign";
+"Sign in to OpenDesign, then refresh CodexBar." = "ลงชื่อเข้าใช้ OpenDesign แล้วรีเฟรช CodexBar";
+"OpenDesign usage response format changed." = "รูปแบบการตอบกลับข้อมูลการใช้งาน OpenDesign เปลี่ยนไป";
+"OpenDesign billing access was denied." = "การเข้าถึงข้อมูลการเรียกเก็บเงินของ OpenDesign ถูกปฏิเสธ";
+"OpenDesign request failed. Try again later." = "คำขอ OpenDesign ล้มเหลว โปรดลองอีกครั้งภายหลัง";
+"OpenDesign subscription usage is unavailable for this workspace." = "ไม่มีข้อมูลการใช้งานการสมัครสมาชิก OpenDesign สำหรับพื้นที่ทำงานนี้";
+"upcoming_reset_notifications_title" = "คำเตือนก่อนรีเซ็ต";
+"upcoming_reset_notifications_subtitle" = "เตือนสำหรับ Codex ก่อนที่ขีดจำกัดรายสัปดาห์จะรีเซ็ตขณะที่โควตายังไม่ถูกใช้";
+"upcoming_reset_notification_title" = "ขีดจำกัด%2$@ของ %1$@ จะรีเซ็ตเร็ว ๆ นี้";
+"upcoming_reset_notification_body" = "ยังมีโควตา %1$@ ที่ไม่ได้ใช้ จะรีเซ็ตในอีก %2$@ และโควตาที่ไม่ได้ใช้จะหายไป";
+"upcoming_reset_notification_body_with_account" = "บัญชี %1$@ ยังมีโควตา %2$@ ที่ไม่ได้ใช้ จะรีเซ็ตในอีก %3$@ และโควตาที่ไม่ได้ใช้จะหายไป";
+"Sign in to DeepSeek Platform in a Chromium-based browser for detailed usage." = "ลงชื่อเข้าใช้ DeepSeek Platform ในเบราว์เซอร์ที่ใช้ Chromium เพื่อดูรายละเอียดการใช้งาน";
+"Select a DeepSeek browser profile in Settings." = "เลือกโปรไฟล์เบราว์เซอร์ของ DeepSeek ในการตั้งค่า";
+"menu_bar_layout_token_separator_glyph_accessibility" = "ตัวคั่น %@";
+"menu_bar_layout_separator_pipe" = "ขีดตั้ง";
+"menu_bar_layout_separator_slash" = "เครื่องหมายทับ";
+"menu_bar_layout_separator_hyphen" = "ยัติภังค์";
+"menu_bar_layout_separator_bullet" = "จุดนำรายการ";
+"menu_bar_layout_separator_diamond" = "ข้าวหลามตัดทึบ";
+"menu_bar_layout_separator_hollowDiamond" = "ข้าวหลามตัดโปร่ง";
+"menu_bar_layout_separator_tilde" = "เครื่องหมายตัวหนอน";
+"menu_bar_layout_separator_doubleBar" = "ขีดตั้งคู่";
+"Rename" = "เปลี่ยนชื่อ";
+"Rename account" = "เปลี่ยนชื่อบัญชี";
+"Account name" = "ชื่อบัญชี";
+"Leave blank to use the default name." = "เว้นว่างไว้เพื่อใช้ชื่อเริ่มต้น";
+"Rewards" = "รางวัล";
+"Reward expiry" = "วันหมดอายุของรางวัล";
+"China (CNY) is the default. International accounts use https://api.siliconflow.com (USD)." = "ค่าเริ่มต้นคือจีน (CNY) บัญชีต่างประเทศใช้ https://api.siliconflow.com (USD)";
+"https://api.siliconflow.cn" = "https://api.siliconflow.cn";
+"SiliconFlow API origin must be https://api.siliconflow.cn or https://api.siliconflow.com." = "ต้นทาง API ของ SiliconFlow ต้องเป็น https://api.siliconflow.cn หรือ https://api.siliconflow.com";
+"SiliconFlow refused the balance query. Check the balance in the SiliconFlow console." = "SiliconFlow ปฏิเสธคำขอยอดคงเหลือ โปรดตรวจสอบยอดคงเหลือในคอนโซล SiliconFlow";
+
+"SiliconFlow" = "SiliconFlow";
+"Show SiliconFlow usage" = "แสดงการใช้งาน SiliconFlow";
+"SiliconFlow is rate limiting requests. Try again later." = "SiliconFlow กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
+"SiliconFlow request failed. Try refreshing later." = "คำขอ SiliconFlow ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
+"SiliconFlow returned an unrecognized response. Update CodexBar and try again." = "SiliconFlow ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
+"Sign in to cloud.siliconflow.cn in your browser, then refresh CodexBar." = "ลงชื่อเข้าใช้ cloud.siliconflow.cn ในเบราว์เซอร์ แล้วรีเฟรช CodexBar";
+"The SiliconFlow China balance API was retired. Switch SiliconFlow to Web and sign in to cloud.siliconflow.cn." = "API ยอดคงเหลือ SiliconFlow ประเทศจีนถูกยกเลิกแล้ว เปลี่ยนแหล่งข้อมูลของ SiliconFlow เป็น เว็บ แล้วลงชื่อเข้าใช้ cloud.siliconflow.cn";
+"SiliconFlow denied access to the console balance (HTTP 403). Open cloud.siliconflow.cn, check that this account can view billing, then refresh." = "SiliconFlow ปฏิเสธการเข้าถึงยอดคงเหลือในคอนโซล (HTTP 403) เปิด cloud.siliconflow.cn ตรวจสอบว่าบัญชีนี้ดูข้อมูลการเรียกเก็บเงินได้ แล้วรีเฟรช";
+"Claude Platform session validated and saved." = "ตรวจสอบและบันทึกเซสชัน Claude Platform แล้ว";
+"Use %@ or %@." = "ใช้ %@ หรือ %@";
+"Sign in at %@. Supply its Cookie header containing sessionKey privately to %@. Then run %@." = "ลงชื่อเข้าใช้ที่ %@ ส่งส่วนหัว Cookie ที่มี sessionKey ไปยัง %@ แบบเป็นส่วนตัว จากนั้นเรียกใช้ %@";
+"Read cookie header from stdin" = "อ่านส่วนหัวคุกกี้จาก stdin";
+"User-Agent" = "User-Agent";
+"Optional. Paste the User-Agent value from the same request as the Cookie." = "ไม่บังคับ วางค่า User-Agent จากคำขอเดียวกับที่มีส่วนหัว Cookie";
+"Paste the WorkBuddy User-Agent as a single request header value." = "วาง User-Agent ของ WorkBuddy เป็นค่าฮีเดอร์คำขอเพียงค่าเดียว";
+"TypeSafe billing overview could not be read. Open https://console.typesafe.ai/billing to check access; if the page opens, report the integration failure." = "ไม่สามารถอ่านภาพรวมการเรียกเก็บเงินของ TypeSafe ได้ เปิด https://console.typesafe.ai/billing เพื่อตรวจสอบการเข้าถึง หากเปิดหน้าได้ ให้รายงานข้อผิดพลาดในการเชื่อมต่อระบบ";
+"No TypeSafe session cookies found. Sign in at console.typesafe.ai/billing or paste a Cookie header." = "ไม่พบคุกกี้เซสชันของ TypeSafe ลงชื่อเข้าใช้ที่ console.typesafe.ai/billing หรือวางส่วนหัว Cookie";
+
+"Tripo" = "Tripo";
+"Show Tripo usage" = "แสดงการใช้งาน Tripo";
+"Tripo is rate limiting requests. Try again later." = "Tripo กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
+"Tripo request failed. Try refreshing later." = "คำขอ Tripo ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
+"Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
+
+/* Provider setup guidance. */
+"Authorize GitHub's device code to save a Copilot token account." = "อนุญาตรหัสอุปกรณ์ของ GitHub เพื่อบันทึกบัญชีโทเค็น Copilot";
+"Supply a GitHub token accepted by the Copilot usage API." = "ระบุโทเค็น GitHub ที่ API การใช้งาน Copilot ยอมรับ";
+"Optional, best-effort budgets for public github.com only. Enable Budget extras in the macOS app; the browser session must match the token account. Quota usage does not need cookies." = "งบประมาณเสริมสำหรับ github.com สาธารณะเท่านั้น โดยไม่รับประกันผล เปิดส่วนเสริมงบประมาณในแอป macOS และให้เซสชันเบราว์เซอร์ตรงกับบัญชีโทเค็น การดูโควตาไม่ต้องใช้คุกกี้";
+"In the macOS app, select manual cookie source and supply the matching GitHub Cookie header." = "ในแอป macOS ให้เลือกแหล่งคุกกี้แบบกำหนดเองและระบุส่วนหัว Cookie ของ GitHub ที่ตรงกัน";
+"Sign in to GitHub in a supported browser and select automatic cookie import in the macOS app." = "ลงชื่อเข้าใช้ GitHub ในเบราว์เซอร์ที่รองรับ แล้วเลือกนำเข้าคุกกี้อัตโนมัติในแอป macOS";
+"Use an organization Admin API key for organization costs and usage. Project/service-account keys cannot read those endpoints." = "ใช้คีย์ Admin API ขององค์กรเพื่อดูค่าใช้จ่ายและการใช้งานขององค์กร คีย์โครงการหรือบัญชีบริการไม่สามารถอ่านเอนด์พอยต์เหล่านี้ได้";
+"A normal API key supports only best-effort legacy balance fallback, not organization usage. Configured keys with project scoping do not use that fallback." = "คีย์ API ทั่วไปรองรับเพียงการอ่านยอดคงเหลือแบบเก่าเป็นทางสำรองโดยไม่รับประกันผล ไม่รองรับการใช้งานขององค์กร คีย์ที่กำหนดขอบเขตโครงการจะไม่ใช้ทางสำรองนี้";
+"Supply a key, HTTPS resource endpoint, and deployment name. API version is optional. A usage refresh sends a potentially billable validation request, not a usage-history query." = "ระบุคีย์ เอนด์พอยต์ทรัพยากร HTTPS และชื่อการปรับใช้ เวอร์ชัน API เป็นตัวเลือก การรีเฟรชจะส่งคำขอตรวจสอบที่อาจมีค่าใช้จ่าย ไม่ใช่การค้นหาประวัติการใช้งาน";
+"Mistral session expired or invalid." = "เซสชัน Mistral หมดอายุหรือไม่ถูกต้อง";
+"The command reads a piped API key and saves it as a standalone key. A selected API token account overrides the standalone key." = "คำสั่งนี้อ่านคีย์ API ที่ส่งผ่านไปป์และบันทึกเป็นคีย์แยกต่างหาก บัญชีโทเค็น API ที่เลือกจะมีลำดับความสำคัญเหนือคีย์แยกต่างหาก";
+"Use an API key with user_read permission for subscription usage. The command saves a standalone key; a selected API key account takes priority." = "ใช้คีย์ API ที่มีสิทธิ์ user_read เพื่อดูการใช้งานการสมัครสมาชิก คำสั่งจะบันทึกคีย์แยกต่างหาก โดยบัญชีคีย์ API ที่เลือกจะมีลำดับความสำคัญสูงกว่า";
+"Web" = "เว็บ";
+"Credits per million tokens" = "เครดิตต่อล้านโทเค็น";
+"Paused during grace period" = "หยุดชั่วคราวในช่วงผ่อนผัน";
+"Google Developer Program exposes the current monthly Cloud credit, not local token cost history." = "Google Developer Program แสดงเครดิต Cloud รายเดือนปัจจุบัน ไม่ใช่ประวัติค่าใช้จ่ายโทเค็นในเครื่อง";
+"Paste a me.developers.google.com Cookie header from a signed-in Google account." = "วางส่วนหัว Cookie ของ me.developers.google.com จากบัญชี Google ที่ลงชื่อเข้าใช้อยู่";
+"Billing account" = "บัญชีสำหรับการเรียกเก็บเงิน";
+"Granted" = "วันที่ได้รับ";
+"Not applied" = "ยังไม่ได้ใช้กับบัญชี";
+"%@ of %@ left" = "เหลือ %@ จาก %@";
+"No Cloud credit found. Check your Google Developer Program benefits." = "ไม่พบเครดิต Cloud โปรดตรวจสอบสิทธิประโยชน์ Google Developer Program ของคุณ";
+"Google Developer Program" = "Google Developer Program";
+"Browser session" = "เซสชันเบราว์เซอร์";
+"Google Developer Program is rate limiting requests. Try again later." = "Google Developer Program กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
+"Google Developer Program request failed. Try refreshing later." = "คำขอ Google Developer Program ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
+"Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
+"Google session expired or invalid." = "เซสชัน Google หมดอายุหรือไม่ถูกต้อง";
+"No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "ไม่พบคุกกี้เซสชันของ Google Developer Program ลงชื่อเข้าใช้ที่ me.developers.google.com/benefits หรือวางส่วนหัว Cookie";
+
+"Enterprise" = "Enterprise";
+"Personal credits" = "เครดิตส่วนบุคคล";
+"Standard remaining" = "Standard คงเหลือ";
+"Select remaining" = "Select คงเหลือ";
+"Remaining credits" = "เครดิตคงเหลือ";
+"Notion Credits" = "เครดิต Notion";
+"Notion did not provide usable personal AI allowances for this workspace. Check AI usage for the selected workspace in Notion, then refresh CodexBar again." = "Notion ไม่ได้ส่งโควตา AI ส่วนบุคคลที่ใช้ได้สำหรับพื้นที่ทำงานนี้ โปรดตรวจสอบการใช้ AI ของพื้นที่ทำงานที่เลือกใน Notion แล้วรีเฟรช CodexBar อีกครั้ง";
+"Select" = "Select";
+"TrustedRouter" = "TrustedRouter";
+"Show TrustedRouter usage" = "แสดงการใช้งาน TrustedRouter";
+"TrustedRouter is rate limiting requests. Try again later." = "TrustedRouter กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
+"TrustedRouter request failed. Try refreshing later." = "คำขอ TrustedRouter ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
+"TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
+"MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
+"China mainland" = "จีนแผ่นดินใหญ่";
+"Singapore" = "สิงคโปร์";
+"MiMo is rate limiting requests. Try again later." = "MiMo กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
+"MiMo request failed. Try refreshing later." = "คำขอ MiMo ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
+"Skip cost refresh" = "ข้ามการรีเฟรชค่าใช้จ่าย";

@@ -107,7 +107,16 @@ enum ProviderColorPalette {
     /// so we don't accidentally collapse two distinct providers back into the
     /// same color.
     static func color(for providerIdentifier: String) -> Color {
-        self.readable(
+        switch providerIdentifier.lowercased().replacingOccurrences(of: " ", with: "") {
+        case "opendesign": return self.readable(Color(red: 32 / 255, green: 32 / 255, blue: 32 / 255))
+        case "soniox": return self.readable(Color(red: 37 / 255, green: 55 / 255, blue: 114 / 255))
+        case "traecn": return self.readable(Color(red: 77 / 255, green: 124 / 255, blue: 254 / 255))
+        case "abliteration": return self.readable(Color(red: 27 / 255, green: 27 / 255, blue: 27 / 255))
+        case "chatbox": return self.readable(Color(red: 34 / 255, green: 139 / 255, blue: 230 / 255))
+        default: break
+        }
+
+        return self.readable(
             self.brandColor(for: providerIdentifier),
             adjustsLightMode: self.updatedBrandHex(for: providerIdentifier) != nil
                 || self.v072BrandHex(for: providerIdentifier) != nil)
@@ -142,6 +151,10 @@ enum ProviderColorPalette {
         if normalized == "parallel" { return "1D1C1A" }
         if normalized == "futureagi" { return "7857FC" }
         if normalized == "munito" { return "702CF6" }
+        if normalized == "siliconflow" { return "6E29F5" }
+        if normalized == "tripo" { return "F8CF00" }
+        if normalized == "googledeveloper" { return "5B8DEF" }
+        if normalized == "trustedrouter" { return "A9CDB9" }
         return nil
     }
 

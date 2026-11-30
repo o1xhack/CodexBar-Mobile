@@ -99,6 +99,10 @@ The flag is startup-only, with separate response-cache keys and provider-operati
 keep their existing identity policy. `/usage` retains its existing Codex enumeration; `/cost`, authentication and
 transport behavior are unchanged. No account creation, selection or credential-storage policy is added.
 
+For the raw `/usage` endpoint, `allAccounts=true` requests all configured token accounts without changing the active account. `1` and `yes` are also accepted, case-insensitively. Its single-account and all-account responses have separate cache keys. This query is independent of the dashboard startup flag above; requests without it keep their existing selection.
+
+An explicit raw all-account request uses configured Claude token accounts even when Claude-swap supplies the dashboard's account rows. The two collection modes do not share in-flight provider results; dashboard snapshots retain their existing Claude-swap behavior.
+
 ## Configuring the token
 
 ```bash
@@ -227,7 +231,7 @@ Snapshot requests share the serve cache and coordination machinery used by `/usa
 
 ### Stale responses and background refresh
 
-After a fresh cache entry expires, `codexbar serve` may answer immediately with its last-good response while rebuilding that same route and configuration in the background. Concurrent refresh triggers still coalesce, and a slow rebuild commits even if it outlives the initiating request deadline. Clients can use `generatedAt` together with `staleAfterSeconds` to decide how to present freshness. This behavior is disabled when `--refresh-interval 0`.
+After a fresh usage or cost cache entry expires, `codexbar serve` may answer immediately with its last-good response while rebuilding that same route and configuration in the background. Dashboard snapshots instead wait for a rebuild after the normal refresh interval, including when returning to a previously cached used/remaining mode. Concurrent refresh triggers still coalesce, and a slow rebuild commits even if it outlives the initiating request deadline. Failed rebuilds retain the existing bounded last-good fallback. Clients can use `generatedAt` together with `staleAfterSeconds` to decide how to present freshness. Caching is disabled when `--refresh-interval 0`.
 
 ## Payload
 
@@ -414,3 +418,8 @@ A managed Codex entry in redacted mode (other account fields use the same shapes
   - `updatedAt`: Account snapshot update timestamp, or `null`.
 - `providers[].accountsError`: Whole-adapter diagnostic when account collection fails; `accounts` is then absent and
   the ambient provider data remains available.
+- `providers[].warnings`: Optional array of fixed partial-data codes, such as
+  `["model-breakdown-unavailable"]`. This additive schema-v1 field is omitted when there is no warning and from shell
+  rows. Claude emits this code when its CLI reports an unavailable per-model breakdown: session and all-model weekly
+  windows remain usable, and the missing model-specific window must not be read as an account without that limit.
+  The code disappears after a successful breakdown. Provider notice text is never included, in any identity mode.

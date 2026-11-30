@@ -1294,6 +1294,7 @@ enum ProviderSnapshotMerger {
         let values = summaries.compactMap(\.reportingPeriodCostProvenance)
         guard !values.isEmpty, values.count == summaries.count else { return nil }
         if values.contains(.unknown) { return .unknown }
+        if values.contains(.sourceRecorded) { return .sourceRecorded }
         if values.contains(.mixed) { return .mixed }
         return Set(values).count == 1 ? values.first : .mixed
     }
@@ -1644,5 +1645,15 @@ extension ProviderUsageSnapshot {
             providerIconTintHex: self.providerIconTintHex)
         copy.sourceReport = self.sourceReport
         return copy
+    }
+}
+
+/// Linkages the cross-Mac merger actually applies: merge records that no
+/// later "unmerge" record suppresses (unmerging appends an inverse record).
+enum UsageCardLinkages {
+    static func effective(_ linkages: [ProviderAccountLinkage]) -> [ProviderAccountLinkage] {
+        let partition = ProviderSnapshotMerger.partitionLinkages(linkages)
+        let suppressed = ProviderSnapshotMerger.suppressedEdges(unmergeLinkages: partition.unmerges)
+        return partition.merges.filter { !ProviderSnapshotMerger.isLinkageSuppressed($0, by: suppressed) }
     }
 }

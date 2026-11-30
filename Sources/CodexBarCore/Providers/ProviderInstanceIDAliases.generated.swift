@@ -61,6 +61,7 @@ extension ProviderInstanceID {
     public static let bifrost = UsageProvider.bifrost.instanceID
     public static let aixy = UsageProvider.aixy.instanceID
     public static let deepgram = UsageProvider.deepgram.instanceID
+    public static let soniox = UsageProvider.soniox.instanceID
     public static let poe = UsageProvider.poe.instanceID
     public static let chutes = UsageProvider.chutes.instanceID
     public static let neuralwatt = UsageProvider.neuralwatt.instanceID
@@ -109,6 +110,14 @@ extension ProviderInstanceID {
     public static let parallel = UsageProvider.parallel.instanceID
     public static let claudeplatform = UsageProvider.claudeplatform.instanceID
     public static let munito = UsageProvider.munito.instanceID
+    public static let traecn = UsageProvider.traecn.instanceID
+    public static let chatbox = UsageProvider.chatbox.instanceID
+    public static let abliteration = UsageProvider.abliteration.instanceID
+    public static let opendesign = UsageProvider.opendesign.instanceID
+    public static let siliconflow = UsageProvider.siliconflow.instanceID
+    public static let tripo = UsageProvider.tripo.instanceID
+    public static let googledeveloper = UsageProvider.googledeveloper.instanceID
+    public static let trustedrouter = UsageProvider.trustedrouter.instanceID
 }
 
 // swiftformat:enable sortDeclarations

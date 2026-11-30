@@ -103,9 +103,15 @@ struct SwitchWidgetProviderIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        WidgetSelectionStore.saveSelectedProvider(self.provider.provider)
-        WidgetCenter.shared.reloadAllTimelines()
+        self.switchProvider(
+            saveSelection: { WidgetSelectionStore.saveSelectedProvider($0) },
+            reloadTimelines: { WidgetCenter.shared.reloadTimelines(ofKind: $0) })
         return .result()
+    }
+
+    func switchProvider(saveSelection: (UsageProvider) -> Void, reloadTimelines: (String) -> Void) {
+        saveSelection(self.provider.provider)
+        reloadTimelines(CodexBarSwitcherWidget.kind)
     }
 }
 
@@ -158,7 +164,7 @@ struct CodexBarTimelineProvider: AppIntentTimelineProvider {
         return CodexBarWidgetEntry(
             date: Date(),
             provider: provider,
-            snapshot: WidgetSnapshotStore.load() ?? WidgetPreviewData.snapshot())
+            snapshot: WidgetSnapshotStore.load(provider: provider) ?? WidgetPreviewData.snapshot())
     }
 
     func timeline(
@@ -166,7 +172,7 @@ struct CodexBarTimelineProvider: AppIntentTimelineProvider {
         in context: Context) async -> Timeline<CodexBarWidgetEntry>
     {
         let provider = configuration.provider.provider
-        let snapshot = WidgetSnapshotStore.load() ?? WidgetPreviewData.emptySnapshot()
+        let snapshot = WidgetSnapshotStore.load(provider: provider) ?? WidgetPreviewData.emptySnapshot()
         let now = Date()
         let entry = CodexBarWidgetEntry(date: now, provider: provider, snapshot: snapshot)
         let refresh = BurnDownRefreshSchedule.nextRefresh(snapshot: snapshot, provider: provider, now: now)
@@ -199,12 +205,24 @@ struct CodexBarSwitcherTimelineProvider: TimelineProvider {
     }
 
     private func makeEntry() -> CodexBarSwitcherEntry {
-        let snapshot = WidgetSnapshotStore.load() ?? WidgetPreviewData.emptySnapshot()
+        Self.makeEntry(
+            snapshot: WidgetSnapshotStore.load(),
+            stored: WidgetSelectionStore.loadSelectedProvider(),
+            saveSelection: { WidgetSelectionStore.saveSelectedProvider($0) })
+    }
+
+    static func makeEntry(
+        snapshot: WidgetSnapshot?,
+        stored: ProviderInstanceID?,
+        saveSelection: (UsageProvider) -> Void) -> CodexBarSwitcherEntry
+    {
+        let available = snapshot.map { Self.supportedProviders(from: $0, includePlaceholder: false) } ?? []
+        let snapshot = snapshot ?? WidgetPreviewData.emptySnapshot()
         let providers = Self.supportedProviders(from: snapshot)
-        let stored = WidgetSelectionStore.loadSelectedProvider()
         let selected = providers.first { $0.instanceID == stored } ?? providers.first ?? .codex
-        if selected.instanceID != stored {
-            WidgetSelectionStore.saveSelectedProvider(selected)
+        // A placeholder or inferred first choice must not beat the app's pending preference migration.
+        if let stored, !available.isEmpty, selected.instanceID != stored {
+            saveSelection(selected)
         }
         return CodexBarSwitcherEntry(
             date: Date(),
@@ -213,7 +231,9 @@ struct CodexBarSwitcherTimelineProvider: TimelineProvider {
             snapshot: snapshot)
     }
 
-    static func supportedProviders(from snapshot: WidgetSnapshot) -> [UsageProvider] {
+    static func supportedProviders(
+        from snapshot: WidgetSnapshot, includePlaceholder: Bool = true) -> [UsageProvider]
+    {
         let enabled = snapshot.enabledProviders
         let instanceIDs = enabled.isEmpty ? snapshot.entries.map(\.provider) : enabled
         let supported = instanceIDs.compactMap { instanceID -> UsageProvider? in
@@ -222,7 +242,7 @@ struct CodexBarSwitcherTimelineProvider: TimelineProvider {
             }
             return provider
         }
-        return supported.isEmpty ? [.codex] : supported
+        return supported.isEmpty && includePlaceholder ? [.codex] : supported
     }
 }
 
@@ -242,7 +262,7 @@ struct CodexBarCompactTimelineProvider: AppIntentTimelineProvider {
             date: Date(),
             provider: provider,
             metric: metric,
-            snapshot: WidgetSnapshotStore.load() ?? WidgetPreviewData.snapshot())
+            snapshot: WidgetSnapshotStore.load(provider: provider) ?? WidgetPreviewData.snapshot())
     }
 
     func timeline(
@@ -251,7 +271,7 @@ struct CodexBarCompactTimelineProvider: AppIntentTimelineProvider {
     {
         let provider = configuration.provider.provider
         let metric = configuration.metric
-        let snapshot = WidgetSnapshotStore.load() ?? WidgetPreviewData.emptySnapshot()
+        let snapshot = WidgetSnapshotStore.load(provider: provider) ?? WidgetPreviewData.emptySnapshot()
         let entry = CodexBarCompactEntry(
             date: Date(),
             provider: provider,
