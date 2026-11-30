@@ -1,6 +1,6 @@
 # 3.2.0 (257) 验证与发布记录
 
-状态：done；3.2.0 (257) 已上传且 Internal 可安装。
+状态：done；2026-10-24 已上传 3.2.0 (257) 并验证 Internal 可安装。
 
 ## 输入与范围
 
@@ -8,7 +8,7 @@
 - 分支：feature/summary-quota-detail；全部五个 target 为 3.2.0 (257)。
 - 只改 iOS 展示、导航、交互与对应测试。共享 payload、持久历史、CloudKit schema、Mac 实现未改。
 - 当前工具链：Xcode 27.1 (27A9275)；最低 iOS 17 保持不变。
-- 本轮独立证据目录：/Volumes/StudioSSD/Developer/BuildScratch/CodexBar/SummaryQuotaDetail-3.2.0-257。
+- 当时的独立证据目录：/Volumes/StudioSSD/Developer/BuildScratch/CodexBar/SummaryQuotaDetail-3.2.0-257。
 
 ## 已完成
 
@@ -75,4 +75,4 @@ PR #216 的 head `237ef4e46a83bcbc154ca25b6f864279d3e1cacf` 已完成手动请�
 - IPA SHA-256：`2ca561daa0f09aa1becf9c087be53543a7a3446bbd6164210cb9eb3ec5ab566f`。
 - 上传已提交；CLI 在等待 build 出现阶段超时，随后回读同一上传，未重复上传。ASC build `320313d6-fd18-46a7-bd59-7adf32239f91` 为 VALID / IN_BETA_TESTING，Internal 组 hasAccessToAllBuilds 已验证。
 - 四语 What to Test 写入后逐字回读一致，包含 3.2 大更新和本轮详情交互。源码、编译 AppIcon 与 Apple 返回的图标单独留存；不发布 Mac 或 App Store 正式版。
-- 完整来源与测试证据在独立目录 provenance.json；此文档收尾不改变已上传代码、资源、构建配置或版本。
+- 当时的来源与测试证据记录于该目录的 provenance.json。本次文档收尾时原 BuildScratch 目录已不可用，以上保留的是 2026-10-24 的验收和发布回读记录。
