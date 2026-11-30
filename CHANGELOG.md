@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Codex weekly usage can refresh after an early reset even if a reset credit expires during confirmation.
+
 ## 0.85.0.1 — 2026-11-24
 
 ### Changed
