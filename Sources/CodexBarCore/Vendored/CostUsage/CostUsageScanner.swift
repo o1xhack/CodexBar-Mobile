@@ -5015,6 +5015,7 @@ enum CostUsageScanner {
                let response = record.responseID,
                !response.isEmpty
             {
+                // Provider-specific by design: revoke the same thread/response identity as the accepted Codex row.
                 productivityFacts.append(.revoke(source: "codex", id: ProductivityNativeSources.digest([
                     "codex", record.threadID, response,
                 ])))
@@ -5603,6 +5604,7 @@ enum CostUsageScanner {
             nil
         }
         if let productivityCollectionID {
+            // Provider-specific by design: Codex can replay a refused batch from the rollout that supplied these rows.
             ProductivityNativeSources.send(
                 productivityFacts,
                 collectionID: productivityCollectionID,

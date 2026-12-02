@@ -143,8 +143,8 @@ package final class ProductivityNativeCollector: @unchecked Sendable {
             .send(facts, collectionID: generation)
         }
 
-        // Retained reports can cover currently unmounted sources. An empty or unrelated cache
-        // cannot acknowledge an earlier refusal from a managed scope.
+        // Provider-specific by design: Pi has one session cache, Claude has regular and dashboard manifests,
+        // and Codex replays rollout files directly. Retained caches can cover currently unmounted sources.
         var cacheScopes = self.retryArtifacts
             .union(refused.keys.filter { if case .codex = $0 { return false }; return true })
         if replay {
@@ -160,8 +160,8 @@ package final class ProductivityNativeCollector: @unchecked Sendable {
         for scope in cacheScopes {
             try check()
             let url = scope.evidenceURL
-            // The Claude fragment loader takes a filesystem lock, even when its manifest is absent.
-            // Do not create lock directories in ordinary cost storage just to find an empty cache.
+            // Provider-specific by design: a Claude ticket carries its project roots. Rescan them if the manifest
+            // is missing or lacks the refused fact. Checking the stamp first avoids creating a lock directory.
             guard let stamp = CostUsageClaudeFileStamp.read(at: url) else {
                 if case let .claude(_, roots, _) = scope, refused[scope] != nil { extraRoots.insert(roots) }
                 continue
@@ -193,6 +193,8 @@ package final class ProductivityNativeCollector: @unchecked Sendable {
             }
             self.visitedClaude.insert(roots)
             if extraRoots.contains(roots) {
+                // Provider-specific by design: a rebuilt Claude manifest can acknowledge only tickets for these
+                // project roots whose refused fact is present in its fragments.
                 let url = CostUsageClaudeCacheIO.cacheFileURL(provider: .claude, cacheRoot: cache)
                 guard let stamp = CostUsageClaudeFileStamp.read(at: url) else { continue }
                 let artifact = CostUsageClaudeCacheIO.load(provider: .claude, cacheRoot: cache)
@@ -211,6 +213,7 @@ package final class ProductivityNativeCollector: @unchecked Sendable {
             var options = inputs.piOptions
             options.cacheRoot = self.scratch
             options.refreshMinIntervalSeconds = 0
+            // Provider-specific by design: scan Pi's own session entries, not the subset mirrored to a vendor report.
             self.retryPi = try Self.readScope { try PiSessionCostScanner.loadDailyReportResultCancellable(
                 provider: .pi,
                 since: since,
@@ -235,6 +238,7 @@ package final class ProductivityNativeCollector: @unchecked Sendable {
         try check()
         let cache = self.scratch.appendingPathComponent(ProductivityNativeSources.digest(roots.map(\.path)))
         let result = try Self.readScope {
+            // Provider-specific by design: Claude and Vertex share a log format; exclude Vertex rows from Claude facts.
             _ = try CostUsageScanner.loadClaudeDaily(
                 provider: .claude,
                 range: range,
@@ -299,6 +303,7 @@ package final class ProductivityNativeCollector: @unchecked Sendable {
             self.pendingFiles[file] = warmRoots[root]
         }
         for scope in pass.refused.keys {
+            // Provider-specific by design: a refused Codex rollout needs its session roots to resolve inherited usage.
             guard case let .codex(file) = scope else { continue }
             self.pendingFiles[file] = activeRoots
                 .first { roots in roots.contains { file.path.hasPrefix($0.path + "/") } }
@@ -368,6 +373,8 @@ extension ProductivityNativeSources.Scope {
     fileprivate func retainedFacts(
         since: Date, until: Date, check: @escaping CostUsageScanner.CancellationCheck) throws -> [ProductivityFact]
     {
+        // Provider-specific by design: Claude stores facts in manifest fragments, Pi in its session cache;
+        // Codex has no retained fact cache and must read the rollout itself.
         switch self {
         case let .claude(cache, _, dashboard):
             let artifact = CostUsageClaudeCacheIO.load(

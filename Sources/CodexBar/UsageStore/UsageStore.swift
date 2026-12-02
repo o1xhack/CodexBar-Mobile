@@ -732,6 +732,8 @@ final class UsageStore {
             self.settings.isCostUsageEffectivelyEnabled(for: provider) && self.isEnabled(provider)
         }
         var plan = ProductivityNativeCollector.Plan()
+        // Provider-specific by design: Codex homes and Claude account directories select different transcript roots;
+        // either cost scan can already cover Pi sessions through its mirror.
         plan.profileHomes = self.settings.codexProfileHomePaths
         plan.claudeDirectories = self.settings.tokenAccounts(for: .claude).compactMap(\.claudeConfigDirectory)
             .filter { !$0.isEmpty }

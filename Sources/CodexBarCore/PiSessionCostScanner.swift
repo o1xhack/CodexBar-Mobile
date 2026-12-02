@@ -342,6 +342,7 @@ enum PiSessionCostScanner {
             try checkCancellation?()
             PiSessionCostCacheIO.save(cache: cache, cacheRoot: options.cacheRoot, calendar: range.calendar)
             if let productivityCollectionID {
+                // Provider-specific by design: Pi entry deltas replay from this cache, even for vendor mirror reports.
                 ProductivityNativeSources.send(
                     ProductivityNativeSources.piFacts(cache, changedFrom: cacheBeforeScan),
                     collectionID: productivityCollectionID,
