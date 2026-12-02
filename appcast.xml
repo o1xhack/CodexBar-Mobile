@@ -3,6 +3,22 @@
     <channel>
         <title>CodexBar</title>
         <item>
+            <title>0.85.0.3</title>
+            <pubDate>Wed, 02 Dec 2026 00:53:30 -0800</pubDate>
+            <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
+            <sparkle:version>178.3.3.6.0</sparkle:version>
+            <sparkle:shortVersionString>0.85.0.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h2>CodexBar 0.85.0.3-Mobile 3.6.0</h2>
+<h3>Added</h3>
+<ul>
+<li>Mac: add an opt-in Memory Trail productivity feed, visible in Mobile settings when debug settings are enabled. It publishes measured token usage separately from CodexBar Mobile snapshots; it does not share prompts, project paths, or session titles.</li>
+</ul>
+<p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
+]]></description>
+            <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.85.0.3-mobile.3.6.0/CodexBar-0.85.0.3-mobile.3.6.0.zip" length="96875070" type="application/octet-stream" sparkle:edSignature="C216K29lqN8kUtU9ALEJGhbdjC9Pva7Vf4dJdxKbC6W9OgnK6ByI0vcZH0qU3H+JIL3LgfzIloGb7zSWjytpDA=="/>
+        </item>
+        <item>
             <title>0.85.0.2</title>
             <pubDate>Mon, 30 Nov 2026 15:47:20 -0800</pubDate>
             <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
@@ -38,24 +54,6 @@
 <p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
 ]]></description>
             <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.85.0.1-mobile.3.5.0/CodexBar-0.85.0.1-mobile.3.5.0.zip" length="95552516" type="application/octet-stream" sparkle:edSignature="aHhcVPNM/vNHQzSdsbLN72SCc6PYpf7rv3n86IC7Wqf5K5S3tq1UxcZddApsVth9pufh7kkahtonrXH1NbMlAg=="/>
-        </item>
-        <item>
-            <title>0.83.0.1</title>
-            <pubDate>Sat, 07 Nov 2026 16:17:01 -0800</pubDate>
-            <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
-            <sparkle:version>176.1.3.3.0</sparkle:version>
-            <sparkle:shortVersionString>0.83.0.1</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<h2>CodexBar 0.83.0.1-Mobile 3.3.0</h2>
-<h3>Highlights — Mobile 3.3.0</h3>
-<ul>
-<li>Sync upstream v0.83.0: OpenDesign quotas, plugin layouts and browser support, Codex account names and reminders, archived cost history, Sol Fast pricing, provider fixes and safer iCloud retries.</li>
-<li>Preserve fork multi-account sync and cost history, including uploads with Claude/Grok reset credits; compatible iPhones receive organization credits, rewards and updated quota details.</li>
-<li>Companion Mobile 3.3.0 is the verified public version; iOS 3.5.0 (263) is prepared separately as a local candidate.</li>
-</ul>
-<p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
-]]></description>
-            <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.83.0.1-mobile.3.3.0/CodexBar-0.83.0.1-mobile.3.3.0.zip" length="93704893" type="application/octet-stream" sparkle:edSignature="HRdydyrvvZgri0b86uDI7jykJqWYf33+3CL3zOepIByuXTCFMaXqsHuPyu2X0CuWZJckpSH1XKS98bMQSpjRCQ=="/>
         </item>
         <item>
             <title>0.14.0</title>
