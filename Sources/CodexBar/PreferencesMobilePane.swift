@@ -9,16 +9,6 @@ struct MobilePane: View {
     @Bindable var settings: SettingsStore
     let syncCoordinator: SyncCoordinator
 
-    /// True when running in development mode. Checks:
-    /// 1. Debug bundle ID (.debug suffix)
-    /// 2. CODEXBAR_DEV=1 environment variable
-    /// 3. Debug menu enabled in Settings → Advanced
-    private var isDevelopmentBuild: Bool {
-        Bundle.main.bundleIdentifier?.contains(".debug") == true
-            || ProcessInfo.processInfo.environment["CODEXBAR_DEV"] == "1"
-            || self.settings.debugMenuEnabled
-    }
-
     @State private var lastTestResult: String?
     @State private var iCloudDiagnosticText: String?
     @State private var isRunningICloudDiagnostic = false
@@ -78,7 +68,16 @@ struct MobilePane: View {
                     self.mockProviderSection
                 }
 
-                if self.isDevelopmentBuild {
+                if self.settings.mobileDeveloperToolsVisible {
+                    Divider()
+                    TimelineView(.animation(minimumInterval: 3, paused: !self.settings.productivityFeedEnabled)) { _ in
+                        let status = self.settings.productivityFeedEnabled ? ProductivityFeed.status : nil
+                        ProductivityFeedSection(
+                            enabled: self.$settings.productivityFeedEnabled,
+                            phase: ProductivityFeed.isAvailable ? (status?.phase ?? .off) : .unavailable,
+                            pending: status?.pending ?? 0,
+                            quarantined: status?.quarantined ?? 0)
+                    }
                     Divider()
                     self.devTestSection
                 }

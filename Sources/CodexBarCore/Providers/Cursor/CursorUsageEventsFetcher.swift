@@ -69,6 +69,7 @@ struct CursorUsageEventsPage: Decodable, Sendable {
 struct CursorUsageEvent: Decodable, Sendable, Hashable {
     /// Event time in Unix milliseconds (the API serializes this as a string).
     let timestampMS: Int64?
+    let productivityEvent: CursorProductivityEvent?
     let model: String?
     let tokenUsage: CursorEventTokenUsage?
     let kind: String?
@@ -115,6 +116,7 @@ struct CursorUsageEvent: Decodable, Sendable, Hashable {
         chargedCents: Double? = nil)
     {
         self.timestampMS = timestampMS
+        self.productivityEvent = nil
         self.model = model
         self.tokenUsage = tokenUsage
         self.kind = kind
@@ -132,6 +134,7 @@ struct CursorUsageEvent: Decodable, Sendable, Hashable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.timestampMS = CursorEventNumber.int64(container, .timestamp)
+        self.productivityEvent = CursorProductivityEvent.read(from: decoder)
         self.model = (try? container.decode(String.self, forKey: .model)).flatMap { $0.isEmpty ? nil : $0 }
         self.tokenUsage = try? container.decode(CursorEventTokenUsage.self, forKey: .tokenUsage)
         self.kind = try? container.decode(String.self, forKey: .kind)
@@ -347,6 +350,8 @@ private enum CursorEventNumber {
 /// ``CursorCostFetchResult``. Keeping the network surface separate from session
 /// resolution makes the mapping unit-testable with a stubbed transport.
 struct CursorUsageEventsFetcher: Sendable {
+    private static let productivityDelivery = CursorProductivityDelivery()
+
     let baseURL: URL
     let transport: any ProviderHTTPTransport
     var timeout: TimeInterval
@@ -379,11 +384,19 @@ struct CursorUsageEventsFetcher: Sendable {
         calendar: Calendar = .current,
         logger: ((String) -> Void)? = nil) async throws -> CursorCostFetchResult
     {
+        let collectionID = ProductivityFeed.collectionID
         let events = try await self.fetchAllEvents(
             cookieHeader: cookieHeader,
             since: since,
             until: until,
+            collecting: collectionID != nil,
             logger: logger)
+        if let collectionID {
+            let end = until ?? Date()
+            Self.productivityDelivery.submit(events, collectionID: collectionID, fact: {
+                $0.productivityEvent?.fact(at: $0.timestampMS, since: since, until: end, owner: $0.owningUser)
+            })
+        }
         return CursorCostFetchResult(
             daily: Self.makeDailyReport(from: events, calendar: calendar),
             meteredCostUSD: Self.meteredCostUSD(from: events))
@@ -393,6 +406,7 @@ struct CursorUsageEventsFetcher: Sendable {
         cookieHeader: String,
         since: Date?,
         until: Date?,
+        collecting: Bool,
         logger: ((String) -> Void)?) async throws -> [CursorUsageEvent]
     {
         var pages: [[CursorUsageEvent]] = []
@@ -403,7 +417,8 @@ struct CursorUsageEventsFetcher: Sendable {
                 cookieHeader: cookieHeader,
                 page: page,
                 since: since,
-                until: until)
+                until: until,
+                collecting: collecting)
             let pageEvents = response.usageEventsDisplay
             if let total = response.totalUsageEventsCount {
                 if let expectedTotal, expectedTotal != total {
@@ -462,7 +477,8 @@ struct CursorUsageEventsFetcher: Sendable {
         cookieHeader: String,
         page: Int,
         since: Date?,
-        until: Date?) async throws -> CursorUsageEventsPage
+        until: Date?,
+        collecting: Bool) async throws -> CursorUsageEventsPage
     {
         var request = URLRequest(url: self.baseURL.appendingPathComponent("/api/dashboard/get-filtered-usage-events"))
         request.httpMethod = "POST"
@@ -481,7 +497,9 @@ struct CursorUsageEventsFetcher: Sendable {
             endDate: Self.millisString(until)))
         let (data, response) = try await self.transport.data(for: request)
         try Self.validate(response)
-        return try JSONDecoder().decode(CursorUsageEventsPage.self, from: data)
+        return try CursorProductivityEvent.decoder(collecting: collecting).decode(
+            CursorUsageEventsPage.self,
+            from: data)
     }
 
     // MARK: Request Building

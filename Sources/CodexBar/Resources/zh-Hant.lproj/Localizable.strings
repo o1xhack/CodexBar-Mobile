@@ -2938,3 +2938,16 @@
 "MiMo is rate limiting requests. Try again later." = "MiMo 正在限制請求頻率。請稍後再試。";
 "MiMo request failed. Try refreshing later." = "MiMo 請求失敗。請稍後嘗試重新整理。";
 "Skip cost refresh" = "略過費用重新整理";
+
+"Share token usage with Memory Trail" = "與 Memory Trail 分享 Token 用量";
+"mobile_productivity_feed_consent" = "透過你的 iCloud 私人資料庫分享實測 Token 數量、來源和使用日期。不會分享提示詞或帳號名稱。關閉後會停止分享，但不會刪除已上傳的資料。";
+"mobile_productivity_feed_pending" = "待上傳：%ld 筆";
+"Not sharing usage" = "未分享用量";
+"Checking your iCloud account…" = "正在檢查你的 iCloud 帳號…";
+"Ready to share usage" = "已準備好分享用量";
+"Waiting to retry" = "等待重試";
+"iCloud account changed. Turn sharing off and on to use this account." = "iCloud 帳號已變更。如要使用這個帳號，請關閉分享後再重新開啟。";
+"Queue full. Waiting for uploads." = "佇列已滿，正在等待上傳。";
+"Cannot access the local upload queue" = "無法存取本機上傳佇列";
+"This build cannot access the Memory Trail iCloud container." = "此版本無法存取 Memory Trail 的 iCloud 容器。";
+"mobile_productivity_feed_quarantined" = "上傳遭永久拒絕：%ld 筆";

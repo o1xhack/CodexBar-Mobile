@@ -2965,3 +2965,16 @@
 "MiMo is rate limiting requests. Try again later." = "MiMo is rate limiting requests. Try again later.";
 "MiMo request failed. Try refreshing later." = "MiMo request failed. Try refreshing later.";
 "Skip cost refresh" = "Skip cost refresh";
+
+"Share token usage with Memory Trail" = "Share token usage with Memory Trail";
+"mobile_productivity_feed_consent" = "Share measured token counts, their source and dates in your private iCloud database. Prompts and account names are not shared. Turning this off stops sharing without deleting uploaded data.";
+"mobile_productivity_feed_pending" = "Pending uploads: %ld";
+"Not sharing usage" = "Not sharing usage";
+"Checking your iCloud account…" = "Checking your iCloud account…";
+"Ready to share usage" = "Ready to share usage";
+"Waiting to retry" = "Waiting to retry";
+"iCloud account changed. Turn sharing off and on to use this account." = "iCloud account changed. Turn sharing off and on to use this account.";
+"Queue full. Waiting for uploads." = "Queue full. Waiting for uploads.";
+"Cannot access the local upload queue" = "Cannot access the local upload queue";
+"This build cannot access the Memory Trail iCloud container." = "This build cannot access the Memory Trail iCloud container.";
+"mobile_productivity_feed_quarantined" = "Permanently rejected uploads: %ld";

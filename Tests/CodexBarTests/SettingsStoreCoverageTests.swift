@@ -978,3 +978,21 @@ struct SettingsStoreCoverageTests {
         return try store.load()
     }
 }
+
+extension SettingsStoreCoverageTests {
+    @Test
+    func `productivity feed consent is default off and persisted only on this Mac`() throws {
+        let settings = Self.makeSettingsStore(suiteName: #function)
+        #expect(!settings.productivityFeedEnabled)
+        settings.debugMenuEnabled = true
+        settings.iCloudSyncEnabled = false
+        settings.productivityFeedEnabled = true
+        let restored = Self.makeSettingsStore(userDefaults: settings.userDefaults, configStore: settings.configStore)
+        #expect(restored.productivityFeedEnabled)
+        #expect(!restored.iCloudSyncEnabled)
+        let exported = try restored.exportPreferences()
+        #expect(try exported.value("productivityFeedEnabled", as: Bool.self) == nil)
+        restored.productivityFeedEnabled = false
+        #expect(!settings.userDefaults.bool(forKey: "productivityFeedEnabled"))
+    }
+}

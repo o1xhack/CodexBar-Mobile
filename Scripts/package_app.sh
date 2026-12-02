@@ -261,6 +261,38 @@ fi
 if [[ "$SIGNING_MODE" == "adhoc" ]]; then
   INCLUDE_SHARED_ENTITLEMENTS=0
 fi
+PROVISION_PROFILE="$ROOT/Provisioning/CodexBar_Dev.provisionprofile"
+PRODUCTIVITY_ENTITLEMENT=""
+if [[ -n "${CODEXBAR_PRODUCTIVITY_PROFILE:-}" ]]; then
+  # A legacy profile must still package the unchanged one-container app. The
+  # successor is opt-in, Mac main app only; never infer it from a file's name.
+  if [[ "$BUNDLE_ID" != "com.o1xhack.codexbar" || "$SIGNING_MODE" != "identity" || "$APP_TEAM_ID" != "3TUERHN53E" ]]; then
+    echo "ERROR: Productivity requires an identity-signed release configuration for the fork Mac App ID." >&2
+    exit 1
+  fi
+  PROVISION_PROFILE="$CODEXBAR_PRODUCTIVITY_PROFILE"
+  security cms -D -i "$PROVISION_PROFILE" | python3 -c '
+from datetime import datetime
+from fnmatch import fnmatchcase
+import plistlib, sys
+p = plistlib.loads(sys.stdin.buffer.read())
+e = p["Entitlements"]
+env = e.get("com.apple.developer.icloud-container-environment")
+services = e.get("com.apple.developer.icloud-services")
+containers = e.get("com.apple.developer.icloud-container-identifiers")
+if not ("OSX" in p.get("Platform", []) and p.get("ProvisionsAllDevices") is True
+        and p["ExpirationDate"] > datetime.utcnow()
+        and e.get("com.apple.application-identifier") == "3TUERHN53E.com.o1xhack.codexbar"
+        and e.get("com.apple.developer.team-identifier") == "3TUERHN53E"
+        and fnmatchcase(sys.argv[1], e.get("com.apple.developer.ubiquity-kvstore-identifier", ""))
+        and (env == "Production" or isinstance(env, list) and "Production" in env)
+        and (services == "*" or isinstance(services, list) and "CloudKit" in services)
+        and isinstance(containers, list)
+        and {"iCloud.com.o1xhack.codexbar", "iCloud.com.o1xhack.productivity"} <= set(containers)):
+    sys.exit("ERROR: Productivity needs an unexpired fork Developer ID profile authorizing both Production containers.")
+' "$ICLOUD_KVS_ID"
+  PRODUCTIVITY_ENTITLEMENT='<string>iCloud.com.o1xhack.productivity</string>'
+fi
 ENTITLEMENTS_DIR="$ROOT/.build/entitlements"
 APP_ENTITLEMENTS="${ENTITLEMENTS_DIR}/CodexBar.entitlements"
 WIDGET_ENTITLEMENTS="${ENTITLEMENTS_DIR}/CodexBarWidget.entitlements"
@@ -303,6 +335,7 @@ cat > "$APP_ENTITLEMENTS" <<PLIST
     <key>com.apple.developer.icloud-container-identifiers</key>
     <array>
         <string>iCloud.com.o1xhack.codexbar</string>
+        ${PRODUCTIVITY_ENTITLEMENT}
     </array>
     <key>com.apple.developer.icloud-container-environment</key>
     <string>Production</string>
@@ -623,6 +656,33 @@ copy_app_bundle() {
   xattr -cr "$destination" 2>/dev/null || true
 }
 
+sign_main_app() {
+  local bundle="$1"
+  codesign "${CODESIGN_ARGS[@]}" --entitlements "$APP_ENTITLEMENTS" "$bundle"
+  [[ -n "${CODEXBAR_PRODUCTIVITY_PROFILE:-}" ]] || return 0
+
+  # The identity name alone doesn't distinguish rotated leaf certificates.
+  # Verify what actually signed the bundle against the profile actually embedded.
+  python3 - "$bundle" <<'PY'
+import plistlib
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+app = Path(sys.argv[1])
+requirement = ('identifier "com.o1xhack.codexbar" and anchor apple generic and '
+               'certificate leaf[subject.OU] = "3TUERHN53E" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists')
+subprocess.run(['codesign', '--verify', '--strict', '-R=' + requirement, app], check=True)
+profile = plistlib.loads(subprocess.check_output(['security', 'cms', '-D', '-i', app / 'Contents/embedded.provisionprofile']))
+with tempfile.TemporaryDirectory(prefix='codexbar-signer-') as temp:
+    subprocess.run(['codesign', '-d', f'--extract-certificates={temp}/cert', app], check=True)
+    leaf = (Path(temp) / 'cert0').read_bytes()
+    if not leaf or leaf not in profile.get('DeveloperCertificates', []):
+        sys.exit('ERROR: Embedded Productivity profile does not authorize the signed app leaf certificate.')
+PY
+}
+
 seal_app_bundle_copy() {
   local bundle="$1"
   local sparkle="${bundle}/Contents/Frameworks/Sparkle.framework"
@@ -646,9 +706,7 @@ seal_app_bundle_copy() {
       "$widget"
   fi
 
-  codesign "${CODESIGN_ARGS[@]}" \
-    --entitlements "$APP_ENTITLEMENTS" \
-    "$bundle"
+  sign_main_app "$bundle"
 }
 
 # Sign innermost binaries first, then the framework root to seal resources.
@@ -732,8 +790,7 @@ fi
 # spctl / notarization / stapler but fails to launch with "Launchd job
 # spawn failed" (POSIX 163). Fail loud here instead of shipping a
 # broken bundle that only breaks on the user's Mac.
-PROVISION_PROFILE="$ROOT/Provisioning/CodexBar_Dev.provisionprofile"
-if [[ "${CONF}" == "release" && "${SIGNING_MODE:-}" != "adhoc" ]]; then
+if [[ "${LOWER_CONF}" == "release" && "${SIGNING_MODE:-}" != "adhoc" ]]; then
   if [[ ! -f "$PROVISION_PROFILE" ]]; then
     echo "FATAL: provisioning profile not found at $PROVISION_PROFILE" >&2
     echo "" >&2
@@ -756,9 +813,7 @@ fi
 xattr -cr "$APP" 2>/dev/null || true
 find "$APP" -name '._*' -delete 2>/dev/null || true
 # Finally sign the app bundle itself
-codesign "${CODESIGN_ARGS[@]}" \
-  --entitlements "$APP_ENTITLEMENTS" \
-  "$APP"
+sign_main_app "$APP"
 
 if [[ -n "$STAGED_APP_PATH" ]]; then
   copy_app_bundle "$APP" "$STAGED_APP_PATH"

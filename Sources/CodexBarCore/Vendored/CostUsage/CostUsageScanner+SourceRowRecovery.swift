@@ -99,6 +99,7 @@ extension CostUsageScanner {
                 { bytesRead in budget.shouldYield(additionalBytes: bytesRead) }
             },
             inheritedTotalsResolver: context.resources.inheritedResolver.inheritedTotals(for:atOrBefore:),
+            productivityCollectionID: ProductivityNativeSources.collectionID,
             checkCancellation: context.checkCancellation)
     }
 

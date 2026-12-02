@@ -135,6 +135,7 @@ enum PiSessionCostScanner {
         let range: CostUsageScanner.CostUsageDayRange
         let forceRescan: Bool
         let pricingContext: ModelsDevPricingContext
+        let includeEntryTimes: Bool
         let checkCancellation: CostUsageScanner.CancellationCheck?
     }
 
@@ -174,6 +175,14 @@ enum PiSessionCostScanner {
         var projects: [CostUsageProjectBreakdown] = []
         var sessions: [CostUsageSessionBreakdown] = []
         var detailsAreComplete = false
+
+        static func empty(isComplete: Bool) -> Self {
+            Self(
+                report: CostUsageDailyReport(data: [], summary: nil),
+                isComplete: isComplete,
+                lastScanAt: nil,
+                scopeFingerprint: nil)
+        }
     }
 
     static func loadDailyReportCancellable(
@@ -203,17 +212,14 @@ enum PiSessionCostScanner {
     {
         // Provider-specific by design: Pi exposes native vendor mirrors and its standalone backend history.
         guard provider == .codex || provider == .claude || provider == .pi else {
-            return DailyReportResult(
-                report: CostUsageDailyReport(data: [], summary: nil),
-                isComplete: true,
-                lastScanAt: nil,
-                scopeFingerprint: nil)
+            return .empty(isComplete: true)
         }
 
         let range = CostUsageScanner.CostUsageDayRange(
             since: since,
             until: until,
             calendar: options.calendar)
+        let productivityCollectionID = ProductivityNativeSources.collectionID
         var cache = PiSessionCostCacheIO.load(cacheRoot: options.cacheRoot)
         if cache.timeZoneIdentifier != range.calendar.timeZone.identifier {
             cache = PiSessionCostCache()
@@ -275,6 +281,7 @@ enum PiSessionCostScanner {
                         range: range,
                         forceRescan: options.forceRescan || windowExpanded || pricingChanged || invalidCache,
                         pricingContext: pricingContext,
+                        includeEntryTimes: productivityCollectionID != nil,
                         checkCancellation: checkCancellation))
                 scanIsComplete = scanIsComplete && fileIsComplete
             }
@@ -323,11 +330,7 @@ enum PiSessionCostScanner {
             reports = self.checkedReports(cache: cache, range: range)
         }
         guard let reports else {
-            return DailyReportResult(
-                report: CostUsageDailyReport(data: [], summary: nil),
-                isComplete: false,
-                lastScanAt: nil,
-                scopeFingerprint: nil)
+            return .empty(isComplete: false)
         }
         // Validate all model/day/range sums before committing the candidate or advancing its age.
         if shouldRefresh, scanIsComplete {
@@ -338,6 +341,12 @@ enum PiSessionCostScanner {
             cache.lastScanUnixMs = nowMs
             try checkCancellation?()
             PiSessionCostCacheIO.save(cache: cache, cacheRoot: options.cacheRoot, calendar: range.calendar)
+            if let productivityCollectionID {
+                ProductivityNativeSources.send(
+                    ProductivityNativeSources.piFacts(cache, changedFrom: cacheBeforeScan),
+                    collectionID: productivityCollectionID,
+                    scope: .pi(options.cacheRoot))
+            }
         }
         // Provider-specific by design: Pi aggregates native vendor mirrors and standalone backend sessions.
         let lastScanAt = cache.lastScanUnixMs > 0
@@ -811,14 +820,16 @@ enum PiSessionCostScanner {
         }
 
         let cached = cache.files[path]
-        if !context.forceRescan,
+        let needsEntryTimes = context.includeEntryTimes && cached?.sessionID != nil &&
+            cached?.entryUsages.values.contains(where: { $0.timestampUnixMs == nil }) == true
+        if !context.forceRescan, !needsEntryTimes,
            let cached,
            metadata.matches(cached)
         {
             return true
         }
 
-        if !context.forceRescan,
+        if !context.forceRescan, !needsEntryTimes,
            let cached,
            cached.fileIdentity == fileIdentity,
            !cached.requiresFullReparseOnChange,
@@ -835,6 +846,7 @@ enum PiSessionCostScanner {
                 initialTitle: cached.title,
                 initialModelContext: cached.lastModelContext,
                 pricingContext: context.pricingContext,
+                includeEntryTimes: context.includeEntryTimes,
                 checkCancellation: context.checkCancellation)
             guard delta.isComplete, self.sessionFileMetadata(at: fileURL) == metadata else { return false }
             guard let merged = self.mergedContributions(existing: cached.contributions, delta: delta.contributions),
@@ -842,7 +854,7 @@ enum PiSessionCostScanner {
                       existing: cached.unkeyedContributions,
                       delta: delta.unkeyedContributions)
             else { return false }
-            let mergedEntryUsages = cached.entryUsages.merging(delta.entryUsages) { _, appended in appended }
+            let mergedEntryUsages = cached.entryUsages.merging(delta.entryUsages) { $0.merging($1) }
             storeFileUsage(PiSessionFileUsage(
                 mtimeUnixMs: mtimeMs,
                 size: size,
@@ -868,6 +880,7 @@ enum PiSessionCostScanner {
             fileURL: fileURL,
             range: context.range,
             pricingContext: context.pricingContext,
+            includeEntryTimes: context.includeEntryTimes,
             checkCancellation: context.checkCancellation)
         guard parsed.isComplete, self.sessionFileMetadata(at: fileURL) == metadata else { return false }
 
@@ -898,6 +911,7 @@ enum PiSessionCostScanner {
         initialTitle: String? = nil,
         initialModelContext: PiModelContext? = nil,
         pricingContext: ModelsDevPricingContext? = nil,
+        includeEntryTimes: Bool,
         checkCancellation: CostUsageScanner.CancellationCheck? = nil) throws -> ParseResult
     {
         self.sessionParseObserverForTesting?()
@@ -914,27 +928,16 @@ enum PiSessionCostScanner {
         var lastAssistantDate: Date?
         var isComplete = true
 
-        func add(
-            provider: UsageProvider,
-            dayKey: String,
-            modelName: String,
-            usage: PiPackedUsage,
-            entryID: String?)
-        {
-            guard !usage.isZero else { return }
-            let providerKey = provider.rawValue
-            let delta = [providerKey: [dayKey: [modelName: usage]]]
+        func add(_ observation: PiSessionEntryUsage, entryID: String?) {
+            guard !observation.usage.isZero else { return }
+            let delta = [observation.providerRawValue: [observation.dayKey: [observation.modelName: observation.usage]]]
             guard self.applyContributions(daysByProvider: &contributions, contributions: delta) else {
                 isComplete = false
                 return
             }
 
             if let entryID {
-                entryUsages[entryID] = PiSessionEntryUsage(
-                    providerRawValue: providerKey,
-                    dayKey: dayKey,
-                    modelName: modelName,
-                    usage: usage)
+                entryUsages[entryID] = entryUsages[entryID]?.merging(observation) ?? observation
             } else {
                 guard self.applyContributions(daysByProvider: &unkeyedContributions, contributions: delta)
                 else {
@@ -999,14 +1002,18 @@ enum PiSessionCostScanner {
                                 modelName: identity.modelName,
                                 message: message,
                                 pricingDate: date,
+                                verifyMeasurement: includeEntryTimes,
                                 pricingContext: pricingContext)
                             {
-                                add(
-                                    provider: identity.provider,
+                                let observation = PiSessionEntryUsage(
+                                    providerRawValue: identity.provider.rawValue,
                                     dayKey: dayKey,
                                     modelName: identity.modelName,
-                                    usage: usage,
-                                    entryID: self.entryIdentifier(from: object))
+                                    usage: usage.packed,
+                                    timestampUnixMs: includeEntryTimes ?
+                                        Int64(exactly: (date.timeIntervalSince1970 * 1000).rounded()) : nil,
+                                    unmeasured: includeEntryTimes && !usage.measured ? true : nil)
+                                add(observation, entryID: self.entryIdentifier(from: object))
                                 return
                             }
                         }
@@ -1081,6 +1088,35 @@ enum PiSessionCostScanner {
         let candidate = (object["id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !candidate.isEmpty, candidate.utf8.count <= 1024 else { return nil }
         return candidate
+    }
+
+    /// Upgrade old, undated entry evidence in memory only. A backfill must not replace the
+    /// ordinary scanner's process-discovered roots, pricing state, or retained report window.
+    static func productivityBackfill(
+        since: Date,
+        until: Date,
+        cacheRoot: URL? = nil,
+        checkCancellation: @escaping CostUsageScanner
+            .CancellationCheck) throws -> [ProductivityFact]
+    {
+        var cache = PiSessionCostCacheIO.load(cacheRoot: cacheRoot)
+        let range = CostUsageScanner.CostUsageDayRange(since: since, until: until, calendar: .current)
+        for (path, file) in cache.files {
+            try checkCancellation()
+            guard file.sessionID != nil,
+                  file.entryUsages.values.contains(where: { $0.timestampUnixMs == nil }) else { continue }
+            let url = URL(fileURLWithPath: path)
+            guard let stamp = self.sessionFileMetadata(at: url), stamp.matches(file) else { continue }
+            let parsed = try self.parsePiSessionFile(
+                fileURL: url,
+                range: range,
+                includeEntryTimes: true,
+                checkCancellation: checkCancellation)
+            guard parsed.isComplete, parsed.sessionID == file.sessionID,
+                  self.sessionFileMetadata(at: url) == stamp else { continue }
+            cache.files[path]?.entryUsages.merge(parsed.entryUsages) { $0.merging($1) }
+        }
+        return ProductivityNativeSources.piFacts(cache)
     }
 
     private static func rebuildDailyUsage(
@@ -1244,20 +1280,26 @@ enum PiSessionCostScanner {
         modelName: String,
         message: [String: Any],
         pricingDate: Date? = nil,
-        pricingContext: ModelsDevPricingContext? = nil) -> PiPackedUsage?
+        verifyMeasurement: Bool,
+        pricingContext: ModelsDevPricingContext? = nil) -> (packed: PiPackedUsage, measured: Bool)?
     {
         guard let usage = message["usage"] as? [String: Any] else { return nil }
         var hasCounter = false
+        var allExact = true
         func read(_ value: Any?) -> Int? {
             if value != nil { hasCounter = true }
+            if verifyMeasurement, let value {
+                let text = (value as? NSNumber)?.stringValue ?? (value as? String)
+                allExact = allExact && text.flatMap(Int.init) != nil
+            }
             return Self.readNonNegativeInt(value)
         }
-        let input = read(
-            usage["input"]
-                ?? usage["inputTokens"]
-                ?? usage["input_tokens"]
-                ?? usage["promptTokens"]
-                ?? usage["prompt_tokens"])
+        let rawInput = usage["input"]
+            ?? usage["inputTokens"]
+            ?? usage["input_tokens"]
+            ?? usage["promptTokens"]
+            ?? usage["prompt_tokens"]
+        let input = read(rawInput)
         let cacheRead = read(
             usage["cacheRead"]
                 ?? usage["cacheReadTokens"]
@@ -1281,19 +1323,19 @@ enum PiSessionCostScanner {
                 ?? usage["cache_write_1h"]
                 ?? cttl?["ephemeral1h"]
                 ?? cttl?["ephemeral_1h"])
-        let output = read(
-            usage["output"]
-                ?? usage["outputTokens"]
-                ?? usage["output_tokens"]
-                ?? usage["completionTokens"]
-                ?? usage["completion_tokens"])
+        let rawOutput = usage["output"]
+            ?? usage["outputTokens"]
+            ?? usage["output_tokens"]
+            ?? usage["completionTokens"]
+            ?? usage["completion_tokens"]
+        let output = read(rawOutput)
 
-        let directTotal = read(
-            usage["totalTokens"]
-                ?? usage["total_tokens"]
-                ?? usage["tokenCount"]
-                ?? usage["token_count"]
-                ?? usage["tokens"])
+        let rawTotal = usage["totalTokens"]
+            ?? usage["total_tokens"]
+            ?? usage["tokenCount"]
+            ?? usage["token_count"]
+            ?? usage["tokens"]
+        let directTotal = read(rawTotal)
         guard hasCounter, let input, let cacheRead, let cacheWrite, let cacheWrite1h,
               cacheWrite1h <= cacheWrite, let output, let directTotal,
               let derivedTotal = CheckedSum.integers([input, cacheRead, cacheWrite, output])
@@ -1321,7 +1363,8 @@ enum PiSessionCostScanner {
         rawUsage.costNanos = costNanos ?? 0
         rawUsage.costSampleCount = costNanos == nil ? 0 : 1
         rawUsage.usageSampleCount = 1
-        return rawUsage
+        let measured = allExact && (rawTotal == nil ? rawInput != nil && rawOutput != nil : directTotal >= derivedTotal)
+        return (rawUsage, measured)
     }
 
     private static func computedCostUSD(

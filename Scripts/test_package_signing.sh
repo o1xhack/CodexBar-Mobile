@@ -123,13 +123,14 @@ import plistlib
 import subprocess
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 source = Path(sys.argv[1]).read_text()
 start = source.index('BUNDLE_ID="com.o1xhack.codexbar"')
 end = source.index('BUILD_TIMESTAMP=', start)
 generation = source[start:end]
-start = source.index('PROVISION_PROFILE="$ROOT/Provisioning/CodexBar_Dev.provisionprofile"')
+start = source.index('# Embed provisioning profile.')
 end = source.index('\nfi', start) + len('\nfi')
 embedding = source[start:end]
 
@@ -149,6 +150,7 @@ for configuration, signing, profile_present, allow_lldb in itertools.product(
         upstream.parent.mkdir(parents=True)
         upstream.write_text('incompatible upstream profile marker\n')
         env = dict(os.environ, ROOT=str(root), APP=str(app), APP_TEAM_ID='3TUERHN53E',
+                   CODEXBAR_PRODUCTIVITY_PROFILE='',
                    CONF=configuration, LOWER_CONF=configuration, SIGNING_MODE=signing, ALLOW_LLDB=allow_lldb)
         result = subprocess.run(['bash', '-eu', '-c', generation + '\n' + embedding],
                                 env=env, capture_output=True, text=True)
@@ -181,6 +183,71 @@ for configuration, signing, profile_present, allow_lldb in itertools.product(
         if embedded.exists():
             assert embedded.read_bytes() == profile.read_bytes()
 print('16 entitlement/profile configuration cases passed.')
+
+legacy = 'iCloud.com.o1xhack.codexbar'
+productivity = 'iCloud.com.o1xhack.productivity'
+start = source.index('sign_main_app() {')
+sign_main_app = source[start:source.index('\n}\n', start) + 3]
+start = source.index('# Finally sign the app bundle itself')
+sign_and_stage = source[start:source.index('\nfi', start) + 3]
+for case in ['valid', 'wrong-leaf', 'legacy', 'no-legacy', 'development', 'wrong-app', 'expired', 'adhoc', 'debug']:
+    with tempfile.TemporaryDirectory(prefix='codexbar-productivity-signing-') as directory:
+        root = Path(directory)
+        app = root / 'Test.app'
+        (app / 'Contents').mkdir(parents=True)
+        profile = root / 'successor.provisionprofile'
+        ids = [legacy] if case == 'legacy' else [productivity] if case == 'no-legacy' else [legacy, productivity]
+        profile.write_bytes(plistlib.dumps({
+            'Platform': ['OSX'], 'ProvisionsAllDevices': True,
+            'DeveloperCertificates': [b'retired-test-leaf', b'current-test-leaf'],
+            'ExpirationDate': datetime(2000 if case == 'expired' else 2099, 1, 1),
+            'Entitlements': {
+                'com.apple.application-identifier': '3TUERHN53E.com.o1xhack.codexbar' + ('.mobile' if case == 'wrong-app' else ''),
+                'com.apple.developer.team-identifier': '3TUERHN53E',
+                'com.apple.developer.ubiquity-kvstore-identifier': '3TUERHN53E.*',
+                'com.apple.developer.icloud-services': '*',
+                'com.apple.developer.icloud-container-environment': 'Development' if case == 'development' else 'Production',
+                'com.apple.developer.icloud-container-identifiers': ids,
+            },
+        }))
+        env = dict(os.environ, ROOT=str(root), APP=str(app), APP_TEAM_ID='3TUERHN53E', ALLOW_LLDB='0',
+                   LOWER_CONF='debug' if case == 'debug' else 'release', SIGNING_MODE='adhoc' if case == 'adhoc' else 'identity',
+                   CODEXBAR_PRODUCTIVITY_PROFILE=str(profile), STAGED_APP_PATH=str(root / 'stage-marker'),
+                   PATH=str(root) + os.pathsep + os.environ['PATH'],
+                   TEST_LEAF='unrelated-test-leaf' if case == 'wrong-leaf' else 'current-test-leaf')
+        # Stub the OS signing tools; entitlement generation, profile embedding and leaf comparison run unmodified.
+        (root / 'security').write_text('#!/bin/bash\n[[ "$1 $2 $3" == "cms -D -i" ]] || exit 1\ncat "$4"\n')
+        (root / 'codesign').write_text('''#!/bin/bash
+set -eu
+case "$1" in
+  --force) touch "$ROOT/mock-sealed" ;;
+  --verify) [[ -f "$ROOT/mock-sealed" && "$2" == --strict && "$3" == *1.2.840.113635.100.6.1.13* && "$4" == "$APP" ]] ;;
+  -d) [[ "$2" == --extract-certificates=* && "$3" == "$APP" ]]; printf %s "$TEST_LEAF" > "${2#*=}0" ;;
+  *) exit 1 ;;
+esac
+''')
+        for tool in ['security', 'codesign']:
+            (root / tool).chmod(0o700)
+        stage_stubs = 'CODESIGN_ARGS=(--force)\ncopy_app_bundle() { touch "$2"; }\nseal_app_bundle_copy() { :; }'
+        result = subprocess.run(['bash', '-euo', 'pipefail', '-c', '\n'.join((generation, embedding, sign_main_app,
+                                                                             stage_stubs, sign_and_stage))],
+                                env=env, capture_output=True, text=True)
+        if case == 'wrong-leaf':
+            assert result.returncode != 0 and 'does not authorize the signed app leaf' in result.stderr, result.stderr
+            assert (root / 'mock-sealed').exists() and not (root / 'stage-marker').exists()
+            continue
+        if case != 'valid':
+            assert result.returncode != 0 and not (app / 'Contents/embedded.provisionprofile').exists(), case
+            continue
+        assert result.returncode == 0, result.stderr
+        assert (root / 'stage-marker').exists()
+        assert (app / 'Contents/embedded.provisionprofile').read_bytes() == profile.read_bytes()
+        key = 'com.apple.developer.icloud-container-identifiers'
+        ents = root / '.build/entitlements'
+        assert plistlib.loads((ents / 'CodexBar.entitlements').read_bytes())[key] == [legacy, productivity]
+        for name in ['CodexBarWidget', 'CodexBarCLI']:
+            assert key not in plistlib.loads((ents / (name + '.entitlements')).read_bytes())
+print('9 opt-in Productivity successor profile cases passed (including signed leaf mismatch before staging).')
 PY
 
 echo "Package signing tests passed."
