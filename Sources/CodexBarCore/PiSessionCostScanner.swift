@@ -175,6 +175,14 @@ enum PiSessionCostScanner {
         var projects: [CostUsageProjectBreakdown] = []
         var sessions: [CostUsageSessionBreakdown] = []
         var detailsAreComplete = false
+
+        static func empty(isComplete: Bool) -> Self {
+            Self(
+                report: CostUsageDailyReport(data: [], summary: nil),
+                isComplete: isComplete,
+                lastScanAt: nil,
+                scopeFingerprint: nil)
+        }
     }
 
     static func loadDailyReportCancellable(
@@ -204,11 +212,7 @@ enum PiSessionCostScanner {
     {
         // Provider-specific by design: Pi exposes native vendor mirrors and its standalone backend history.
         guard provider == .codex || provider == .claude || provider == .pi else {
-            return DailyReportResult(
-                report: CostUsageDailyReport(data: [], summary: nil),
-                isComplete: true,
-                lastScanAt: nil,
-                scopeFingerprint: nil)
+            return .empty(isComplete: true)
         }
 
         let range = CostUsageScanner.CostUsageDayRange(
@@ -326,11 +330,7 @@ enum PiSessionCostScanner {
             reports = self.checkedReports(cache: cache, range: range)
         }
         guard let reports else {
-            return DailyReportResult(
-                report: CostUsageDailyReport(data: [], summary: nil),
-                isComplete: false,
-                lastScanAt: nil,
-                scopeFingerprint: nil)
+            return .empty(isComplete: false)
         }
         // Validate all model/day/range sums before committing the candidate or advancing its age.
         if shouldRefresh, scanIsComplete {
@@ -344,7 +344,8 @@ enum PiSessionCostScanner {
             if let productivityCollectionID {
                 ProductivityNativeSources.send(
                     ProductivityNativeSources.piFacts(cache, changedFrom: cacheBeforeScan),
-                    collectionID: productivityCollectionID, scope: .pi(options.cacheRoot))
+                    collectionID: productivityCollectionID,
+                    scope: .pi(options.cacheRoot))
             }
         }
         // Provider-specific by design: Pi aggregates native vendor mirrors and standalone backend sessions.
