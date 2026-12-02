@@ -104,6 +104,7 @@ struct ProductivityCodexReader {
         pass: Pass,
         admitPage: () -> Bool = { true }) throws -> Bool
     {
+        // Provider-specific by design: a new refusal restarts this Codex rollout, not every file in its session home.
         let ticket = pass.refused[.codex(file)]
         guard let stamp = try CostUsageClaudeFileStamp.readIfPresent(at: file) else { return false }
         guard self.ambiguousFiles[file] != stamp.fileID else { return ticket == nil }
@@ -141,6 +142,8 @@ struct ProductivityCodexReader {
         pass: Pass,
         admitPage: () -> Bool) throws -> Bool
     {
+        // Provider-specific by design: reaching EOF does not clear a Codex refusal unless this rollout's pages
+        // actually delivered the refused fact.
         let ticket = pass.refused[.codex(file)], range = pass.range
         var cursor = self.cursors[file]
         while (cursor?.offset ?? 0) < stamp.size {

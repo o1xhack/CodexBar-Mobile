@@ -997,6 +997,7 @@ extension CostUsageScanner {
         }
         if cacheArtifactIsCurrent {
             if shouldMutateCache, finalCacheArtifactStamp != cacheArtifactStamp, let productivityCollectionID {
+                // Provider-specific by design: Claude has dashboard and regular manifests; retain roots for retry.
                 ProductivityNativeSources.send(
                     ProductivityNativeSources.claudeFacts(cache),
                     collectionID: productivityCollectionID,

@@ -57,7 +57,8 @@ public enum ProductivityNativeSources {
     /// an inferred time on a bare row, and copied fork prefixes are not request identities.
     static func codex(thread: String, response: String, at: Date?, input: Int, output: Int) -> ProductivityFact? {
         guard !thread.isEmpty, !response.isEmpty else { return nil }
-        let id = Self.digest(["codex", thread, response]) // Same identity as CodexRequestLedger.
+        // Provider-specific by design: CodexRequestLedger identifies a response by its owning thread and response ID.
+        let id = Self.digest(["codex", thread, response])
         guard let at, input >= 0, output >= 0, let total = CheckedSum.integers([input, output]) else {
             return .revoke(source: "codex", id: id)
         }
@@ -117,7 +118,7 @@ public enum ProductivityNativeSources {
               let message = row.messageId, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return nil }
         let key: [String]
-        // Native Anthropic message IDs survive copies with missing request/session metadata.
+        // Provider-specific by design: native Anthropic message IDs survive copies that lack request or session IDs.
         // A proxy's local message label is only usable with a request ID. Never mint a
         // second, fallback identity for a copy of that same message missing the request.
         if message.hasPrefix("msg_"), message.utf8.count > 4 {
@@ -146,6 +147,7 @@ public enum ProductivityNativeSources {
 
     static func pi(session: String?, entry: String, usage: PiSessionEntryUsage) -> ProductivityFact? {
         guard let session, !session.isEmpty, !entry.isEmpty else { return nil }
+        // Provider-specific by design: Pi entry IDs are session-scoped, including when a copy contradicts the original.
         let id = Self.digest(["pi", session, entry])
         if usage.conflictingObservation == true { return .revoke(source: "pi", id: id) }
         guard usage.unmeasured != true, let ms = usage.timestampUnixMs, usage.usage.totalTokens >= 0 else { return nil }
@@ -165,6 +167,7 @@ public enum ProductivityNativeSources {
             let old = previous?.files[path]
             for (entry, usage) in file.entryUsages {
                 if old?.sessionID == file.sessionID, old?.entryUsages[entry] == usage { continue }
+                // Provider-specific by design: use Pi's entry measurements, not the mirrored vendor report totals.
                 guard let fact = Self.pi(session: file.sessionID, entry: entry, usage: usage) else { continue }
                 facts[fact.id] = facts[fact.id]?.joined(with: fact) ?? fact
             }

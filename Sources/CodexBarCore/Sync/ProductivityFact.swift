@@ -30,6 +30,8 @@ public struct ProductivityFact: Codable, Equatable, Sendable {
     }
 
     var isValid: Bool {
+        // Provider-specific by design: these wire IDs have measured fact producers; provider registration alone
+        // does not establish a productivity record namespace.
         guard ["codex", "claude", "pi", "cursor", "minimax"].contains(self.source),
               self.id.utf8.count == 64,
               self.id.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return false }
