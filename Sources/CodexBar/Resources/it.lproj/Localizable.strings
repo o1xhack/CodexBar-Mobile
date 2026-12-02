@@ -2962,3 +2962,16 @@
 "MiMo is rate limiting requests. Try again later." = "MiMo sta limitando la frequenza delle richieste. Riprova più tardi.";
 "MiMo request failed. Try refreshing later." = "La richiesta a MiMo non è riuscita. Riprova ad aggiornare più tardi.";
 "Skip cost refresh" = "Salta l’aggiornamento dei costi";
+
+"Share token usage with Memory Trail" = "Condividi il consumo di token con Memory Trail";
+"mobile_productivity_feed_consent" = "I conteggi dei token misurati vengono condivisi insieme alla fonte e alle date nel tuo database iCloud privato. I prompt e i nomi degli account non vengono condivisi. Se disattivi questa opzione, la condivisione si interrompe senza eliminare i dati già caricati.";
+"mobile_productivity_feed_pending" = "Caricamenti in attesa: %ld";
+"Not sharing usage" = "I dati di utilizzo non vengono condivisi";
+"Checking your iCloud account…" = "Verifica dell’account iCloud in corso…";
+"Ready to share usage" = "Tutto pronto per condividere i dati di utilizzo";
+"Waiting to retry" = "In attesa di riprovare";
+"iCloud account changed. Turn sharing off and on to use this account." = "L’account iCloud è cambiato. Disattiva e riattiva la condivisione per usare questo account.";
+"Queue full. Waiting for uploads." = "La coda è piena. In attesa del completamento dei caricamenti.";
+"Cannot access the local upload queue" = "Impossibile accedere alla coda locale dei caricamenti";
+"This build cannot access the Memory Trail iCloud container." = "Questa versione non può accedere al contenitore iCloud di Memory Trail.";
+"mobile_productivity_feed_quarantined" = "Caricamenti rifiutati definitivamente: %ld";
