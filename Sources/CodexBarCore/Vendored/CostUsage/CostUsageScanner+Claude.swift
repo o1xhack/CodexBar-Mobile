@@ -138,6 +138,7 @@ extension CostUsageScanner {
         pricingResolver: CostUsagePricing.ClaudeResolver,
         recordDay: ((String) -> Void)? = nil,
         projectPaths: ClaudeSessionProjectPaths? = nil,
+        includeMeasurementProof: Bool = false,
         checkCancellation: CancellationCheck? = nil) throws -> ClaudeParseResult
     {
         func toInt(_ v: Any?) -> Int {
@@ -269,7 +270,9 @@ extension CostUsageScanner {
                             output: output,
                             costNanos: costNanos ?? 0,
                             costPriced: costNanos != nil,
-                            isIncomplete: isIncomplete ? true : nil)
+                            isIncomplete: isIncomplete ? true : nil,
+                            productivityCountsValid: includeMeasurementProof ? ProductivityNativeSources
+                                .claudeCountsValid(usage) : nil)
 
                         // Keep the final cumulative chunk for each response.
                         if let key = Self.claudeCanonicalRowKey(row) {
@@ -643,6 +646,7 @@ extension CostUsageScanner {
         let forceFullScan: Bool
         let changedPaths: Set<String>
         let pricingResolver: CostUsagePricing.ClaudeResolver
+        let includeMeasurementProof: Bool
         let checkCancellation: CancellationCheck?
     }
 
@@ -700,6 +704,7 @@ extension CostUsageScanner {
             pricingResolver: state.pricingResolver,
             recordDay: { dayBounds?.include($0) },
             projectPaths: projectPaths,
+            includeMeasurementProof: state.includeMeasurementProof,
             checkCancellation: state.checkCancellation)
         let rows = startOffset > 0 ? Self.mergeClaudeRows(existing: cached?.claudeRows ?? [], delta: parsed.rows)
             : parsed.rows
@@ -798,6 +803,7 @@ extension CostUsageScanner {
     {
         // Provider-specific by design: only native Claude transcripts carry project and session attribution.
         let buildsBreakdowns = includeBreakdowns && provider == .claude
+        let productivityCollectionID = provider == .claude ? ProductivityNativeSources.collectionID : nil
         let roots = self.defaultClaudeProjectsRoots(options: options)
         let sourceInventory = try Self.inventoryClaudeRoots(roots, checkCancellation: checkCancellation)
         try checkCancellation?()
@@ -906,6 +912,7 @@ extension CostUsageScanner {
                 forceFullScan: forceFullScan,
                 changedPaths: changedPaths,
                 pricingResolver: pricingResolver,
+                includeMeasurementProof: productivityCollectionID != nil,
                 checkCancellation: checkCancellation)
 
             for path in sourceInventory.keys.sorted() {
@@ -975,6 +982,12 @@ extension CostUsageScanner {
             finalCacheArtifactStamp == cacheArtifactStamp
         }
         if cacheArtifactIsCurrent {
+            if shouldMutateCache, finalCacheArtifactStamp != cacheArtifactStamp, let productivityCollectionID {
+                ProductivityNativeSources.send(
+                    rows.compactMap(ProductivityNativeSources.claude),
+                    collectionID: productivityCollectionID,
+                    scope: .claude(cache: options.cacheRoot, roots: roots, dashboard: cacheContext == .spendDashboard))
+            }
             // Keep the window certificate even if pricing was replaced during this pass.
             // The earlier pricing stamp makes report reuse miss and reprice cached rows.
             reportKey.cacheArtifactStamp = finalCacheArtifactStamp

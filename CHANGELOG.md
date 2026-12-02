@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Mac: add an opt-in Memory Trail productivity feed, visible in Mobile settings when debug settings are enabled. It publishes measured token usage separately from CodexBar Mobile snapshots; it does not share prompts, project paths, or session titles.
+
 ## 0.85.0.2 — 2026-11-30
 
 ### Fixed

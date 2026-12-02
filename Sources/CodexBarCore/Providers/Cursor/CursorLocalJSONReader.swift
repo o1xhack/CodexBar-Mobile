@@ -4,6 +4,8 @@ import Foundation
 
 /// The canonical Tokscale cache is authoritative once present; never combine it with migration CSVs.
 enum CursorLocalJSONReader {
+    private static let productivityDelivery = CursorProductivityDelivery()
+
     enum Result {
         case absent
         case unavailable
@@ -21,7 +23,9 @@ enum CursorLocalJSONReader {
         since: Date,
         until: Date,
         calendar: Calendar = .current,
-        modelsDevCatalog: ModelsDevCatalog? = nil) -> Result
+        modelsDevCatalog: ModelsDevCatalog? = nil,
+        collectionID: UUID? = ProductivityFeed.collectionID,
+        submit: ([ProductivityFact], UUID) -> Bool = ProductivityFeed.submit(_:ifCurrent:)) -> Result
     {
         let url = CursorLocalCSVReader.cacheDirectory(home: home).appendingPathComponent("usage.json")
         do {
@@ -33,12 +37,26 @@ enum CursorLocalJSONReader {
                 && [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code)
                 ? .absent : .unavailable
         }
+        let decoder = CursorProductivityEvent.decoder(collecting: collectionID != nil)
         guard let data = try? Data(contentsOf: url),
-              let document = try? JSONDecoder().decode(Document.self, from: data)
+              let document = try? decoder.decode(Document.self, from: data)
         else { return .unavailable }
         let rows = document.rows.compactMap(\.value)
         let isComplete = rows.count == document.rows.count
-        let events = Self.deduplicated(rows).compactMap { row -> CursorUsageEvent? in
+        let winners = Self.deduplicated(rows)
+        if let collectionID {
+            // Use the established cumulative-snapshot winner, but never inherit an ID from
+            // a heuristic match. A winner without its own evidence cannot become a fact.
+            Self.productivityDelivery.submit(
+                winners,
+                collectionID: collectionID,
+                fact: { row in
+                    row.productivityEvent?.fact(
+                        at: row.event.timestampMS, since: since, until: until, owner: document.validatedOwner)
+                },
+                sink: submit)
+        }
+        let events = winners.compactMap { row -> CursorUsageEvent? in
             let event = row.event
             guard let timestamp = event.validTimestampMS else { return nil }
             let date = Date(timeIntervalSince1970: Double(timestamp) / 1000)
@@ -85,6 +103,7 @@ enum CursorLocalJSONReader {
 
     private struct Document: Decodable {
         let rows: [LossyRow]
+        let validatedOwner: String?
 
         enum CodingKeys: String, CodingKey {
             case rows = "usageEventsDisplay"
@@ -108,7 +127,12 @@ enum CursorLocalJSONReader {
                           UUID(uuidString: owner.generation) != nil,
                           owner.generation == footer.generation, owner.ownerHash == hash
                     else { throw InvalidCache.metadata }
+                    self.validatedOwner = legacy.accountId
+                } else {
+                    self.validatedOwner = nil
                 }
+            } else {
+                self.validatedOwner = nil
             }
             self.rows = try container.decode([LossyRow].self, forKey: .rows)
         }
@@ -148,6 +172,7 @@ enum CursorLocalJSONReader {
         let id: String?
         let identity: Identity
         let event: CursorUsageEvent
+        let productivityEvent: CursorProductivityEvent?
 
         var rankCost: Double {
             self.event.tokenUsage?.totalCents ?? self.event.chargedCents ?? 0
@@ -163,6 +188,7 @@ enum CursorLocalJSONReader {
             let model: String?
             let charged: Amount?
             let usage: Tokens?
+            self.productivityEvent = CursorProductivityEvent.read(from: decoder)
             if let container = try? decoder.container(keyedBy: CodingKeys.self) {
                 self.id = Self.nonempty(try? container.decode(String.self, forKey: .usageEventId))
                 conversation = Self.nonempty(try? container.decode(String.self, forKey: .conversationId))

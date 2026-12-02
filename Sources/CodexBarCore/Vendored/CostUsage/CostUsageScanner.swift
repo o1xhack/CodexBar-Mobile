@@ -366,6 +366,7 @@ enum CostUsageScanner {
         /// Source pricing key of the legacy observation that each request-ledger row replaced.
         /// Ledger and token_count events carry different timestamps, so saved pricing must be found by this key.
         var ledgerLegacyPricingKeys: [Int: CodexSourcePricingKey] = [:]
+        var productivityFacts: [ProductivityFact] = []
     }
 
     /// An observation's turn and request size with its time, for pairing a ledger record with its token_count mirror
@@ -1954,6 +1955,21 @@ enum CostUsageScanner {
             self.resolvedDependencyKeys[sessionId]
         }
 
+        /// Pin the files actually used to resolve a fork, not a fresh ID lookup on every feed page.
+        func resolvedLineageStamps(for sessionID: String) throws -> [URL: CostUsageClaudeFileStamp]? {
+            var id: String? = sessionID, stamps: [URL: CostUsageClaudeFileStamp] = [:]
+            while let current = id {
+                guard stamps.count < 64, let resolution = self.snapshotResolutions[current], resolution.isComplete,
+                      case let .found(url) = try self.fileIndex.lookup(sessionId: current), stamps[url] == nil,
+                      let stamp = try CostUsageClaudeFileStamp.readIfPresent(at: url),
+                      self.dependencyKey(for: current, fileURL: url) == resolution.dependencyKey else { return nil }
+                stamps[url] = stamp
+                id = resolution.forkOrigin?.metadata.forkedFromId
+                if resolution.isFork, id == nil { return nil }
+            }
+            return stamps
+        }
+
         func takePendingParentFiles() -> [URL] {
             let files = self.pendingParentFiles.values.sorted(by: { $0.path < $1.path })
             self.pendingParentFiles.removeAll(keepingCapacity: true)
@@ -2169,6 +2185,7 @@ enum CostUsageScanner {
         let costNanos: Int
         let costPriced: Bool?
         var isIncomplete: Bool?
+        var productivityCountsValid: Bool?
     }
 
     static func loadDailyReport(
@@ -2646,7 +2663,7 @@ enum CostUsageScanner {
         return self.parseDayKey(dayKey, calendar: calendar).map { calendar.startOfDay(for: $0) }
     }
 
-    private static func listCodexRecentlyModifiedFilesRecursive(root: URL, modifiedSince: Date) -> [URL] {
+    static func listCodexRecentlyModifiedFilesRecursive(root: URL, modifiedSince: Date) -> [URL] {
         guard let enumerator = FileManager.default.enumerator(
             at: root.resolvingSymlinksInPath(),
             includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
@@ -3988,8 +4005,14 @@ enum CostUsageScanner {
                 Self.codexJSONFieldOrdinal,
                 from: rawBuffer,
                 in: 0..<rawBuffer.count,
-                atDepth: 1)
+                atDepth: 1,
+                requireIntegerEnd: true)
         }
+    }
+
+    private static func codexOrdinal(_ value: Any?) -> Int? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        return Int(number.stringValue)
     }
 
     static func parseCodexSessionIdentifier(
@@ -4001,7 +4024,7 @@ enum CostUsageScanner {
 
     static let codexSessionMetadataMaxLineBytes = 256 * 1024
 
-    private static func codexSessionMetadata(from obj: [String: Any]) -> CodexSessionMetadata? {
+    static func codexSessionMetadata(from obj: [String: Any]) -> CodexSessionMetadata? {
         guard obj["type"] as? String == "session_meta" else { return nil }
         let payload = obj["payload"] as? [String: Any]
         // The shared tree's session_id may differ from the rollout/thread id.
@@ -4015,11 +4038,29 @@ enum CostUsageScanner {
             forkTimestamp: payload?["timestamp"] as? String ?? obj["timestamp"] as? String,
             projectPath: Self.normalizedCodexProjectPath(payload?["cwd"] as? String),
             isSubagentThread: Self.codexIsSubagentThread(from: payload),
-            subagentHistoryStartOrdinal: (payload?["subagent_history_start_ordinal"] as? NSNumber)?.intValue,
+            subagentHistoryStartOrdinal: Self.codexOrdinal(payload?["subagent_history_start_ordinal"]),
             historyBaseThreadId: Self.codexHistoryBaseThreadId(from: payload),
             requestSessionID: payload?["session_id"] as? String,
             hasCreatorAccount: (payload?["creator_account_id"] as? String)
                 .map { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? false)
+    }
+
+    /// Unlike the cost parser, productivity publication cannot recover an unreadable opening
+    /// header from a later session_meta: that row could belong to copied history.
+    static func openingCodexLeaf(_ file: URL) throws -> CodexSessionMetadata? {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        guard let firstByte = try handle.read(upToCount: 4096), !firstByte.isEmpty else { return nil }
+        var line = firstByte
+        if !line.contains(10),
+           let rest = try handle.read(upToCount: Self.codexSessionMetadataMaxLineBytes + 1 - line.count)
+        {
+            line.append(rest)
+        }
+        guard let newline = line.firstIndex(of: 10),
+              let object = try? JSONSerialization.jsonObject(with: line[..<newline]) as? [String: Any]
+        else { return nil }
+        return Self.codexSessionMetadata(from: object)
     }
 
     static func parseCodexSessionMetadata(
@@ -4138,6 +4179,7 @@ enum CostUsageScanner {
         initialCodexTurnID: String? = nil,
         initialCodexUsageRowIndex: Int = 0,
         initialBufferedSubagentLines: [CodexBufferedFastLine]? = nil,
+        initialPhysicalLineIndex: Int? = nil,
         initialBufferedUnresolvedForkLines: [CodexBufferedFastLine]? = nil,
         initialJSONLResumeState: CostUsageJsonl.ResumeState? = nil,
         initialForkAccountingState: CodexForkAccountingState? = nil,
@@ -4147,11 +4189,21 @@ enum CostUsageScanner {
         maxBytesToRead: Int64? = nil,
         shouldStopReading: ((Int64) -> Bool)? = nil,
         inheritedTotalsResolver: ((String, String) throws -> CodexForkBaseline)? = nil,
+        productivityCollectionID: UUID? = nil,
+        captureProductivityFacts: Bool = false,
+        sessionMetadataObserver: ((CodexSessionMetadata) -> Void)? = nil,
+        subagentPageObserver: (([CodexBufferedFastLine], Int, Int) -> Bool)? = nil,
         ownedRequestObserver: ((CodexRequestUsageRecord, String, CodexRequestPricingEvidence) -> Void)? = nil,
         rejectedRequestObserver: ((CodexInvalidRequestUsage) -> Void)? = nil,
         scanIssueObserver: (() -> Void)? = nil,
         checkCancellation: CancellationCheck? = nil) throws -> CodexParseResult
     {
+        var productivityFacts: [ProductivityFact] = []
+        let collectsProductivity = captureProductivityFacts || productivityCollectionID != nil
+        let publishLeaf = collectsProductivity ? try? Self.openingCodexLeaf(fileURL) : nil
+        // During deferred subagent replay even a row before the first processed session_meta
+        // needs an ordinal pin. Outside replay, ordinary requests keep the usual ownership rules.
+        var pinnedSubagentRow: Bool?
         var currentModel = initialModel
         var previousTotals = initialTotals
         var sessionId = initialForkAccountingState?.metadata.sessionId ?? initialSessionID
@@ -4320,6 +4372,18 @@ enum CostUsageScanner {
                 turnID: turnID,
                 nativeTier: turnID.map { nativeTiersByTurn[$0] ?? .unknown } ?? nativeThreadTier,
                 hasCreatorAccount: codexSession.hasCreatorAccount == true))
+            if let publishLeaf, publishLeaf.sessionId == record.threadID,
+               pinnedSubagentRow ?? !(isSubagentThread || publishLeaf.isSubagentThread),
+               OpenCodexRouteDispatcher.countsTowardCodexSubscription(modelName: model),
+               let fact = ProductivityNativeSources.codex(
+                   thread: record.threadID,
+                   response: responseID,
+                   at: Self.dateFromTimestamp(timestamp),
+                   input: usage.input,
+                   output: usage.output)
+            {
+                productivityFacts.append(fact)
+            }
             // Identity, rather than cumulative counters, proves that a reset is a new request.
             // Copied parent records fail the ownership check above even if the parent is unavailable.
             let isReplay = requestLedger.responseIDs.contains(responseID)
@@ -4626,6 +4690,7 @@ enum CostUsageScanner {
         }
 
         func handleSessionMetadata(_ metadata: CodexSessionMetadata) throws {
+            sessionMetadataObserver?(metadata)
             // The first parsed session_meta is the authoritative leaf. Copied prefixes can
             // contain many embedded ancestor metas; they are shape evidence, never new identity.
             if didCaptureLeafMetadata {
@@ -4940,11 +5005,21 @@ enum CostUsageScanner {
             requestLedger.turnPerformance?[turnID] = performance
         }
 
-        func markRejectedPerformanceUsage(_ record: CodexInvalidRequestUsage) {
+        func handleRejectedUsage(_ record: CodexInvalidRequestUsage) {
             guard !suppressUnownedCopiedPrefix, record.threadID == sessionId,
-                  record.sessionID == nil || record.sessionID == (requestLedger.sessionID ?? sessionId),
-                  let turnID = record.turnID ?? currentTurnID ?? requestLedger.activeTurnID
+                  record.sessionID == nil || record.sessionID == (requestLedger.sessionID ?? sessionId)
             else { return }
+            rejectedRequestObserver?(record)
+            if let publishLeaf, publishLeaf.sessionId == record.threadID,
+               pinnedSubagentRow ?? !(isSubagentThread || publishLeaf.isSubagentThread),
+               let response = record.responseID,
+               !response.isEmpty
+            {
+                productivityFacts.append(.revoke(source: "codex", id: ProductivityNativeSources.digest([
+                    "codex", record.threadID, response,
+                ])))
+            }
+            guard let turnID = record.turnID ?? currentTurnID ?? requestLedger.activeTurnID else { return }
             if requestLedger.turnPerformance == nil { requestLedger.turnPerformance = [:] }
             var performance = requestLedger.turnPerformance?[turnID] ?? CodexTurnPerformanceState()
             performance.hasRejectedUsage = true
@@ -5045,12 +5120,7 @@ enum CostUsageScanner {
                     endOffset: sourceEndOffset,
                     deferredMirror: deferredMirror)
             case let .invalidRequestUsage(record):
-                if !suppressUnownedCopiedPrefix, record.threadID == sessionId,
-                   record.sessionID == nil || record.sessionID == (requestLedger.sessionID ?? sessionId)
-                {
-                    rejectedRequestObserver?(record)
-                }
-                markRejectedPerformanceUsage(record)
+                handleRejectedUsage(record)
             }
             return nil
         }
@@ -5138,7 +5208,8 @@ enum CostUsageScanner {
         var effectiveTargetSize = requestedTargetSize
         let bytesToTarget = max(0, requestedTargetSize - startOffset)
         let boundedBytesToRead = maxBytesToRead.map { min(max(0, $0), bytesToTarget) } ?? bytesToTarget
-        var physicalLineIndex = (initialBufferedSubagentLines?.last?.lineIndex ?? -1) + 1
+        var physicalLineIndex = initialPhysicalLineIndex ?? ((initialBufferedSubagentLines?.last?.lineIndex ?? -1) + 1)
+        var retainedSourceBytes = 0
         var jsonlResumeState = initialJSONLResumeState
         do {
             let scanProgress = try CostUsageJsonl.scanBounded(
@@ -5153,6 +5224,12 @@ enum CostUsageScanner {
                 onLine: { line in
                     let lineIndex = physicalLineIndex
                     physicalLineIndex += 1
+                    let countBefore = pendingSubagentLines?.count
+                    defer {
+                        if subagentPageObserver != nil, let countBefore, pendingSubagentLines?.count != countBefore {
+                            retainedSourceBytes += line.bytes.count
+                        }
+                    }
                     if deferredError != nil {
                         return
                     }
@@ -5286,7 +5363,7 @@ enum CostUsageScanner {
                             try routeFastLine(
                                 parsedLine,
                                 lineIndex: lineIndex,
-                                ordinal: (object["ordinal"] as? NSNumber)?.intValue,
+                                ordinal: Self.codexOrdinal(object["ordinal"]),
                                 endOffset: line.endOffset)
                         } catch {
                             deferredError = error
@@ -5313,6 +5390,7 @@ enum CostUsageScanner {
             // later lineage metadata can reclassify already-buffered totals as copied history.
             let hasUnconsumedPhysicalTail = effectiveTargetSize < currentFileSize
             if var subagentLines = pendingSubagentLines,
+               subagentPageObserver?(subagentLines, physicalLineIndex, retainedSourceBytes) != false,
                parsedBytes >= effectiveTargetSize,
                jsonlResumeState == nil,
                !hasUnconsumedPhysicalTail
@@ -5479,10 +5557,13 @@ enum CostUsageScanner {
                         })),
                     ])
                 try configureForkAccountingIfReady()
+                let publicationBoundary = collectsProductivity ? ProductivityNativeSources.codexSubagentBoundary(
+                    in: subagentLines, session: sessionId) : nil
                 for index in subagentLines.indices
                     where ownedSuffix.map({ subagentLines[index].lineIndex >= $0.startLineIndex }) ?? true
                 {
                     let buffered = subagentLines[index]
+                    pinnedSubagentRow = publicationBoundary.map { (buffered.ordinal ?? Int.min) >= $0 } == true
                     if case .tokenCount = buffered.line,
                        let firstTokenLineIndex = ownedSuffix?.firstTokenLineIndex,
                        buffered.lineIndex < firstTokenLineIndex { continue }
@@ -5498,6 +5579,7 @@ enum CostUsageScanner {
             self.log.warning(
                 "Codex cost usage failed while scanning session file",
                 metadata: ["path": fileURL.path, "error": error.localizedDescription])
+            productivityFacts.removeAll()
             parsedBytes = startOffset
             jsonlResumeState = initialJSONLResumeState
         }
@@ -5519,6 +5601,12 @@ enum CostUsageScanner {
                 remainingInheritedTotals: remainingInheritedTotals)
         } else {
             nil
+        }
+        if let productivityCollectionID {
+            ProductivityNativeSources.send(
+                productivityFacts,
+                collectionID: productivityCollectionID,
+                scope: .codex(fileURL))
         }
         return CodexParseResult(
             days: days,
@@ -5567,7 +5655,8 @@ enum CostUsageScanner {
                 && (requestLedger.turnPerformance?.isEmpty ?? true)
                 ? nil : requestLedger,
             replacedLegacyRowIndices: replacedLegacyRowIndices,
-            ledgerLegacyPricingKeys: ledgerLegacyPricingKeys)
+            ledgerLegacyPricingKeys: ledgerLegacyPricingKeys,
+            productivityFacts: captureProductivityFacts ? productivityFacts : [])
     }
 
     private static func codexTurnID(from payload: [String: Any]) -> String? {

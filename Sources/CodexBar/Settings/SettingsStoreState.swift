@@ -47,6 +47,7 @@ struct SettingsDefaultsState {
     var kiroMenuBarDisplayModeRaw: String?
     var historicalTrackingEnabled: Bool
     var iCloudSyncEnabled: Bool
+    var productivityFeedEnabled: Bool
     var notificationPushToiOSEnabled: Bool
     var multiAccountMenuLayoutRaw: String
     var accountWidgetsEnabled: Bool

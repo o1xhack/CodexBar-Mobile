@@ -725,6 +725,28 @@ final class UsageStore {
             self.knownLimitsAvailability(for: provider)?.isUnavailable == true
     }
 
+    /// A feed-only pass owns only scopes not already refreshed by the ordinary cost machinery.
+    /// It does not enable providers, pricing/network refreshes, token snapshots, or cost tracking.
+    func productivityScanPlan() -> ProductivityNativeCollector.Plan {
+        func normal(_ provider: UsageProvider) -> Bool {
+            self.settings.isCostUsageEffectivelyEnabled(for: provider) && self.isEnabled(provider)
+        }
+        var plan = ProductivityNativeCollector.Plan()
+        plan.profileHomes = self.settings.codexProfileHomePaths
+        plan.claudeDirectories = self.settings.tokenAccounts(for: .claude).compactMap(\.claudeConfigDirectory)
+            .filter { !$0.isEmpty }
+        if normal(.codex) {
+            plan.normalCodexSource = self.settings.codexLocalSessionCostLedgerEnabled ? .liveSystem : self.settings
+                .codexActiveSource
+        }
+        plan.normalClaude = normal(.claude)
+        plan.normalClaudeDirectory = self.claudeTokenCostConfigDirectory
+        plan.normalPi = normal(.pi) ||
+            (plan.normalCodexSource != nil && self.shouldIncludePiSessionsInTokenSnapshot(for: .codex)) ||
+            (plan.normalClaude && self.shouldIncludePiSessionsInTokenSnapshot(for: .claude))
+        return plan
+    }
+
     func needsUsageRefreshRetry(for provider: UsageProvider) -> Bool {
         self.isStale(provider: provider) || !self.hasSatisfiedUsageFetch(for: provider)
     }
@@ -909,6 +931,7 @@ final class UsageStore {
         }
 
         guard completedRefresh else { return false }
+        self.settings.productivityFeed?.refresh(forceBackfill: enrichmentMode != .automatic)
 
         self.scheduleResetBoundaryRefreshIfNeeded(
             normalRefreshInterval: self.normalRefreshIntervalForHeuristics())

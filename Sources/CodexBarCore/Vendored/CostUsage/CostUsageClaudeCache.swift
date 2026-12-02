@@ -505,6 +505,7 @@ extension CostUsageScanner.ClaudeUsageRow {
         case costNanos = "c"
         case costPriced = "priced"
         case isIncomplete = "partial"
+        case productivityCountsValid = "measured"
     }
 }
 
