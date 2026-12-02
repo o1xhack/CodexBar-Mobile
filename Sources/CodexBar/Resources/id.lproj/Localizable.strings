@@ -2960,3 +2960,16 @@
 "MiMo is rate limiting requests. Try again later." = "MiMo membatasi frekuensi permintaan. Coba lagi nanti.";
 "MiMo request failed. Try refreshing later." = "Permintaan MiMo gagal. Coba segarkan lagi nanti.";
 "Skip cost refresh" = "Lewati pembaruan biaya";
+
+"Share token usage with Memory Trail" = "Bagikan penggunaan token dengan Memory Trail";
+"mobile_productivity_feed_consent" = "Jumlah token yang terukur dibagikan beserta sumber dan tanggalnya di basis data iCloud pribadi Anda. Teks perintah dan nama akun tidak dibagikan. Menonaktifkan opsi ini akan menghentikan berbagi tanpa menghapus data yang sudah diunggah.";
+"mobile_productivity_feed_pending" = "Unggahan tertunda: %ld";
+"Not sharing usage" = "Data penggunaan tidak dibagikan";
+"Checking your iCloud account…" = "Memeriksa akun iCloud Anda…";
+"Ready to share usage" = "Siap membagikan data penggunaan";
+"Waiting to retry" = "Menunggu untuk mencoba lagi";
+"iCloud account changed. Turn sharing off and on to use this account." = "Akun iCloud telah berubah. Matikan lalu nyalakan kembali fitur berbagi untuk menggunakan akun ini.";
+"Queue full. Waiting for uploads." = "Antrean penuh. Menunggu unggahan selesai.";
+"Cannot access the local upload queue" = "Tidak dapat mengakses antrean unggahan lokal";
+"This build cannot access the Memory Trail iCloud container." = "Versi ini tidak dapat mengakses kontainer iCloud Memory Trail.";
+"mobile_productivity_feed_quarantined" = "Unggahan yang ditolak secara permanen: %ld";

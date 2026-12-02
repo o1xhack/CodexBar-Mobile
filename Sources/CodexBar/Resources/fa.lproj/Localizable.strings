@@ -2962,3 +2962,16 @@
 "MiMo is rate limiting requests. Try again later." = "MiMo تعداد درخواست‌ها را محدود کرده است. بعداً دوباره امتحان کنید.";
 "MiMo request failed. Try refreshing later." = "درخواست MiMo ناموفق بود. بعداً دوباره تازه‌سازی کنید.";
 "Skip cost refresh" = "رد کردن به‌روزرسانی هزینه";
+
+"Share token usage with Memory Trail" = "اشتراک‌گذاری مصرف توکن با Memory Trail";
+"mobile_productivity_feed_consent" = "تعداد توکن‌های اندازه‌گیری‌شده به همراه منبع و تاریخ آن‌ها در پایگاه دادهٔ خصوصی iCloud شما به اشتراک گذاشته می‌شود. متن درخواست‌ها و نام حساب‌ها به اشتراک گذاشته نمی‌شوند. با خاموش کردن این گزینه، اشتراک‌گذاری متوقف می‌شود اما داده‌هایی که قبلاً بارگذاری شده‌اند حذف نمی‌شوند.";
+"mobile_productivity_feed_pending" = "بارگذاری‌های در انتظار: %ld";
+"Not sharing usage" = "داده‌های مصرف به اشتراک گذاشته نمی‌شوند";
+"Checking your iCloud account…" = "در حال بررسی حساب iCloud شما…";
+"Ready to share usage" = "آمادهٔ اشتراک‌گذاری داده‌های مصرف";
+"Waiting to retry" = "در انتظار تلاش مجدد";
+"iCloud account changed. Turn sharing off and on to use this account." = "حساب iCloud تغییر کرده است. برای استفاده از این حساب، اشتراک‌گذاری را خاموش و دوباره روشن کنید.";
+"Queue full. Waiting for uploads." = "صف پر است. در انتظار تکمیل بارگذاری‌ها.";
+"Cannot access the local upload queue" = "دسترسی به صف محلی بارگذاری امکان‌پذیر نیست";
+"This build cannot access the Memory Trail iCloud container." = "این نسخه به محفظهٔ iCloud مربوط به Memory Trail دسترسی ندارد.";
+"mobile_productivity_feed_quarantined" = "بارگذاری‌های ردشده برای همیشه: %ld";
