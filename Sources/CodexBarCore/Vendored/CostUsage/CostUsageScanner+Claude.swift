@@ -153,6 +153,7 @@ extension CostUsageScanner {
         let pathRole = Self.claudePathRole(fileURL: fileURL)
         var keyedRows: [ClaudeRowKey: ClaudeUsageRow] = [:]
         var unkeyedRows: [ClaudeUsageRow] = []
+        var facts: [String: ProductivityFact] = [:]
         let fallbackSessionKey = Self.claudeFallbackSessionKey(filePath: fileURL.path)
 
         let maxLineBytes = 512 * 1024
@@ -270,9 +271,13 @@ extension CostUsageScanner {
                             output: output,
                             costNanos: costNanos ?? 0,
                             costPriced: costNanos != nil,
-                            isIncomplete: isIncomplete ? true : nil,
-                            productivityCountsValid: includeMeasurementProof ? ProductivityNativeSources
-                                .claudeCountsValid(usage) : nil)
+                            isIncomplete: isIncomplete ? true : nil)
+                        ProductivityNativeSources.observeClaude(
+                            row,
+                            usage: usage,
+                            message: message,
+                            enabled: includeMeasurementProof,
+                            facts: &facts)
 
                         // Keep the final cumulative chunk for each response.
                         if let key = Self.claudeCanonicalRowKey(row) {
@@ -291,7 +296,10 @@ extension CostUsageScanner {
         }
 
         let rows = Self.orderedClaudeRows(keyed: keyedRows, unkeyed: unkeyedRows)
-        return ClaudeParseResult(rows: rows, parsedBytes: parsedBytes)
+        return ClaudeParseResult(
+            rows: rows,
+            parsedBytes: parsedBytes,
+            productivityFacts: includeMeasurementProof ? facts : nil)
     }
 
     private static func claudeOneHourCacheCreationTokens(usage: ClaudeJSONObject, total: Int) -> Int {
@@ -668,6 +676,7 @@ extension CostUsageScanner {
             if let previous = state.previousWindow, let bounds = state.sourceDayBounds[path] {
                 if bounds.isOutside(since: state.range.scanSinceKey, until: state.range.scanUntilKey) {
                     state.cache.files[path]?.claudeRows = []
+                    state.cache.files[path]?.claudeProductivityFacts = nil
                     return
                 }
                 // A narrower window can uncover discarded duplicates unless both windows selected the whole file.
@@ -682,6 +691,7 @@ extension CostUsageScanner {
         let startOffset: Int64 = if let cached, sameFile, !state.forceFullScan,
                                     stamp.size > cached.size,
                                     cached.claudeRows != nil,
+                                    !state.includeMeasurementProof || cached.claudeProductivityFacts != nil,
                                     let parsedBytes = cached.parsedBytes, parsedBytes > 0, parsedBytes <= stamp.size
         {
             parsedBytes
@@ -714,7 +724,11 @@ extension CostUsageScanner {
             days: [:],
             parsedBytes: parsed.parsedBytes,
             codexCostCacheComplete: true,
-            claudeRows: rows)
+            claudeRows: rows,
+            claudeProductivityFacts: parsed.productivityFacts.map { delta in
+                guard startOffset > 0, let prior = cached?.claudeProductivityFacts else { return delta }
+                return prior.merging(delta) { $0.joined(with: $1) }
+            })
         state.cache.files[path] = usage
         state.sourceFileIDs[path] = stamp.fileID
         // Only a complete source scan can certify that no filtered timestamp lies beyond these bounds.
@@ -984,7 +998,7 @@ extension CostUsageScanner {
         if cacheArtifactIsCurrent {
             if shouldMutateCache, finalCacheArtifactStamp != cacheArtifactStamp, let productivityCollectionID {
                 ProductivityNativeSources.send(
-                    rows.compactMap(ProductivityNativeSources.claude),
+                    ProductivityNativeSources.claudeFacts(cache),
                     collectionID: productivityCollectionID,
                     scope: .claude(cache: options.cacheRoot, roots: roots, dashboard: cacheContext == .spendDashboard))
             }

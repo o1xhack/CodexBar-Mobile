@@ -71,8 +71,9 @@ struct ProductivityNativeSourcesTests {
         let env = try CostUsageTestEnvironment()
         defer { env.cleanup() }
         let date = try env.makeLocalNoon(year: 2026, month: 9, day: 1)
-        func row(_ message: String?, usage: [String: Any]) -> [String: Any] {
-            var msg: [String: Any] = ["usage": usage, "model": "claude-fiction", "stop_reason": "end_turn"]
+        func row(_ message: String?, usage: [String: Any], stop: String? = "end_turn") -> [String: Any] {
+            var msg: [String: Any] = ["usage": usage, "model": "claude-fiction"]
+            msg["stop_reason"] = stop
             msg["id"] = message
             return [
                 "type": "assistant",
@@ -88,10 +89,15 @@ struct ProductivityNativeSourcesTests {
             "cache_creation_input_tokens": 8,
             "output_tokens": 2,
         ])
-        let url = try env.writeClaudeProjectFile(relativePath: "project/run.jsonl", contents: env.jsonl([
+        _ = try env.writeClaudeProjectFile(relativePath: "project/run.jsonl", contents: env.jsonl([
+            row("private-message", usage: ["input_tokens": 10, "output_tokens": 1], stop: nil),
+        ]))
+        let url = try env.writeClaudeProjectFile(relativePath: "project/run/subagents/a.jsonl", contents: env.jsonl([
             valid, valid, row(nil, usage: ["input_tokens": 1, "output_tokens": 2]),
             row("bad", usage: ["input_tokens": true, "output_tokens": 4]),
             row("missing", usage: ["input_tokens": 4]),
+            row("msg_conflict", usage: ["input_tokens": 3, "output_tokens": 2]),
+            row("msg_conflict", usage: ["input_tokens": 3, "output_tokens": 4]),
         ]))
         let parsed = try CostUsageScanner.parseClaudeFileCancellable(
             fileURL: url,
@@ -104,13 +110,28 @@ struct ProductivityNativeSourcesTests {
                 now: date,
                 cacheRoot: env.cacheRoot),
             includeMeasurementProof: true)
-        let rows = try JSONDecoder().decode(
-            [CostUsageScanner.ClaudeUsageRow].self,
-            from: JSONEncoder().encode(parsed.rows))
-        let facts = rows.compactMap(ProductivityNativeSources.claude)
-        #expect(facts.count == 1 && facts.first?.tokens == 25 && facts.first?.at == date)
+        let facts = try #require(parsed.productivityFacts).values.sorted { $0.id < $1.id }
+        #expect(facts.count == 2 && facts.contains { $0.tokens == 25 && $0.at == date })
+        #expect(facts.contains(.revoke(
+            source: "claude",
+            id: ProductivityNativeSources.digest(["claude", "message", "msg_conflict"]))))
         let encoded = try JSONEncoder().encode(facts)
         #expect(try #require(String(data: encoded, encoding: .utf8)).contains("private-") == false)
+
+        let live = CostUsageScanExecutor.LockedState<[ProductivityFact]>([])
+        ProductivityNativeSources.$channel.withValue(.init(generation: UUID()) { batch, _ in
+            live.withLock { $0.append(contentsOf: batch) }; return true
+        }) {
+            _ = CostUsageScanner.loadDailyReport(
+                provider: .claude,
+                since: date,
+                until: date,
+                now: date,
+                options: .init(
+                    claudeProjectsRoots: [env.claudeProjectsRoot],
+                    cacheRoot: env.cacheRoot.appendingPathComponent("live")))
+        }
+        #expect(live.withLock { $0.sorted { $0.id < $1.id } } == facts)
 
         // A cost cache built with publishing off carries no measurement proof. Enabling
         // must recover it from the unchanged source, not from coerced legacy counters.
@@ -124,7 +145,7 @@ struct ProductivityNativeSourcesTests {
         func replay() throws -> [ProductivityFact] {
             try ProductivityNativeSources.claudeBackfill(artifact: cached, since: date, until: date, check: {})
         }
-        #expect(try replay() == facts)
+        #expect(try replay().sorted { $0.id < $1.id } == facts)
         try FileManager.default.removeItem(at: url)
         #expect(try replay().isEmpty)
     }

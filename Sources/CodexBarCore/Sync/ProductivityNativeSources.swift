@@ -87,7 +87,20 @@ public enum ProductivityNativeSources {
         return boundary.flatMap { $0 >= 0 ? $0 : nil }
     }
 
-    static func claudeCountsValid(_ usage: ClaudeJSONObject) -> Bool {
+    static func observeClaude(
+        _ row: CostUsageScanner.ClaudeUsageRow,
+        usage: ClaudeJSONObject,
+        message: ClaudeJSONObject,
+        enabled: Bool,
+        facts: inout [String: ProductivityFact])
+    {
+        guard enabled, self.claudeFinalCountsValid(usage, message: message), let fact = claude(row) else { return }
+        facts[fact.id] = facts[fact.id]?.joined(with: fact) ?? fact
+    }
+
+    private static func claudeFinalCountsValid(_ usage: ClaudeJSONObject, message: ClaudeJSONObject) -> Bool {
+        // A nonzero output can still be an intermediate cumulative streaming count.
+        guard CostUsageScanner.claudeTrimmedNonEmpty(message["stop_reason"] as? String) != nil else { return false }
         for key in ["input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"] {
             guard let value = usage[key] else {
                 if key == "input_tokens" || key == "output_tokens" { return false }
@@ -99,8 +112,8 @@ public enum ProductivityNativeSources {
         return true
     }
 
-    static func claude(_ row: CostUsageScanner.ClaudeUsageRow) -> ProductivityFact? {
-        guard row.isIncomplete != true, row.productivityCountsValid == true, let ms = row.timestampUnixMs,
+    private static func claude(_ row: CostUsageScanner.ClaudeUsageRow) -> ProductivityFact? {
+        guard row.isIncomplete != true, let ms = row.timestampUnixMs,
               let message = row.messageId, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return nil }
         let key: [String]
@@ -119,6 +132,16 @@ public enum ProductivityNativeSources {
             id: Self.digest(key),
             at: Date(timeIntervalSince1970: Double(ms) / 1000),
             tokens: total)
+    }
+
+    static func claudeFacts(_ cache: CostUsageCache) -> [ProductivityFact] {
+        // Cost reports prefer parent copies, which need not contain the completed response.
+        var facts: [String: ProductivityFact] = [:]
+        for file in cache.files.values {
+            guard let measured = file.claudeProductivityFacts else { continue }
+            facts.merge(measured) { $0.joined(with: $1) }
+        }
+        return Array(facts.values)
     }
 
     static func pi(session: String?, entry: String, usage: PiSessionEntryUsage) -> ProductivityFact? {
@@ -182,8 +205,7 @@ public enum ProductivityNativeSources {
         let resolver = CostUsagePricing.ClaudeResolver(now: until, cacheRoot: nil)
         for (path, file) in cache.files {
             try check()
-            guard let rows = file.claudeRows,
-                  rows.contains(where: { $0.productivityCountsValid == nil }) else { continue }
+            guard file.claudeProductivityFacts == nil, file.claudeRows?.isEmpty == false else { continue }
             let url = URL(fileURLWithPath: path)
             guard let stamp = CostUsageClaudeFileStamp.read(at: url), stamp.fileID == artifact.sourceFileIDs[path],
                   file.size == stamp.size, file.mtimeUnixMs == stamp.mtimeUnixMs else { continue }
@@ -195,8 +217,8 @@ public enum ProductivityNativeSources {
                 includeMeasurementProof: true,
                 checkCancellation: check)
             guard parsed.parsedBytes == stamp.size, CostUsageClaudeFileStamp.read(at: url) == stamp else { continue }
-            cache.files[path]?.claudeRows = rows.filter { $0.productivityCountsValid != nil } + parsed.rows
+            cache.files[path]?.claudeProductivityFacts = parsed.productivityFacts
         }
-        return CostUsageScanner.reconciledClaudeRows(cache: cache).compactMap(Self.claude)
+        return Self.claudeFacts(cache)
     }
 }

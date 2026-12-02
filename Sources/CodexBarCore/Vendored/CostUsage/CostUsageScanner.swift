@@ -2161,6 +2161,7 @@ enum CostUsageScanner {
     struct ClaudeParseResult {
         let rows: [ClaudeUsageRow]
         let parsedBytes: Int64
+        var productivityFacts: [String: ProductivityFact]?
     }
 
     enum ClaudePathRole: String, Codable, Equatable {
@@ -2185,7 +2186,6 @@ enum CostUsageScanner {
         let costNanos: Int
         let costPriced: Bool?
         var isIncomplete: Bool?
-        var productivityCountsValid: Bool?
     }
 
     static func loadDailyReport(

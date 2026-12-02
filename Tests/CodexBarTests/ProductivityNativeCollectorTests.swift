@@ -116,15 +116,15 @@ struct ProductivityNativeCollectorTests {
             return calls.withLock { $0 }
         }
         func codex(_ id: String) -> [String: Any] { Rows.record(id: id, usage: [1, 0, 2, 0], total: [1, 0, 2, 0]) }
-        func claude(_ id: String) -> [String: Any] {
+        func claude(_ id: String, streaming: Bool = false) -> [String: Any] {
             ["type": "assistant", "timestamp": Rows.timestampA, "message": [
                 "id": "msg_\(id)",
                 "model": "fiction",
                 "usage": [
                     "input_tokens": 3,
-                    "output_tokens": 2,
+                    "output_tokens": streaming ? 1 : 2,
                 ],
-                "stop_reason": "end_turn",
+                "stop_reason": streaming ? NSNull() as Any : "end_turn",
             ]]
         }
         func pi(_ id: String) -> [String: Any] {
@@ -169,6 +169,13 @@ struct ProductivityNativeCollectorTests {
             #expect(calls.withLock { Set($0.map(\.source)) } == ["claude"])
         }
         #expect(try Set(tick(true).map(\.source)) == ["claude", "codex", "pi"])
+        // Refresh after a nonzero cumulative chunk, then append the final row for the same ID.
+        let stream = try FileHandle(forWritingTo: a)
+        defer { try? stream.close() }
+        try stream.seekToEnd()
+        try stream.write(contentsOf: Data(env.jsonl([claude("second", streaming: true)]).utf8))
+        let responseID = ProductivityNativeSources.digest(["claude", "message", "msg_second"])
+        #expect(try tick(false).allSatisfy { $0.id != responseID })
         func append(_ id: String) throws {
             for (file, row) in [(c, codex(id)), (a, claude(id)), (p, pi(id))] {
                 let handle = try FileHandle(forWritingTo: file)
@@ -178,6 +185,7 @@ struct ProductivityNativeCollectorTests {
         }
         try append("second")
         let appended = try tick(false)
+        #expect(Set(appended.filter { $0.id == responseID }.map(\.tokens)) == [5])
         for (source, parts) in [
             ("codex", ["codex", "synthetic-thread", "second"]),
             ("claude", ["claude", "message", "msg_second"]),
