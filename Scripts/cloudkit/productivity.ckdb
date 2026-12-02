@@ -1,0 +1,19 @@
+DEFINE SCHEMA
+
+    RECORD TYPE ProductivityUsageV1 (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        source          STRING QUERYABLE,
+        kind            STRING QUERYABLE,
+        occurredAt      TIMESTAMP QUERYABLE SORTABLE,
+        calendarDay     STRING QUERYABLE SORTABLE,
+        timeZone        STRING,
+        tokens          INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_creator"
+    );
