@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Restore the previous confirmation rules for early Codex weekly resets.
+
 ## 0.85.0.3 — 2026-12-01
 
 ### Added
