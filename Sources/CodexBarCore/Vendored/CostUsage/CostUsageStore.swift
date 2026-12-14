@@ -122,6 +122,8 @@ actor CostUsageStore {
         parserHash: CodexParserHash.value)
     static let cacheGeneration = "sqlite:\(CostUsageStore.schemaVersion)"
     static let compatiblePredecessorParserHashes: Set<String> = [
+        "5bc21af702b528dc", // First dual-container candidate; the scanner contract comments do not change rows.
+        "9b800d1614842203", // Optional productivity observation leaves native cost rows and checkpoints unchanged.
         "c546274ea6111fa7", // Preserve rows and checkpoints from published fork 0.83.0.1.
         "2d777571778d8f12", // Published fork 0.82.0.1; preserve native rows and checkpoints.
         "bf8c2cb80c247dd9", // Published fork 0.79.0.1: preserve native rows and scan checkpoints.
@@ -210,6 +212,7 @@ actor CostUsageStore {
     ]
     /// Keep corrected report totals; earlier predecessors still need Fast repricing.
     static let incompatibleRetainedReportPredecessorParserHashes = CostUsageStore.compatiblePredecessorParserHashes
+        .subtracting(["5bc21af702b528dc", "9b800d1614842203"])
 
     /// Connections to one canonical database share a serial queue, preserving the single-writer
     /// contract without letting a busy database stall independent account stores.

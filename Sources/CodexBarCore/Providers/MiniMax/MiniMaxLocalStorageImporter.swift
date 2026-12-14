@@ -512,7 +512,7 @@ enum MiniMaxLocalStorageImporter {
         return nil
     }
 
-    private static func decodeJWTClaims(_ token: String) -> [String: Any]? {
+    static func decodeJWTClaims(_ token: String) -> [String: Any]? {
         let parts = token.split(separator: ".")
         guard parts.count >= 2 else { return nil }
         let payload = String(parts[1])

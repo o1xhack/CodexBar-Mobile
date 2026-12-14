@@ -523,6 +523,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             missingItemRetriesRemaining: Self.settingsMenuReadinessRetryCount,
             fallbackVerificationRetriesRemaining: Self.settingsMenuFallbackVerificationRetryCount)
         self.cloudSyncCoordinator?.start()
+        if let settings, settings.productivityFeed == nil {
+            settings.productivityFeed = ProductivityFeedController(plan: { [weak self] in
+                self?.store?.productivityScanPlan() ?? .init()
+            })
+            settings.updateProductivityFeedConsent()
+        }
         if !self.hasStartedMobileSync {
             self.mobileSyncCoordinator?.startObserving()
             self.hasStartedMobileSync = true
@@ -585,6 +591,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        self.settings?.productivityFeed?.stop()
         self.cloudSyncCoordinator?.stop()
         if self.hasStartedMobileSync {
             self.mobileSyncCoordinator?.stopObserving()

@@ -9,6 +9,8 @@ public struct MiniMaxUsageFetcher: Sendable {
     struct WebFetchContext {
         let cookie: String
         let authorizationToken: String?
+        var selectedGroup: String?
+        var collectionID: UUID?
         let region: MiniMaxAPIRegion
         @ProcessEnvironment private(set) var environment: [String: String]
         let transport: any ProviderHTTPTransport
@@ -34,6 +36,8 @@ public struct MiniMaxUsageFetcher: Sendable {
         let context = WebFetchContext(
             cookie: cookie,
             authorizationToken: authorizationToken,
+            selectedGroup: groupID,
+            collectionID: ProductivityFeed.collectionID,
             region: region,
             environment: environment,
             transport: transport)
@@ -415,8 +419,14 @@ public struct MiniMaxUsageFetcher: Sendable {
     }
 
     private static func fetchBillingSummary(context: WebFetchContext, now: Date) async throws -> MiniMaxBillingSummary {
+        #if os(macOS)
+        let group = context.collectionID.flatMap { _ in MiniMaxProductivityDays.group(
+            cookie: context.cookie, bearer: context.authorizationToken, selectedGroup: context.selectedGroup) }
+        var productivity = group.map { _ in MiniMaxProductivityDays() }
+        #endif
         var records: [MiniMaxBillingRecord] = []
         var totalCount: Int?
+        var stoppedAtWindow = false
 
         var page = 1
         while true {
@@ -440,14 +450,36 @@ public struct MiniMaxUsageFetcher: Sendable {
                 let message = payload.baseResp?.statusMessage ?? "status_code \(status)"
                 throw MiniMaxUsageError.apiError(message)
             }
+            #if os(macOS)
+            if url == context.region.billingHistoryURL(page: page, limit: Self.billingHistoryLimit),
+               response.response.url == url
+            {
+                productivity?.append(data: response.data, records: payload.chargeRecords)
+            } else {
+                productivity = nil
+            }
+            #endif
             totalCount = payload.totalCount ?? totalCount
             guard !payload.chargeRecords.isEmpty else { break }
             records.append(contentsOf: payload.chargeRecords)
-            if MiniMaxBillingHistoryParser.containsRecordBefore30DayWindow(payload.chargeRecords, now: now) { break }
+            stoppedAtWindow = MiniMaxBillingHistoryParser.containsRecordBefore30DayWindow(
+                payload.chargeRecords,
+                now: now)
+            if stoppedAtWindow { break }
             if let totalCount, records.count >= totalCount { break }
             page += 1
         }
 
+        #if os(macOS)
+        if let group, let productivity, let collectionID = context.collectionID {
+            let facts = productivity.facts(
+                region: context.region,
+                group: group,
+                now: now,
+                stoppedAtWindow: stoppedAtWindow)
+            if !facts.isEmpty { ProductivityFeed.submit(facts, ifCurrent: collectionID) }
+        }
+        #endif
         return MiniMaxBillingHistoryParser.aggregate(records: records, now: now)
     }
 

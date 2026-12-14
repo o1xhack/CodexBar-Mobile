@@ -2959,3 +2959,16 @@
 "MiMo is rate limiting requests. Try again later." = "MiMo đang giới hạn tần suất yêu cầu. Hãy thử lại sau.";
 "MiMo request failed. Try refreshing later." = "Yêu cầu MiMo không thành công. Hãy thử làm mới sau.";
 "Skip cost refresh" = "Bỏ qua làm mới chi phí";
+
+"Share token usage with Memory Trail" = "Chia sẻ mức sử dụng token với Memory Trail";
+"mobile_productivity_feed_consent" = "Số token đo được cùng với nguồn và ngày ghi nhận được chia sẻ trong cơ sở dữ liệu iCloud riêng tư của bạn. Nội dung câu lệnh và tên tài khoản không được chia sẻ. Khi bạn tắt tùy chọn này, việc chia sẻ sẽ dừng lại nhưng dữ liệu đã tải lên sẽ không bị xóa.";
+"mobile_productivity_feed_pending" = "Số lượt tải lên đang chờ: %ld";
+"Not sharing usage" = "Không chia sẻ dữ liệu sử dụng";
+"Checking your iCloud account…" = "Đang kiểm tra tài khoản iCloud của bạn…";
+"Ready to share usage" = "Sẵn sàng chia sẻ dữ liệu sử dụng";
+"Waiting to retry" = "Đang chờ thử lại";
+"iCloud account changed. Turn sharing off and on to use this account." = "Tài khoản iCloud đã thay đổi. Hãy tắt rồi bật lại tính năng chia sẻ để dùng tài khoản này.";
+"Queue full. Waiting for uploads." = "Hàng đợi đã đầy. Đang chờ tải lên xong.";
+"Cannot access the local upload queue" = "Không thể truy cập hàng đợi tải lên trên máy";
+"This build cannot access the Memory Trail iCloud container." = "Phiên bản này không thể truy cập vùng chứa iCloud của Memory Trail.";
+"mobile_productivity_feed_quarantined" = "Số lượt tải lên bị từ chối vĩnh viễn: %ld";

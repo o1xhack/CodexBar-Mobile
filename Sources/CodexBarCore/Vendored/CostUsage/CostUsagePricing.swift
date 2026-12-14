@@ -554,7 +554,9 @@ enum CostUsagePricing {
     /// Version 21: v0.74.0-v0.74.1 merged Codex turn-performance timing, cached-input coverage, and shared
     /// turn identifiers; published 0.73.0.1 stores adopt like upstream 0.73.0 stores.
     /// Version 25: v0.83.0 archived rollouts, home scoping, resumed tiers and Sol Fast pricing.
-    static let parserLogicVersion = 26
+    /// Version 27: native Claude rows attest measured counters independently of tolerant cost parsing.
+    /// Version 28: keep the release cache revision in step with the guarded productivity scanner fingerprint.
+    static let parserLogicVersion = 28
 
     /// Stable string fingerprint of the pricing tables + parser logic.
     /// `CostUsageCacheIO.load` compares this against the value stored

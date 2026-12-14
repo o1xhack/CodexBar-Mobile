@@ -2962,3 +2962,16 @@
 "MiMo is rate limiting requests. Try again later." = "MiMo istek sıklığını sınırlıyor. Daha sonra tekrar deneyin.";
 "MiMo request failed. Try refreshing later." = "MiMo isteği başarısız oldu. Daha sonra yeniden yenileyin.";
 "Skip cost refresh" = "Maliyet yenilemeyi atla";
+
+"Share token usage with Memory Trail" = "Token kullanımını Memory Trail ile paylaş";
+"mobile_productivity_feed_consent" = "Ölçülen token sayıları, kaynakları ve tarihleriyle birlikte özel iCloud veri tabanınızda paylaşılır. İstemler ve hesap adları paylaşılmaz. Bu seçeneği kapattığınızda paylaşım durur ancak daha önce yüklenen veriler silinmez.";
+"mobile_productivity_feed_pending" = "Bekleyen yüklemeler: %ld";
+"Not sharing usage" = "Kullanım verileri paylaşılmıyor";
+"Checking your iCloud account…" = "iCloud hesabınız kontrol ediliyor…";
+"Ready to share usage" = "Kullanım verileri paylaşılmaya hazır";
+"Waiting to retry" = "Yeniden denemek için bekleniyor";
+"iCloud account changed. Turn sharing off and on to use this account." = "iCloud hesabı değişti. Bu hesabı kullanmak için paylaşımı kapatıp yeniden açın.";
+"Queue full. Waiting for uploads." = "Kuyruk dolu. Yüklemelerin tamamlanması bekleniyor.";
+"Cannot access the local upload queue" = "Yerel yükleme kuyruğuna erişilemiyor";
+"This build cannot access the Memory Trail iCloud container." = "Bu sürüm Memory Trail’in iCloud kapsayıcısına erişemiyor.";
+"mobile_productivity_feed_quarantined" = "Kalıcı olarak reddedilen yüklemeler: %ld";

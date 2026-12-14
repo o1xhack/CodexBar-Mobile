@@ -90,7 +90,10 @@ extension SettingsStore {
 
     var debugMenuEnabled: Bool {
         get { self.defaultsState.debugMenuEnabled }
-        set { self.setDefault(\.debugMenuEnabled, newValue, key: "debugMenuEnabled") }
+        set {
+            self.setDefault(\.debugMenuEnabled, newValue, key: "debugMenuEnabled")
+            self.updateProductivityFeedConsent()
+        }
     }
 
     var debugDisableKeychainAccess: Bool {
@@ -385,6 +388,30 @@ extension SettingsStore {
             self.defaultsState.iCloudSyncEnabled = newValue
             self.userDefaults.set(newValue, forKey: "iCloudSyncEnabled")
         }
+    }
+
+    var mobileDeveloperToolsVisible: Bool {
+        Bundle.main.bundleIdentifier?.contains(".debug") == true
+            || ProcessInfo.processInfo.environment["CODEXBAR_DEV"] == "1"
+            || self.debugMenuEnabled
+    }
+
+    /// Device-local consent: intentionally not part of SyncedPreferences or preferences import/export.
+    var productivityFeedEnabled: Bool {
+        get { self.defaultsState.productivityFeedEnabled }
+        set {
+            guard newValue != self.productivityFeedEnabled,
+                  !newValue || self.mobileDeveloperToolsVisible else { return }
+            self.setDefault(\.productivityFeedEnabled, newValue, key: "productivityFeedEnabled")
+            self.updateProductivityFeedConsent(explicit: true)
+        }
+    }
+
+    func updateProductivityFeedConsent(explicit: Bool = false) {
+        self.productivityFeed?.apply(
+            saved: self.productivityFeedEnabled,
+            visible: self.mobileDeveloperToolsVisible,
+            explicit: explicit)
     }
 
     var notificationPushToiOSEnabled: Bool {

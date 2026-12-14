@@ -56,10 +56,17 @@ extension CostUsageScanner {
         _ field: [UInt8],
         from bytes: UnsafeBufferPointer<UInt8>,
         in range: Range<Int>,
-        atDepth targetDepth: Int) -> Int?
+        atDepth targetDepth: Int,
+        requireIntegerEnd: Bool = false) -> Int?
     {
         self.extractJSONByteField(field, from: bytes, in: range, atDepth: targetDepth) { valueIndex in
-            self.parseJSONByteInt(in: bytes, index: &valueIndex, limit: range.upperBound)
+            let result = self.parseJSONByteInt(in: bytes, index: &valueIndex, limit: range.upperBound)
+            if requireIntegerEnd {
+                self.skipJSONByteWhitespace(in: bytes, index: &valueIndex, limit: range.upperBound)
+                guard valueIndex < range.upperBound,
+                      bytes[valueIndex] == 0x2C || bytes[valueIndex] == 0x7D else { return nil }
+            }
+            return result
         }
     }
 

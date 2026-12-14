@@ -136,6 +136,23 @@ struct PiSessionEntryUsage: Codable, Equatable {
     var dayKey: String
     var modelName: String
     var usage: PiPackedUsage
+    var timestampUnixMs: Int64?
+    var conflictingObservation: Bool?
+    var unmeasured: Bool?
+
+    /// Preserve the existing cost scanner's last-row winner; contradictory productivity
+    /// evidence stays withdrawn even if an identical entry appears again in a later tail.
+    func merging(_ appended: Self) -> Self {
+        var result = appended
+        if self.conflictingObservation == true || (self.unmeasured != true && appended.unmeasured != true &&
+            self.timestampUnixMs != nil && appended.timestampUnixMs != nil &&
+            (self.timestampUnixMs != appended.timestampUnixMs || self.usage.totalTokens != appended.usage
+                .totalTokens))
+        {
+            result.conflictingObservation = true
+        }
+        return result
+    }
 }
 
 struct PiModelContext: Codable, Equatable {
