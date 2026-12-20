@@ -1,5 +1,14 @@
 # Changelog — CodexBar Mobile (iOS)
 
+## 3.7.0 (265) — Unreleased
+
+### Added
+- Show Morse credit details and register its existing quota notification types.
+
+### Changed
+- Display Grok Build under its new name while keeping the existing `cursor` provider ID and settings.
+- Stop publishing the retired Antigravity OAuth account list from new Macs. Keep support for snapshots from older Macs.
+
 ## 3.6.0 (264) — Unreleased
 
 ### Added

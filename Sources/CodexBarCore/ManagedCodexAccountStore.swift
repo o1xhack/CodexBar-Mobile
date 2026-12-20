@@ -11,13 +11,20 @@ public protocol ManagedCodexAccountStoring: Sendable {
     func ensureFileExists() throws -> URL
 }
 
+/// Reads registry metadata without touching the account's credential files or persisting a migration.
+public protocol ManagedCodexAccountMetadataLoading: Sendable {
+    func loadAccountMetadata() throws -> ManagedCodexAccountSet
+}
+
 extension ManagedCodexAccountStoring {
     public var lockURL: URL? {
         nil
     }
 }
 
-public struct FileManagedCodexAccountStore: ManagedCodexAccountStoring, @unchecked Sendable {
+public struct FileManagedCodexAccountStore: ManagedCodexAccountStoring, ManagedCodexAccountMetadataLoading,
+    @unchecked Sendable
+{
     public static let currentVersion = 3
 
     package enum Mutation: String, Sendable {

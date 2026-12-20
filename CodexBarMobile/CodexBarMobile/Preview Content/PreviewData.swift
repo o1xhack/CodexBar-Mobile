@@ -451,11 +451,23 @@ enum PreviewData {
             ],
             activeIndex: 0))
 
+    static let morseProvider = ProviderUsageSnapshot(
+        providerID: "morse",
+        providerName: "Morse",
+        primary: nil,
+        secondary: nil,
+        accountEmail: nil,
+        loginMethod: nil,
+        statusMessage: nil,
+        isError: false,
+        lastUpdated: Date().addingTimeInterval(-45),
+        details: [.init(title: "Credits", rows: [.init(label: "Balance", value: "−$2.75")])])
+
     static let sampleSnapshot = SyncedUsageSnapshot(
         providers: [
             claudeProvider, cursorProvider, openRouterProvider, chatGPTProvider, grokProvider,
             kiroProvider, bedrockProvider, moonshotProvider, zaiProvider,
-            openAIDashboardProvider, antigravityMultiAccountProvider,
+            openAIDashboardProvider, antigravityMultiAccountProvider, morseProvider,
         ],
         syncTimestamp: Date().addingTimeInterval(-45),
         deviceName: "MacBook Pro",

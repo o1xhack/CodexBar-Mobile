@@ -113,8 +113,8 @@ struct SyncV079BridgeTests {
             provider: .gemini, requested: "configured", deviceID: "MAC-A", sourceMode: .web) == "configured")
     }
 
-    @Test(arguments: [UsageProvider.futureagi, .munito])
-    func `new providers retain configured keys and isolate unverified accounts by device`(provider: UsageProvider) {
+    @Test(arguments: [UsageProvider.futureagi, .munito, .morse, .antigravity])
+    func `providers retain configured keys and isolate unverified accounts by device`(provider: UsageProvider) {
         let first = SyncCoordinator.syncAccountRecordKey(provider: provider, requested: nil, deviceID: "MAC-A")
         let second = SyncCoordinator.syncAccountRecordKey(provider: provider, requested: nil, deviceID: "MAC-B")
         #expect(first == "device-mac-a")
@@ -127,6 +127,15 @@ struct SyncV079BridgeTests {
             == "configured-account")
         #expect(SyncCoordinator.syncAccountIdentities(provider: provider, identity: nil, accountRecordKey: first)
             == ["\(provider.rawValue):record:device-mac-a"])
+    }
+
+    @Test
+    func `Antigravity retains the legacy email grouping when the provider reports an email`() {
+        let identity = ProviderIdentitySnapshot(
+            providerID: .antigravity, accountEmail: "test@example.invalid", accountOrganization: nil,
+            loginMethod: nil)
+        #expect(SyncCoordinator.syncAccountRecordKey(
+            provider: .antigravity, requested: nil, deviceID: "MAC-A", identity: identity) == nil)
     }
 
     @Test

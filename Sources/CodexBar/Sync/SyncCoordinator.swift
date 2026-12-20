@@ -705,34 +705,6 @@ final class SyncCoordinator {
     }
 
     // swiftlint:disable function_parameter_count
-    /// Builds a `ProviderUsageSnapshot` from a `UsageSnapshot` plus shared
-    /// per-provider data (cost / utilization). Pure function over inputs —
-    /// used by both the active-account main loop and the multi-account
-    /// expansion path. Extraction made multi-account expansion possible
-    /// without code duplication; see R2 in
-    /// `Research/020-multi-account-comprehensive.md`.
-    /// Threads the Antigravity Google-OAuth account list into the wire envelope
-    /// (gap B). iOS already ships the `AntigravityAccountSwitcher` renderer
-    /// (gated on > 1 account); this populates the field the construction-site
-    /// TODO left as nil since iOS 1.7.0. Built from the configured token
-    /// accounts — `label` is the display email, and `ProviderTokenAccount`
-    /// carries no token-expiry so `expiresAt` is nil. Emitted only for > 1
-    /// account, matching the iOS switcher's display condition.
-    private func mapAntigravityAccounts(provider: UsageProvider) -> SyncMultiAccountList? {
-        guard provider == .antigravity,
-              let data = self.settings.tokenAccountsData(for: .antigravity),
-              data.accounts.count > 1
-        else { return nil }
-        let activeIndex = data.clampedActiveIndex()
-        let entries = data.accounts.enumerated().map { index, account in
-            SyncMultiAccountEntry(
-                email: account.label,
-                isActive: index == activeIndex,
-                expiresAt: nil)
-        }
-        return SyncMultiAccountList(accounts: entries, activeIndex: activeIndex)
-    }
-
     private static func mapCodexResetCredits(
         provider: UsageProvider,
         snapshot: UsageSnapshot?) -> SyncCodexResetCredits?
@@ -1452,10 +1424,6 @@ final class SyncCoordinator {
             kiroCredits: kiroCredits,
             bedrockCost: bedrockCost,
             moonshotBalance: moonshotBalance,
-            // gap B: thread the Antigravity Google-OAuth account list so the
-            // iOS AntigravityAccountSwitcher (shipped since 1.7.0) lights up.
-            // Resolves the long-standing nil TODO. See mapAntigravityAccounts.
-            antigravityAccounts: self.mapAntigravityAccounts(provider: provider),
             grokBilling: grokBilling,
             elevenLabsCredits: elevenLabsCredits,
             deepgramUsage: deepgramUsage,
@@ -1512,8 +1480,17 @@ final class SyncCoordinator {
                 return "organization-\(digest)"
             }
             return "device-\(deviceID.lowercased())"
-        case .siliconflow, .tripo, .googledeveloper, .trustedrouter,
+        case .siliconflow, .tripo, .googledeveloper, .trustedrouter, .morse,
              .opendesign, .futureagi, .soniox, .traecn, .abliteration, .chatbox:
+            return requested ?? "device-\(deviceID.lowercased())"
+        case .antigravity:
+            // Official CLI, status-line and offline snapshots can lack an account email.
+            // The legacy anonymous merge key would group unrelated Macs' quotas.
+            if identity?.accountEmailIsFallbackLabel != true,
+               AccountIdentityComputer.normalize(identity?.accountEmail) != nil
+            {
+                return requested
+            }
             return requested ?? "device-\(deviceID.lowercased())"
         case .gemini:
             // The explicit Web source exposes no verified Google account identity. Keep its quotas

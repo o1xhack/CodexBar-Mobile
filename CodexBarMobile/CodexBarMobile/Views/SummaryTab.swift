@@ -524,7 +524,7 @@ enum SummaryPresentation {
             "muse": "Muse Code",
             "openrouter": "OpenRouter",
             "gemini": "Gemini",
-            "cursor": "Cursor",
+            "cursor": "Grok Build",
         ]
         return names[id] ?? accounts.first(where: { $0.providerID == id }).map {
             $0.providerName.components(separatedBy: " · ").first ?? id

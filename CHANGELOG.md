@@ -1,15 +1,25 @@
 # Changelog
 
-## 0.87.0.1 — 2026-12-15
+## 0.87.0.1 — Unreleased
+
+### Added
+
+- Fit up to four providers into one menu bar icon and optionally cycle providers with a shortcut.
+- View Morse balances, Nous Portal allowances, and Grok Bot charges and request counts. Mistral allowances can now use an API key without browser cookies.
 
 ### Changed
 
-- Sync upstream v0.86.0 and v0.87.0, including faster local spending refreshes, updated prices, and the documented Antigravity CLI quota source.
+- Use Antigravity's documented CLI, an optional status-line snapshot, or offline conversation counts instead of in-app OAuth login and live account switching.
+- Refresh local Codex and Claude spending reports with less CPU and disk activity. Local pricing now includes GPT-6.3 Astra.
 - Sync Morse credit details to CodexBar Mobile and preserve identity and settings when Cursor becomes Grok Build.
 
 ### Fixed
 
 - Restore the previous confirmation rules for early Codex weekly resets.
+- Recover Grok weekly usage when the CLI billing method is unavailable.
+- Restore Gemini app usage, recognize more Kiro bonus credits, and correct local Codex and Claude usage totals.
+- Avoid protected-folder prompts while grouping Codex sessions and contain a Keychain memory leak on affected macOS versions.
+- Package the standalone macOS CLI downloads from the signed, notarized app for Apple Silicon and Intel.
 
 ## 0.85.0.3 — 2026-12-01
 

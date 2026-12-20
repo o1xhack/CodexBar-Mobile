@@ -280,8 +280,32 @@ jobs:
       - name: Build CodexBarCLI (release)
         id: build
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.event_name == 'release' && github.token || '' }}
         run: |
           set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == release && "${{ matrix.platform }}" == macos ]]; then
+            APP_ZIP="CodexBar-${RELEASE_TAG#v}.zip"
+            TEAM_ID=3TUERHN53E
+            if [[ "$GITHUB_REPOSITORY" == steipete/CodexBar ]]; then
+              APP_ZIP="CodexBar-macos-universal-${RELEASE_TAG#v}.zip"
+              TEAM_ID=Y5PE65HELJ
+            fi
+            STAGE=$(mktemp -d "$RUNNER_TEMP/codexbar-signed-cli.XXXXXX")
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$APP_ZIP" --dir "$STAGE"
+            ditto -x -k "$STAGE/$APP_ZIP" "$STAGE"
+            HELPERS="$STAGE/CodexBar.app/Contents/Helpers"
+            BIN_DIR="$STAGE/bin"
+            mkdir "$BIN_DIR"
+            lipo "$HELPERS/CodexBarCLI" -thin "${{ matrix.asset-arch }}" -output "$BIN_DIR/CodexBarCLI"
+            codesign --verify --strict --check-notarization \
+              -R "=anchor apple generic and certificate leaf[subject.OU] = \"$TEAM_ID\" and notarized" \
+              "$BIN_DIR/CodexBarCLI"
+            cp -R "$HELPERS/CodexBar_CodexBarCore.bundle" "$BIN_DIR/"
+            echo "bin_dir=$BIN_DIR" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
           BUILD_ARGS=(swift build -c release --product CodexBarCLI)
           if [[ -n "${{ matrix.swift-sdk }}" ]]; then

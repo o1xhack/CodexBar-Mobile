@@ -36,7 +36,7 @@ public enum QuotaProviderList {
         // `displayName:` in Sources/CodexBarCore/Providers/*/*ProviderDescriptor.swift).
         Provider(id: "codex", displayName: "Codex"),
         Provider(id: "claude", displayName: "Claude"),
-        Provider(id: "cursor", displayName: "Cursor"),
+        Provider(id: "cursor", displayName: "Grok Build"),
         Provider(id: "opencode", displayName: "OpenCode"),
         Provider(id: "opencodego", displayName: "OpenCode Go"),
         Provider(id: "alibaba", displayName: "Alibaba"),
@@ -191,6 +191,7 @@ public enum QuotaProviderList {
         Provider(id: "tripo", displayName: "Tripo"),
         Provider(id: "googledeveloper", displayName: "Google Developer Program"),
         Provider(id: "trustedrouter", displayName: "TrustedRouter"),
+        Provider(id: "morse", displayName: "Morse"),
     ]
 
     /// Returns the CloudKit zone name for a given `(providerID, state)`. The

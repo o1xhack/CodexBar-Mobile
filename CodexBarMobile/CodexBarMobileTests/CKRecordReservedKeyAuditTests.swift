@@ -46,8 +46,11 @@ struct CKRecordReservedKeyAuditTests {
     /// corruption), but it WILL crash production if a reserved key is
     /// accidentally used.
     static let auditedRelativePaths: [String] = [
+        "Integrations/MemoryTrail/ProductivityMeasurement.swift",
+        "Scripts/cloudkit/ProductivityAcceptance.swift",
         "Shared/iCloud/CloudSyncManager.swift",
         "Sources/CodexBar/Sync/CloudSyncEngine.swift",
+        "Sources/CodexBarCore/Sync/ProductivityCloudTransport.swift",
     ]
 
     @Test("No source file writes a CKRecord field using a reserved name")

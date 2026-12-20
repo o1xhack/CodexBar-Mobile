@@ -247,7 +247,7 @@ enum MockProviderInjector {
         // Provider-specific by design: upstream v0.75.0–v0.76.0 bundled-plugin providers borrowed by mocks.
         "fal", "flora", "parallel", "claudeplatform", "futureagi", "munito",
         "soniox", "traecn", "abliteration", "chatbox", "opendesign",
-        "siliconflow", "tripo", "googledeveloper", "trustedrouter",
+        "siliconflow", "tripo", "googledeveloper", "trustedrouter", "morse",
     ]
 
     /// Synthetic providerIDs unique to mocks. Always prefixed `_mock_`.
@@ -905,7 +905,7 @@ enum MockProviderInjector {
     /// invariant is intentionally lifted for that reason.
     private static let simpleProviderProfiles: [SimpleProviderProfile] = [
         .init(
-            providerID: "cursor", providerName: "Cursor",
+            providerID: "cursor", providerName: "Grok Build",
             accountLocal: "team", loginMethod: "Business $40",
             primaryUsage: 45, primaryLabel: "Monthly",
             primaryWindowMinutes: 43200,
@@ -2068,6 +2068,12 @@ enum MockProviderInjector {
             primaryUsage: 25, primaryLabel: "Usage",
             primaryWindowMinutes: 0, primaryResetsInSeconds: 0,
             primaryResetDescription: "", secondary: nil, thirtyDayCostUSD: nil, sessionCostUSD: nil),
+        .init(
+            providerID: "morse", providerName: "Morse",
+            accountLocal: "fixture", loginMethod: "API key",
+            primaryUsage: nil, primaryLabel: "Credits",
+            primaryWindowMinutes: 0, primaryResetsInSeconds: 0,
+            primaryResetDescription: "", secondary: nil, thirtyDayCostUSD: nil, sessionCostUSD: nil),
         // Phase G — multi-account second-tab mocks. Each entry below
         // produces a SECOND ProviderUsageSnapshot for an already-
         // present providerID (same provider, different accountLocal
@@ -2345,6 +2351,10 @@ enum MockProviderInjector {
                 .init(label: "Remaining", value: "$12.00"),
                 .init(label: "Limit", value: "$16.00"),
                 .init(label: "This month", value: "$4.00"),
+            ])])
+        case "morse":
+            return V026MockExtras(details: [.init(title: "Credits", rows: [
+                .init(label: "Balance", value: "−$2.75"),
             ])])
         case "zoommate":
             return V026MockExtras(zoomMateCredits: SyncZoomMateCredits(

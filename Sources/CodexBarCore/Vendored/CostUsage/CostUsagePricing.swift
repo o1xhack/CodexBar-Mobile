@@ -558,7 +558,8 @@ enum CostUsagePricing {
     /// Version 25: v0.83.0 archived rollouts, home scoping, resumed tiers and Sol Fast pricing.
     /// Version 27: native Claude rows attest measured counters independently of tolerant cost parsing.
     /// Version 28: keep the release cache revision in step with the guarded productivity scanner fingerprint.
-    static let parserLogicVersion = 28
+    /// Version 29: v0.87.0 Codex and Claude scan, pricing, and day-attribution changes.
+    static let parserLogicVersion = 29
 
     /// Stable string fingerprint of the pricing tables + parser logic.
     /// `CostUsageCacheIO.load` compares this against the value stored
