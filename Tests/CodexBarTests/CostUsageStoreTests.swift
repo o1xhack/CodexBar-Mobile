@@ -958,6 +958,7 @@ extension CostUsageStoreTests {
     private static let testedPredecessorParserHashes = [
         "5bc21af702b528dc", // First dual-container candidate, before the scanner contract documentation.
         "9b800d1614842203", // Before the optional native productivity feed.
+        "ed4b6a81a915b4f8", // Published fork 0.85.0.3.
         "c546274ea6111fa7", // Published fork 0.83.0.1.
         "2d777571778d8f12", // Published fork 0.82.0.1.
         "bf8c2cb80c247dd9", // Published fork 0.79.0.1.

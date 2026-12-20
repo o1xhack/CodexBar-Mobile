@@ -24,6 +24,7 @@ final class MockSyncPusher: SyncPushing, @unchecked Sendable {
     var fetchRecordNamesCallCount = 0
     var fetchRecordNamesLastDeviceID: String?
     var nextFetchRecordNamesResult: [String] = []
+    var fetchRecordNamesFailuresRemaining = 0
 
     @discardableResult
     func pushSnapshot(_ snapshot: SyncedUsageSnapshot) async -> SyncPushResult {
@@ -53,6 +54,10 @@ final class MockSyncPusher: SyncPushing, @unchecked Sendable {
     {
         self.fetchRecordNamesCallCount += 1
         self.fetchRecordNamesLastDeviceID = deviceID
+        if self.fetchRecordNamesFailuresRemaining > 0 {
+            self.fetchRecordNamesFailuresRemaining -= 1
+            return .failure("CloudKit unavailable")
+        }
         return .success(self.nextFetchRecordNamesResult)
     }
 }
@@ -1428,6 +1433,47 @@ struct SyncCoordinatorTests {
 
         #expect(mock.fetchRecordNamesCallCount == 1)
         #expect(mock.deleteCallCount == 0) // no stranded records to clean
+    }
+
+    @Test
+    func `L1 reconcile: a failed startup lookup is retried before cleanup`() async throws {
+        // A retired identity from an earlier Mac process is only visible
+        // through CloudKit. A transient startup failure must not hide it.
+        let settings = self.makeSettingsStore(suite: "SyncCoord-l1-reconcile-retry")
+        settings.iCloudSyncEnabled = true
+        try settings.setProviderEnabled(
+            provider: .codex,
+            metadata: #require(ProviderDefaults.metadata[.codex]),
+            enabled: true)
+        let store = self.makeUsageStore(settings: settings)
+        store._setTokenSnapshotForTesting(
+            CostUsageTokenSnapshot(
+                sessionTokens: 100,
+                sessionCostUSD: 0.1,
+                last30DaysTokens: 1000,
+                last30DaysCostUSD: 1.0,
+                daily: [],
+                updatedAt: Date()),
+            provider: .codex)
+
+        let mock = MockSyncPusher()
+        let retired = "test-device-id|antigravity|retired@example.invalid"
+        mock.nextFetchRecordNamesResult = [retired]
+        mock.fetchRecordNamesFailuresRemaining = 1
+        let coordinator = SyncCoordinator(store: store, settings: settings, syncManager: mock)
+        coordinator.startObserving()
+        for _ in 0..<5 {
+            await Task.yield()
+        }
+        #expect(mock.fetchRecordNamesCallCount == 1)
+
+        await coordinator.pushCurrentSnapshot()
+
+        #expect(mock.fetchRecordNamesCallCount == 2)
+        #expect(Set(mock.deletedRecordNamesAcrossCalls.flatMap(\.self)).contains(retired))
+
+        await coordinator.pushCurrentSnapshot()
+        #expect(mock.fetchRecordNamesCallCount == 2)
     }
 
     @Test

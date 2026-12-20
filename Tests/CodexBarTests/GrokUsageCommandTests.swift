@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import CodexBar
 @testable import CodexBarCore
 
 struct GrokUsageCommandTests {
@@ -76,6 +77,7 @@ struct GrokUsageCommandTests {
             ])
     }
 
+    @MainActor
     @Test
     func `expired bearer still shows grok usage quota when billing method is gone`() async throws {
         let line = #"{"status":"ok","plan":"Super","period":"weekly","usedPercent":68.31,"# +
@@ -89,6 +91,8 @@ struct GrokUsageCommandTests {
 
         #expect(primary.usedPercent == 68.31)
         #expect(primary.windowMinutes == 7 * 24 * 60)
+        #expect(primary.period == .weekly)
+        #expect(SyncCoordinator.mapGrokBilling(provider: .grok, snapshot: usage) == nil)
         #expect(primary.resetsAt == ISO8601DateParser.parse("2026-12-08T01:56:22Z"))
         #expect(usage.identity?.loginMethod == "Super")
         #expect(usage.identity?.accountEmail == "grok@example.com")

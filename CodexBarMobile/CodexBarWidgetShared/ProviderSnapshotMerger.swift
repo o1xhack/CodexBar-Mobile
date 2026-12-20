@@ -106,6 +106,17 @@ enum ProviderSnapshotMerger {
             providerQuotaSources: snapshot.providerQuotaSources)
     }
 
+    /// Macs before v0.87 still label the `cursor` provider "Cursor"; show its current
+    /// name everywhere on iOS while keeping the wire payload and provider ID unchanged.
+    static func withCurrentProviderName(_ provider: ProviderUsageSnapshot) -> ProviderUsageSnapshot {
+        guard provider.providerID == "cursor",
+              provider.providerName == "Cursor" || provider.providerName.hasPrefix("Cursor · ")
+        else { return provider }
+        var renamed = provider
+        renamed.providerName = "Grok Build" + provider.providerName.dropFirst("Cursor".count)
+        return renamed
+    }
+
     static func mergeSnapshots(
         _ snapshots: [SyncedUsageSnapshot],
         linkages: [ProviderAccountLinkage] = [],
@@ -126,7 +137,7 @@ enum ProviderSnapshotMerger {
         var sourceDeviceSyncTimestamps: [Date] = []
         for sourceSnapshot in snapshots {
             let snapshot = Self.effectiveCostSnapshot(sourceSnapshot)
-            let providers = providersForSnapshot(snapshot)
+            let providers = providersForSnapshot(snapshot).map(Self.withCurrentProviderName)
             allProviders.append(contentsOf: providers)
             sourceAppVersions.append(contentsOf: repeatElement(snapshot.appVersion, count: providers.count))
             let deviceID = snapshot.deviceID ?? "legacy:\(snapshot.deviceName)"

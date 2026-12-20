@@ -120,6 +120,11 @@ final class SyncCoordinator {
     /// composites can be detected.
     private var pushHistorySeeded: Bool = false
 
+    /// Whether this process has read its own CloudKit record names once. A failed
+    /// startup lookup is retried by later pushes so records from earlier Mac
+    /// processes, such as a retired account identity, still reach cleanup.
+    private var cloudRecordNamesReconciled = false
+
     /// Per-record consecutive-missing counter for the L1 ghost-records
     /// cleanup's two-cycle confirmation. Multi-account expansion may
     /// transiently shrink the emit set (Codex active-account switch race,
@@ -246,6 +251,7 @@ final class SyncCoordinator {
         // this session covers all candidates the next L1 diff should see.
         self.lastPushedRecordNames = self.lastPushedRecordNames.union(recordNames)
         self.pushHistorySeeded = true
+        self.cloudRecordNamesReconciled = true
         self.recordSyncEvent(
             "Startup reconcile found \(recordNames.count) provider record(s)")
         if ownsPhase, !self.isSyncing { self.syncPhase = .idle }
@@ -488,6 +494,9 @@ final class SyncCoordinator {
         // composites are truly current.
         let currentRecordNames = self.computeCurrentRecordNames(
             from: providerSnapshots)
+        if !self.cloudRecordNamesReconciled {
+            await self.reconcileLastPushedRecordNamesWithCloudKit()
+        }
         self.syncPhase = .cleanup
         if self.pushHistorySeeded {
             let staleRecordNames = self.computeStaleRecordNames(
@@ -1848,7 +1857,10 @@ final class SyncCoordinator {
         // and exact billing-period boundaries); fall back to grok.com
         // web billing if Mac took the web fallback path.
         let cliPercent = g.billing?.monthlyUsedPercent
-        let webPercent = g.webBilling?.usedPercent
+        // A weekly fallback already reaches iOS as the quota window; do not
+        // repeat it as monthly billing.
+        let webIsWeekly = g.webBilling?.windowMinutes == 7 * 24 * 60
+        let webPercent = webIsWeekly ? nil : g.webBilling?.usedPercent
         let percent = cliPercent ?? webPercent
         // CLI exposes monthly cap + used-so-far as cents; convert to
         // USD here so iOS doesn't have to know about the cents wire
@@ -1857,7 +1869,7 @@ final class SyncCoordinator {
         let spend = g.billing?.usage?.totalUsed?.val.map { Double($0) / 100.0 }
         let limit = g.billing?.monthlyLimit?.val.map { Double($0) / 100.0 }
         let resetAt = g.billing?.billingPeriodEndDate
-            ?? g.webBilling?.resetsAt
+            ?? (webIsWeekly ? nil : g.webBilling?.resetsAt)
         // Upstream Grok does not surface a plan-tier string today;
         // wire field is reserved for a future Mac fetcher addition.
         let tier: String? = nil

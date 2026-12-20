@@ -1662,6 +1662,30 @@ struct CloudKitMergeTests {
     }
 
     @Test
+    func `older Mac Cursor names merge as Grok Build without changing identity`() throws {
+        let legacy = ProviderUsageSnapshot(
+            providerID: "cursor", providerName: "Cursor · Team",
+            primary: nil, secondary: nil,
+            accountEmail: "user@example.com", loginMethod: nil,
+            statusMessage: nil, isError: false,
+            lastUpdated: self.olderDate)
+        let other = ProviderUsageSnapshot(
+            providerID: "cursorlike", providerName: "Cursor",
+            primary: nil, secondary: nil,
+            accountEmail: "other@example.com", loginMethod: nil,
+            statusMessage: nil, isError: false,
+            lastUpdated: self.olderDate)
+        let merged = try #require(CloudSyncReader.mergeSnapshots([
+            self.makeSnapshot(
+                deviceName: "Old Mac", deviceID: "uuid-old",
+                providers: [legacy, other], timestamp: self.olderDate),
+        ]))
+        let cursor = try #require(merged.providers.first { $0.providerID == "cursor" })
+        #expect(cursor.providerName == "Grok Build · Team")
+        #expect(merged.providers.first { $0.providerID == "cursorlike" }?.providerName == "Cursor")
+    }
+
+    @Test
     func `non-local cost merge uses cost source freshness instead of usage freshness`() throws {
         let olderCostSource = self.olderDate
         let newerCostSource = self.newerDate

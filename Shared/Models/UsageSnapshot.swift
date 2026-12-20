@@ -1276,7 +1276,7 @@ public struct ProviderUsageSnapshot: Codable, Sendable, Equatable {
     public static let openRouterManagementCostRecordKey = "management-activity"
 
     public let providerID: String
-    public let providerName: String
+    public var providerName: String
     public let primary: SyncRateWindow?
     public let secondary: SyncRateWindow?
     /// Dynamic list of all rate windows (replaces primary/secondary when present).
