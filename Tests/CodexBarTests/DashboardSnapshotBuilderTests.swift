@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import CodexBarCLI
 
-// swiftlint:disable:next type_body_length
 struct DashboardSnapshotBuilderTests {
     @Test
     func `dashboard cost collection does not fetch Cursor when cookie source is off`() async {

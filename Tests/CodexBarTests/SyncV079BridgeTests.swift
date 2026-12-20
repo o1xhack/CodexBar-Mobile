@@ -132,7 +132,9 @@ struct SyncV079BridgeTests {
     @Test
     func `Antigravity retains the legacy email grouping when the provider reports an email`() {
         let identity = ProviderIdentitySnapshot(
-            providerID: .antigravity, accountEmail: "test@example.invalid", accountOrganization: nil,
+            providerID: .antigravity,
+            accountEmail: "test@example.invalid",
+            accountOrganization: nil,
             loginMethod: nil)
         #expect(SyncCoordinator.syncAccountRecordKey(
             provider: .antigravity, requested: nil, deviceID: "MAC-A", identity: identity) == nil)

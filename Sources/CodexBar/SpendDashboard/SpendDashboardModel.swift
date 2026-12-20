@@ -1,6 +1,9 @@
 import CodexBarCore
 import Foundation
 
+// The fork keeps upstream cost grouping and its multi-device provenance in one model.
+// swiftlint:disable file_length
+
 /// Group copies share a memo; its inputs are immutable and cache state does not affect equality.
 private final class SpendHourlyDaysMemo: @unchecked Sendable, Equatable {
     private let lock = NSLock()
@@ -555,7 +558,7 @@ struct SpendDashboardModel: Equatable, Sendable {
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
+    // swiftlint:disable:next function_parameter_count function_body_length
     private static func buildCurrencyGroup(
         currencyCode: String,
         inputs: [ClassifiedInput],

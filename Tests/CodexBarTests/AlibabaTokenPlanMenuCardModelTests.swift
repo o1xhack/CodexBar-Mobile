@@ -27,6 +27,33 @@ struct AlibabaTokenPlanMenuCardModelTests {
             hidePersonalInfo: false,
             now: now)
 
+        #expect(model.metrics.map(\.title) == ["Weekly"])
+    }
+
+    @Test
+    func `rate limits use five hour and weekly labels`() throws {
+        let now = Date(timeIntervalSince1970: 10_368_000)
+        let snapshot = AlibabaTokenPlanUsageSnapshot(
+            planName: "TOKEN PLAN",
+            usedQuota: 250,
+            totalQuota: 1000,
+            remainingQuota: 750,
+            resetsAt: now.addingTimeInterval(30 * 24 * 3600),
+            fiveHourUsedPercent: 7.69,
+            fiveHourResetsAt: now.addingTimeInterval(3600),
+            sevenDayUsedPercent: 2.61,
+            sevenDayResetsAt: now.addingTimeInterval(6 * 24 * 3600),
+            updatedAt: now)
+            .toUsageSnapshot()
+        let metadata = try #require(ProviderDefaults.metadata[.alibabatokenplan])
+
+        let model = ProviderMenuCardTestFixture.make(
+            provider: .alibabatokenplan,
+            metadata: metadata,
+            snapshot: snapshot,
+            hidePersonalInfo: false,
+            now: now)
+
         #expect(model.metrics.map(\.title) == ["5-hour", "Weekly", "Credits"])
     }
 

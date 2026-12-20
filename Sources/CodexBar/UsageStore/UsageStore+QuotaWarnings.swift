@@ -34,6 +34,7 @@ extension UsageStore {
         var changedAntigravitySource = false
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     func handleQuotaWarningTransitions(
         provider: UsageProvider,
         snapshot: UsageSnapshot,
