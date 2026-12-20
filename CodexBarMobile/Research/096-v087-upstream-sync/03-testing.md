@@ -27,10 +27,19 @@
 
 16 行均未连接 CloudKit。实际 record 所有权、push 后前后台收敛、持久缓存、旧记录重现及线上数据对应 UI 不在这组断言内。Schema 静态审计为 `NO_DEPLOY`，见 [跨端影响](02-impact-and-schema.md)。
 
-## iOS：本地 Archive 签名通过，模拟器回归仍未完成
+## iOS：本地 Archive 签名、全量单测与 Duo 回归通过
 
-- Xcode 27.2 (27B52) 本地 Release Archive `CodexBarMobile-6f455a4a9.xcarchive`，3.7.0 (265)，源码 `6f455a4a9338d4225f8b86b3f03c33bd58a99b1a`，Git tree `17dda647af9a77d0194fc6db350fe328a8e4f503`。主 App 和三项 extension 版本一致，`codesign --verify --deep --strict` 通过；主 App 和 Push Extension 的 CloudKit 权限均为 `Production`。归档 ZIP SHA-256：`09a2e36c3fbaa74496dc956e89e2e7d229cab525378b552e3407962cc39bbc66`。未上传。
-- 普通 iPhone 18 Pro Max / 27.2 初轮 Cost 分享旋转和 Summary 筛选两条 UI 用例通过；同轮单测的 CloudKit 静态审计未覆盖三个实际写入点。扩大审计清单后 `build-for-testing` 通过，仍需复跑测试；未把编译当作通过。Duo 姿态回归未完成。
+- Xcode 27.2 (27B52) 本地 Release Archive `CodexBarMobile-6f455a4a9.xcarchive`，3.7.0 (265)，源码 `6f455a4a9338d4225f8b86b3f03c33bd58a99b1a`，Git tree `17dda647af9a77d0194fc6db350fe328a8e4f503`。主 App 和三项 extension 版本一致，`codesign --verify --deep --strict` 通过；主 App 和 Push Extension 的 CloudKit 权限均为 `Production`。归档 ZIP SHA-256：`09a2e36c3fbaa74496dc956e89e2e7d229cab525378b552e3407962cc39bbc66`。未上传。后续提交只改 Mac 的 `Sources/`、`Tests/` 和本记录；iOS `project.yml` 不引用这些路径，Archive 输入不变。
+- 普通 iPhone 18 Pro Max / 27.2 初轮 Cost 分享旋转和 Summary 筛选两条 UI 用例通过。同轮单测的 CloudKit 静态审计未覆盖三个实际写入点；扩大审计清单后用 `sim-run` 复跑全量单测：Swift Testing 1,308 项、XCTest 75 项，0 失败（`ios-unit-r2.xcresult`）。
+- Duo 1 / iOS 27.2 Duo runtime，合成预览数据，均经 `sim-run` 占用并关闭：
+
+| 姿态 | 结果 | 证据 |
+| --- | --- | --- |
+| 外屏竖屏 | 账号与分享草稿旋转后保留、取消不导出；Cost/分享可达；Summary 配额模块当前姿态通过。宽栏独立滚动因宽度 < 760 按设计跳过 | `duo1-r1.xcresult` |
+| 内屏（`serve-sim fold 180`） | Cost/分享可达、双栏独立滚动、Summary 配额模块均通过 | `duo-inner.xcresult` |
+| 原生折叠再展开 | 内屏建立热图草稿，铰链 0° 后外屏保留模板、范围和服务商选择；取消后展开，账号仍为 Codex，新草稿回到 Classic | `duo-fold.xcresult`，57 秒通过 |
+
+  截图核对：内屏 2006 px 宽、外屏 1398 px 宽，两屏截图为真实窗口尺寸变化，不是旋转回执。Summary 跨姿态与普通设备分享旋转同由上表与初轮用例覆盖；部分折叠角度、键盘与大字号未改动，不在本轮范围。
 
 ## Mac：Gemini 离线回归通过，图形验证待隔离会话
 
