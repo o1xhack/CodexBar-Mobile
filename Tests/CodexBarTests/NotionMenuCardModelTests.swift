@@ -39,25 +39,16 @@ struct NotionMenuCardModelTests {
         hidePersonalInfo: Bool = false) throws -> UsageMenuCardView.Model
     {
         let metadata = try #require(ProviderDefaults.metadata[.notion])
-        return UsageMenuCardView.Model.make(.init(
+        return ProviderMenuCardTestFixture.make(
             provider: .notion,
             metadata: metadata,
             snapshot: snapshot,
-            credits: nil,
-            creditsError: nil,
-            dashboardError: nil,
-            tokenSnapshot: nil,
-            tokenError: nil,
-            account: AccountInfo(email: nil, plan: nil),
-            isRefreshing: false,
             lastError: lastError,
             usageBarsShowUsed: true,
-            resetTimeDisplayStyle: .countdown,
-            tokenCostUsageEnabled: false,
             showOptionalCreditsAndExtraUsage: showOptional,
             hidePersonalInfo: hidePersonalInfo,
             weeklyPace: weeklyPace,
-            now: now))
+            now: now)
     }
 
     @Test
@@ -239,18 +230,13 @@ struct NotionMenuCardModelTests {
         let now = Date(timeIntervalSince1970: 1_794_585_600)
         var previews: [UsageMenuCardView.Model] = []
         for optional in [true, false] {
-            let context = ProviderFetchContext(
+            let context = ProviderFetchTestFixture.make(
                 runtime: .app,
                 sourceMode: .web,
-                includeCredits: false,
                 includeOptionalUsage: optional,
                 webTimeout: 15,
-                webDebugDumpHTML: false,
-                verbose: false,
-                env: [:],
                 settings: .make(notion: .init(
                     cookieSource: .manual, manualCookieHeader: "token_v2=synthetic-preview", workspaceID: workspace)),
-                fetcher: UsageFetcher(environment: [:]),
                 claudeFetcher: ClaudeUsageFetcher(browserDetection: BrowserDetection()),
                 browserDetection: BrowserDetection())
             let usage = try await strategy.fetch(context).usage

@@ -25,13 +25,13 @@ struct SettingsStoreAdditionalTests {
     @Test
     func `Qoder settings preserve captured origin and migrate plain headers to global`() {
         let settings = Self.makeSettingsStore(suite: "SettingsStoreAdditionalTests-qoder-origin")
-        settings.qoderCookieSource = .manual
+        settings.setCookieSource(.manual, provider: .qoder)
         let capture = "curl https://qoder.com.cn -H 'Cookie: session=china-fixture'"
-        settings.qoderCookieHeader = capture
+        settings[providerConfig: .qoder, field: .cookieHeader] = capture
         let china: QoderProviderSettings = settings.resolvedCookieSettings(provider: .qoder, tokenOverride: nil)
         #expect(settings.providerConfig(for: .qoder)?.cookieHeader == capture)
         #expect(china.manualCookieOrigin == "https://qoder.com.cn")
-        settings.qoderCookieHeader = "session=legacy-fixture"
+        settings[providerConfig: .qoder, field: .cookieHeader] = "session=legacy-fixture"
         let legacy: QoderProviderSettings = settings.resolvedCookieSettings(provider: .qoder, tokenOverride: nil)
         #expect(legacy.manualCookieOrigin == "https://qoder.com")
     }
@@ -237,7 +237,7 @@ struct SettingsStoreAdditionalTests {
             .opencodego: standard.union([.tertiary]),
             .mistral: [.automatic, .primary, .monthlyPlan],
             .openrouter: [.automatic, .primary],
-            .nous: [.automatic, .primary],
+            .nous: standard.union([.tertiary]),
             .traecn: [.automatic, .primary],
             .xkiro: [.automatic, .primary],
             .raycast: [.automatic, .primary],
@@ -245,6 +245,7 @@ struct SettingsStoreAdditionalTests {
             .soniox: [.automatic, .primary],
             .abliteration: [.automatic, .primary],
             .trustedrouter: [.automatic, .primary],
+            .morse: [.automatic, .primary],
             .coderabbit: [.automatic],
             .replicate: [.automatic],
             .lithosai: [.automatic],

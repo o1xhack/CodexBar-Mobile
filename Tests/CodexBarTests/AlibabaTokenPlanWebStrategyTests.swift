@@ -5,20 +5,6 @@ import Testing
 
 @Suite(.serialized)
 struct AlibabaTokenPlanWebStrategyTests {
-    private struct StubClaudeFetcher: ClaudeUsageFetching {
-        func loadLatestUsage(model _: String) async throws -> ClaudeUsageSnapshot {
-            throw ClaudeUsageError.parseFailed("stub")
-        }
-
-        func debugRawProbe(model _: String) async -> String {
-            "stub"
-        }
-
-        func detectVersion() -> String? {
-            nil
-        }
-    }
-
     @Test
     func `Auto tries the Bailian CLI first then falls back to Web while explicit modes stay strict`() async throws {
         let auto = await AlibabaTokenPlanProviderDescriptor.resolveStrategies(
@@ -223,18 +209,10 @@ struct AlibabaTokenPlanWebStrategyTests {
                 alibabaTokenPlan: ProviderSettingsSnapshot.AlibabaTokenPlanProviderSettings(
                     cookieSource: .auto,
                     manualCookieHeader: nil))
-            let context = ProviderFetchContext(
+            let context = ProviderFetchTestFixture.make(
                 runtime: .cli,
                 sourceMode: .web,
-                includeCredits: false,
-                webTimeout: 1,
-                webDebugDumpHTML: false,
-                verbose: false,
-                env: [:],
-                settings: settings,
-                fetcher: UsageFetcher(environment: [:]),
-                claudeFetcher: StubClaudeFetcher(),
-                browserDetection: BrowserDetection(cacheTTL: 0))
+                settings: settings)
 
             self.clearCookieCaches()
             defer { self.clearCookieCaches() }
@@ -269,18 +247,10 @@ struct AlibabaTokenPlanWebStrategyTests {
                 alibabaTokenPlan: ProviderSettingsSnapshot.AlibabaTokenPlanProviderSettings(
                     cookieSource: .auto,
                     manualCookieHeader: nil))
-            let context = ProviderFetchContext(
+            let context = ProviderFetchTestFixture.make(
                 runtime: .cli,
                 sourceMode: .web,
-                includeCredits: false,
-                webTimeout: 1,
-                webDebugDumpHTML: false,
-                verbose: false,
-                env: [:],
-                settings: settings,
-                fetcher: UsageFetcher(environment: [:]),
-                claudeFetcher: StubClaudeFetcher(),
-                browserDetection: BrowserDetection(cacheTTL: 0))
+                settings: settings)
 
             self.clearCookieCaches()
             defer { self.clearCookieCaches() }
@@ -337,18 +307,11 @@ struct AlibabaTokenPlanWebStrategyTests {
                 AlibabaTokenPlanSettingsReader.quotaURLKey: "https://quota.token-plan.test/data/api.json",
                 AlibabaTokenPlanSettingsReader.hostKey: "https://dashboard.token-plan.test",
             ]
-            let context = ProviderFetchContext(
+            let context = ProviderFetchTestFixture.make(
                 runtime: .cli,
                 sourceMode: .web,
-                includeCredits: false,
-                webTimeout: 1,
-                webDebugDumpHTML: false,
-                verbose: false,
                 env: environment,
-                settings: settings,
-                fetcher: UsageFetcher(environment: environment),
-                claudeFetcher: StubClaudeFetcher(),
-                browserDetection: BrowserDetection(cacheTTL: 0))
+                settings: settings)
 
             self.clearCookieCaches()
             defer { self.clearCookieCaches() }
@@ -512,18 +475,10 @@ struct AlibabaTokenPlanWebStrategyTests {
                 cookieSource: cookieSource,
                 manualCookieHeader: manualCookieHeader,
                 apiRegion: region))
-        return ProviderFetchContext(
+        return ProviderFetchTestFixture.make(
             runtime: .cli,
             sourceMode: sourceMode,
-            includeCredits: false,
-            webTimeout: 1,
-            webDebugDumpHTML: false,
-            verbose: false,
-            env: [:],
-            settings: settings,
-            fetcher: UsageFetcher(environment: [:]),
-            claudeFetcher: StubClaudeFetcher(),
-            browserDetection: BrowserDetection(cacheTTL: 0))
+            settings: settings)
     }
 
     private func cookie(

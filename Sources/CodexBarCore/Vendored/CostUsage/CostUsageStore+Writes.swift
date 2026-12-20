@@ -120,52 +120,6 @@ extension CostUsageStore {
         }
     }
 
-    static func insertFileDayAggregates(
-        _ database: OpaquePointer,
-        path: String,
-        aggregates: [CostUsageStoreDayAggregate]) throws
-    {
-        let insert = try Self.prepare(database, """
-        INSERT INTO file_day_aggregates (
-            file_id, day, model, input_tokens, cached_tokens, output_tokens,
-            reasoning_tokens, request_count, authoritative_cost_nanos,
-            standard_input_tokens, standard_cached_tokens, standard_output_tokens,
-            priority_input_tokens, priority_cached_tokens, priority_output_tokens,
-            standard_tokens, priority_tokens,
-            ultrafast_input_tokens, ultrafast_cached_tokens, ultrafast_output_tokens, ultrafast_tokens
-        ) VALUES ((SELECT id FROM files WHERE path = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(file_id, day, model) DO UPDATE SET
-            input_tokens = excluded.input_tokens,
-            cached_tokens = excluded.cached_tokens,
-            output_tokens = excluded.output_tokens,
-            reasoning_tokens = excluded.reasoning_tokens,
-            request_count = excluded.request_count,
-            authoritative_cost_nanos = excluded.authoritative_cost_nanos,
-            standard_input_tokens = excluded.standard_input_tokens,
-            standard_cached_tokens = excluded.standard_cached_tokens,
-            standard_output_tokens = excluded.standard_output_tokens,
-            priority_input_tokens = excluded.priority_input_tokens,
-            priority_cached_tokens = excluded.priority_cached_tokens,
-            priority_output_tokens = excluded.priority_output_tokens,
-            standard_tokens = excluded.standard_tokens,
-            priority_tokens = excluded.priority_tokens,
-            ultrafast_input_tokens = excluded.ultrafast_input_tokens,
-            ultrafast_cached_tokens = excluded.ultrafast_cached_tokens,
-            ultrafast_output_tokens = excluded.ultrafast_output_tokens,
-            ultrafast_tokens = excluded.ultrafast_tokens
-        """)
-        defer { sqlite3_finalize(insert) }
-        for aggregate in aggregates {
-            sqlite3_reset(insert)
-            sqlite3_clear_bindings(insert)
-            Self.bind(path, to: insert, at: 1)
-            Self.bind(aggregate.day, to: insert, at: 2)
-            Self.bind(aggregate.model, to: insert, at: 3)
-            Self.bindAggregateValues(aggregate, to: insert, startingAt: 4)
-            try Self.stepDone(insert, database: database)
-        }
-    }
-
     /// Checkpoint and contribution replacements share the store's transaction and baseline.
     func applyOpenCodeLocalHistoryPass(
         file: CostUsageStoreFile,
@@ -372,15 +326,46 @@ extension CostUsageStore {
         }
     }
 
-    @discardableResult
-    func replaceDayAggregates(_ aggregates: [CostUsageStoreDayAggregate]) -> Bool {
-        self.withDatabase(default: false) { database in
-            try Self.inTransaction(database) {
-                try Self.deleteHomeRows(database, table: "day_aggregates", home: self.home)
-                try Self.insertDayAggregates(database, aggregates: aggregates, home: self.home)
+    /// Both inputs belong to the snapshot validated under the outer save transaction.
+    static func updateDayAggregates(
+        _ database: OpaquePointer,
+        previous: [CostUsageStoreDayAggregate],
+        current: [CostUsageStoreDayAggregate],
+        home: String) throws
+    {
+        // SQLite's TEXT primary key uses binary collation, including for canonically equivalent names.
+        struct Key: Hashable {
+            let day: Data
+            let model: Data
+            init(_ row: CostUsageStoreDayAggregate) {
+                self.day = Data(row.day.utf8)
+                self.model = Data(row.model.utf8)
             }
-            return true
         }
+        var removed = Dictionary(uniqueKeysWithValues: previous.map { (Key($0), $0) })
+        var inserted: [CostUsageStoreDayAggregate] = []
+        for row in current {
+            let key = Key(row)
+            if removed[key] == row {
+                removed.removeValue(forKey: key)
+            } else {
+                inserted.append(row)
+            }
+        }
+        if !removed.isEmpty {
+            let delete = try self.prepare(
+                database,
+                "DELETE FROM day_aggregates WHERE home = ? AND day = ? AND model = ?")
+            defer { sqlite3_finalize(delete) }
+            for row in removed.values {
+                sqlite3_reset(delete)
+                self.bind(home, to: delete, at: 1)
+                self.bind(row.day, to: delete, at: 2)
+                self.bind(row.model, to: delete, at: 3)
+                try self.stepDone(delete, database: database)
+            }
+        }
+        if !inserted.isEmpty { try self.insertDayAggregates(database, aggregates: inserted, home: home) }
     }
 }
 

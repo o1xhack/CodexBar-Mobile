@@ -130,6 +130,8 @@ extension CostUsageScanner {
 
     static func codexResolvedCostUSD(
         for row: CodexUsageRow,
+        cachedInputOverride: Int? = nil,
+        requirePublishedTier: Bool = false,
         priorityTurns: [String: CodexPriorityTurnMetadata] = [:],
         modelsDevCatalog: ModelsDevCatalog?,
         modelsDevCacheRoot: URL?,
@@ -148,7 +150,7 @@ extension CostUsageScanner {
         let baseCost = CostUsagePricing.codexCostUSD(
             model: pricedModel,
             inputTokens: row.input,
-            cachedInputTokens: row.cached,
+            cachedInputTokens: cachedInputOverride ?? row.cached,
             outputTokens: row.output,
             pricingDate: pricingDate,
             modelsDevCatalog: modelsDevCatalog,
@@ -163,14 +165,14 @@ extension CostUsageScanner {
         guard let priorityCost = CostUsagePricing.codexPriorityCostUSD(
             model: pricedModel,
             inputTokens: row.input,
-            cachedInputTokens: row.cached,
+            cachedInputTokens: cachedInputOverride ?? row.cached,
             outputTokens: row.output,
             pricingDate: pricingDate,
             modelsDevCatalog: modelsDevCatalog,
             modelsDevCacheRoot: modelsDevCacheRoot,
             customPricing: overlay,
             pricingResolver: pricingResolver)
-        else { return baseCost }
+        else { return requirePublishedTier ? nil : baseCost }
         return max(priorityCost, baseCost ?? priorityCost)
     }
 

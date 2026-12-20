@@ -258,7 +258,6 @@ final class SettingsStore {
         configURL: self.configStore.fileURL.deletingLastPathComponent().appendingPathComponent("http-server.json"))
     var productivityFeed: ProductivityFeedController?
     @ObservationIgnored let configStore: CodexBarConfigStore
-    @ObservationIgnored let antigravityOAuthCredentialsStore: AntigravityOAuthCredentialsStore
     @ObservationIgnored let keychainAccessPolicy: SettingsStoreKeychainAccessPolicy
     @ObservationIgnored let legacyCredentialStores: CodexBarConfigMigrator.LegacyStores
     @ObservationIgnored var legacyCredentialRecoverySources: Set<String>
@@ -339,7 +338,6 @@ final class SettingsStore {
             promptKind: .ampCookie),
         copilotTokenStore: any CopilotTokenStoring = KeychainCopilotTokenStore(),
         tokenAccountStore: any ProviderTokenAccountStoring = FileTokenAccountStore(),
-        antigravityOAuthCredentialsStore: AntigravityOAuthCredentialsStore = AntigravityOAuthCredentialsStore(),
         keychainAccessPolicy: SettingsStoreKeychainAccessPolicy = .defaultPolicy,
         performInitialProviderDetection: Bool = !SettingsStore.isRunningTests)
     {
@@ -388,6 +386,16 @@ final class SettingsStore {
             ampCookieStore: ampCookieStore,
             copilotTokenStore: copilotTokenStore,
             tokenAccountStore: tokenAccountStore)
+        if !Self.isRunningTests {
+            do {
+                try AntigravityCredentialRetirement.run(
+                    home: FileManager.default.homeDirectoryForCurrentUser,
+                    legacyAccountsURL: FileTokenAccountStore.defaultURL())
+            } catch {
+                CodexBarLog.logger(LogCategories.configMigration).warning(
+                    "Could not remove retired Antigravity credential files; cleanup will retry on next launch")
+            }
+        }
         let config: CodexBarConfig
         do {
             config = try ProviderInteractionContext.$current.withValue(.background) {
@@ -408,7 +416,6 @@ final class SettingsStore {
             userDefaults: userDefaults, config: config, hadExistingConfig: hadExistingConfig)
         self.userDefaults = userDefaults
         self.configStore = configStore
-        self.antigravityOAuthCredentialsStore = antigravityOAuthCredentialsStore
         self.keychainAccessPolicy = keychainAccessPolicy
         self.legacyCredentialStores = legacyStores
         self.legacyCredentialRecoverySources = Set(CodexBarConfigMigrator.legacySecretSources(stores: legacyStores)
@@ -731,7 +738,8 @@ extension SettingsStore {
                 ?? MergedOverviewLayout.detailed.rawValue,
             mergedOverviewAllAccounts: userDefaults.bool(forKey: "mergedOverviewAllAccounts"),
             switcherShowsIcons: userDefaults.object(forKey: "switcherShowsIcons") as? Bool ?? true,
-            mergeIconsStacked: userDefaults.object(forKey: "mergeIconsStacked") as? Bool ?? false,
+            mergedIconDisplayStyleRaw: userDefaults.string(forKey: "mergedIconDisplayStyle")
+                ?? (userDefaults.bool(forKey: "mergeIconsStacked") ? "stacked" : "switcher"),
             mergeIconStackedTopProviderRaw: userDefaults.string(forKey: "mergeIconStackedTopProvider"),
             mergeIconStackedBottomProviderRaw: userDefaults.string(forKey: "mergeIconStackedBottomProvider"),
             mergedMenuLastSelectedWasOverview: userDefaults.object(
@@ -742,6 +750,7 @@ extension SettingsStore {
             providerDetectionCompleted: userDefaults.object(forKey: "providerDetectionCompleted") as? Bool ?? false,
             providersSortedAlphabetically: userDefaults.object(
                 forKey: "providersSortedAlphabetically") as? Bool ?? false,
+            providersSortedByWeeklyReset: userDefaults.bool(forKey: "providersSortedByWeeklyReset"),
             providersEnabledOnly: userDefaults.bool(forKey: "providersEnabledOnly"),
             appLanguageRaw: userDefaults.string(forKey: "appLanguage"),
             terminalAppRaw: userDefaults.string(forKey: "terminalApp"),
@@ -900,6 +909,7 @@ extension SettingsStore {
     private static func loadMenuBarLayout(userDefaults: UserDefaults) -> MenuBarLayout? {
         MenuBarLayoutPersistence.loadLayout(
             current: self.decodeMenuBarLayout(userDefaults.data(forKey: MenuBarLayoutUserDefaultsKey.layoutCurrent)),
+            v7: self.decodeMenuBarLayout(userDefaults.data(forKey: MenuBarLayoutUserDefaultsKey.layoutV7)),
             v6: self.decodeMenuBarLayout(userDefaults.data(forKey: MenuBarLayoutUserDefaultsKey.layoutV6)),
             v5: self.decodeMenuBarLayout(userDefaults.data(forKey: MenuBarLayoutUserDefaultsKey.layoutV5)),
             v4: self.decodeMenuBarLayout(userDefaults.data(forKey: MenuBarLayoutUserDefaultsKey.layoutV4)),
@@ -916,6 +926,8 @@ extension SettingsStore {
         MenuBarLayoutPersistence.loadLibrary(
             current: self.decodeMenuBarLayoutConditionals(
                 userDefaults.data(forKey: MenuBarLayoutUserDefaultsKey.conditionalsCurrent)),
+            v7: self.decodeMenuBarLayoutConditionals(
+                userDefaults.data(forKey: MenuBarLayoutUserDefaultsKey.conditionalsV7)),
             v6: self.decodeMenuBarLayoutConditionals(
                 userDefaults.data(forKey: MenuBarLayoutUserDefaultsKey.conditionalsV6)),
             v5: self.decodeMenuBarLayoutConditionals(
@@ -945,6 +957,8 @@ extension SettingsStore {
         MenuBarLayoutPersistence.loadOverrides(
             current: self.decodeMenuBarLayoutOverrides(
                 userDefaults.data(forKey: MenuBarLayoutUserDefaultsKey.overridesCurrent)),
+            v7: self.decodeMenuBarLayoutOverrides(
+                userDefaults.data(forKey: MenuBarLayoutUserDefaultsKey.overridesV7)),
             v6: self.decodeMenuBarLayoutOverrides(
                 userDefaults.data(forKey: MenuBarLayoutUserDefaultsKey.overridesV6)),
             v5: self.decodeMenuBarLayoutOverrides(

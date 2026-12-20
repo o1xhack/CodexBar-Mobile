@@ -178,6 +178,7 @@ for configuration, signing, profile_present, allow_lldb in itertools.product(
             assert 'com.apple.developer.icloud-services' not in app_entitlements
             assert 'com.apple.security.application-groups' not in cli_entitlements
         assert widget_entitlements['com.apple.security.app-sandbox'] is True
+        assert 'com.apple.security.automation.apple-events' not in widget_entitlements
         embedded = app / 'Contents/embedded.provisionprofile'
         assert embedded.exists() == profile_present
         if embedded.exists():

@@ -965,6 +965,15 @@ extension CostUsageStoreTests {
         "3f88178bf03ad704",
         "0d41437dcd95c17e", // Published 0.73.0.1 with the ledger pricing fix.
         "68cbd75ed0e591d9", // Published 0.74.1.1 with the ledger pricing fix on upstream 0.74.1.
+        "08c0f6e34497a122", // Retain native history while revision 16 reparses bare usage.
+        "822b2792490a7205", // Missing-source scheduling preserves current rows and checkpoints.
+        "8d78f6fd21825c2c", // Native Codex rows survive the xAI-only pricing change.
+        "11344871927afaa0", // Retain native rows and checkpoints from the pre-merge Cursor pricing head.
+        "4248b8b3f0f14d2d", // Protected-folder grouping leaves native token rows and checkpoints unchanged.
+        "0c3e9fb1ee09ae07", // Cache savings and provider dedupe preserve native rows and checkpoints.
+        "cdd260221e806a7a", // Main before cache savings; native rows and checkpoints are unchanged.
+        "ec1741e7e7d7a118", // Released in 0.85.0; native rows and checkpoints remain compatible.
+        "697b988ae1344634", // Cursor pricing branch before merging main; preserve native rows and checkpoints.
         "0e253ad335df6daa", // Preserve rows and checkpoints when adopting native Ultrafast pricing.
         "51f8655d53d65b3d", // Current main before Terra and Luna Fast repricing.
         "ad011f05e9ab733a", // Released in 0.84.0; retain history while recalculating Fast prices.
@@ -2453,7 +2462,7 @@ private final class SQLiteTestConnection: @unchecked Sendable {
 
 extension CostUsageStoreTests {
     @Test
-    func `retention replacement and budget enforcement cannot change another home`() async throws {
+    func `aggregate writes retention and budgets cannot change another home`() async throws {
         let fixture = try StoreFixture()
         defer { fixture.remove() }
         let first = CostUsageStore(cacheRoot: fixture.root, home: "/fixture/home-a/sessions")
@@ -2463,7 +2472,7 @@ extension CostUsageStoreTests {
             #expect(await store.appendTokenSnapshots([Self.snapshot(path: path, eventIndex: 0)]))
             let aggregate = Self.aggregate(day: "2026-07-01", model: "fixture-model", scale: 1)
             #expect(await store.replaceFileDayAggregates(path: path, aggregates: [aggregate]))
-            #expect(await store.replaceDayAggregates([aggregate]))
+            #expect(await store.mergeDayAggregates([aggregate]))
             #expect(await store.setDiscoveryState(Self.discoveryState(paths: [path])))
         }
         let preserved = await first.readSnapshot()
@@ -2473,7 +2482,7 @@ extension CostUsageStoreTests {
         #expect(await second.rebuildCount == 0)
         _ = await second.retainDayWindow(sinceDay: "2026-08-01", untilDay: "2026-08-01")
         #expect(await second.readSnapshot().files.isEmpty)
-        #expect(await second.replaceDayAggregates([]))
+        #expect(await second.readSnapshot().dayAggregates.isEmpty)
         _ = await second.enforceBudgets(maxRows: 0, maxFileBytes: 0)
         #expect(await first.readSnapshot() == preserved)
         #expect(await first.rebuildCount == 0)

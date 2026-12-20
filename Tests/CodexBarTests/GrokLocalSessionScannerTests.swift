@@ -27,7 +27,6 @@ struct GrokLocalSessionScannerTests {
         }
 
         let summary = GrokLocalSessionScanner.summarize(env: ["GROK_HOME": home.path], lookbackDays: days, now: now)
-        #expect(summary.sessionCount == 2)
         #expect(summary.totalTokens == 200)
         let snapshot = try #require(summary.toCostUsageTokenSnapshot(historyDays: days))
         #expect(snapshot.summary(forLastDays: days, calendar: calendar).totalTokens == snapshot.last30DaysTokens)
@@ -71,7 +70,6 @@ struct GrokLocalSessionScannerTests {
             env: ["GROK_HOME": root.path],
             lookbackDays: 7,
             now: newer)
-        #expect(summary.sessionCount == 2)
         #expect(summary.totalTokens == 350)
         #expect(summary.daily.map(\.totalTokens) == [100, 250])
         #expect(summary.daily.map(\.sessionCount) == [1, 1])
@@ -104,10 +102,9 @@ struct GrokLocalSessionScannerTests {
 
         let summary = GrokLocalSessionScanner.summarize(env: ["GROK_HOME": home.path], lookbackDays: 7, now: now)
 
-        #expect(summary.sessionCount == 1)
         #expect(summary.totalTokens == 5000)
         #expect(summary.daily.map(\.sessionCount) == [1])
-        #expect(Set(summary.models) == ["grok-fixture-primary", "grok-fixture-secondary"])
+        #expect(Set(summary.daily.flatMap(\.models)) == ["grok-fixture-primary", "grok-fixture-secondary"])
     }
 
     @Test
@@ -134,9 +131,7 @@ struct GrokLocalSessionScannerTests {
         #expect(summary.totalTokens == 500)
         #expect(summary.daily.map(\.totalTokens) == [300, 200])
         #expect(summary.daily.map(\.sessionCount) == [1, 1])
-        #expect(summary.sessionCount == 1)
-        #expect(summary.lastSessionAt.map { abs($0.timeIntervalSince(now)) < 1 } == true)
-        #expect(!summary.models.contains("grok-fixture-secondary"))
+        #expect(!summary.daily.flatMap(\.models).contains("grok-fixture-secondary"))
     }
 
     @Test
@@ -154,7 +149,6 @@ struct GrokLocalSessionScannerTests {
         let summary = GrokLocalSessionScanner.summarize(env: ["GROK_HOME": home.path], lookbackDays: 7, now: now)
 
         #expect(summary.totalTokens == 0)
-        #expect(summary.sessionCount == 0)
         #expect(summary.daily.isEmpty)
     }
 
@@ -191,7 +185,6 @@ struct GrokLocalSessionScannerTests {
 
         let summary = GrokLocalSessionScanner.summarize(env: ["GROK_HOME": home.path], lookbackDays: 7, now: now)
 
-        #expect(summary.sessionCount == 1)
         #expect(summary.totalTokens == 100)
     }
 
@@ -306,11 +299,8 @@ struct GrokLocalSessionScannerTests {
         let fileManager = GrokScanRecordingFileManager()
         let summary = GrokLocalSessionScanner.summarize(
             env: ["GROK_HOME": home.path], fileManager: fileManager, now: now)
-        #expect(summary.sessionCount == 1)
         #expect(summary.totalTokens == 100)
-        #expect(summary.lastSessionAt == now)
-        #expect(summary.primaryModel == "example-model")
-        #expect(summary.models == ["example-model"])
+        #expect(summary.daily.flatMap(\.models) == ["example-model"])
         #expect(summary.scannedAt == now)
         let day = try #require(GrokLocalSessionScanner.dayKey(for: now, calendar: .current))
         #expect(summary.daily == [GrokLocalDailyBucket(
@@ -335,11 +325,8 @@ struct GrokLocalSessionScannerTests {
             fileManager: fileManager,
             lookbackDays: 7,
             now: now)
-        #expect(summary.sessionCount == 0)
         #expect(summary.totalTokens == 0)
-        #expect(summary.lastSessionAt == nil)
-        #expect(summary.primaryModel == nil)
-        #expect(summary.models.isEmpty)
+        #expect(summary.daily.flatMap(\.models).isEmpty)
         #expect(summary.daily.isEmpty)
         #expect(summary.scannedAt == now)
         #expect(summary.toCostUsageTokenSnapshot(historyDays: 7) == nil)
@@ -352,11 +339,7 @@ struct GrokLocalSessionScannerTests {
         let localScanTime = try #require(calendar.date(byAdding: .day, value: 1, to: staleRemoteTime))
         let localDay = try #require(GrokLocalSessionScanner.dayKey(for: localScanTime, calendar: calendar))
         let summary = GrokLocalSessionSummary(
-            sessionCount: 1,
             totalTokens: 250,
-            lastSessionAt: localScanTime,
-            primaryModel: "grok-4.6",
-            models: ["grok-4.6"],
             daily: [GrokLocalDailyBucket(
                 date: localDay,
                 totalTokens: 250,
@@ -367,7 +350,6 @@ struct GrokLocalSessionScannerTests {
             billing: nil,
             credentials: nil,
             localSummary: summary,
-            cliVersion: nil,
             updatedAt: staleRemoteTime)
 
         let snapshot = try #require(remote.toUsageSnapshot().costUsage)

@@ -9,6 +9,7 @@ import QuartzCore
 protocol StatusItemControlling: AnyObject {
     func setSettingsOpenHandler(_ handler: @escaping @MainActor (SettingsPane?) -> Void)
     func openMenuFromShortcut()
+    func cycleProviderFromShortcut()
     func runLoginFlowFromSettings(provider: UsageProvider) async
     func celebrationOriginPoint(for provider: UsageProvider?) -> CGPoint?
     func trimRebuildableCachesForMemoryPressure() -> MemoryPressureCacheTrimSummary
@@ -274,7 +275,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
     var lastStayAwakeEnabled: Bool
     var lastAdaptiveActivityScanningEnabled: Bool
     /// Tracks which `usageBarsShowUsed` mode the provider switcher was built with.
-    /// Used to decide whether we can "smart update" menu content without rebuilding the switcher.
+    /// Used to decide whether menu content can reuse the existing switcher.
     var lastSwitcherUsageBarsShowUsed: Bool
     /// Tracks whether the merged-menu switcher was built with the Overview tab visible.
     /// Used to force switcher rebuilds when Overview availability toggles.
@@ -282,15 +283,11 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
     /// Tracks localization-sensitive labels used by the merged menu.
     /// Used to force menu rebuilds when app language changes.
     var lastMenuLocalizationSignature: String = ""
-    /// Tracks which providers the merged menu's switcher was built with, to detect when it needs full rebuild.
-    var lastSwitcherProviders: [ProviderInstanceID] = []
-    /// Tracks which switcher tab state was used for the current merged-menu switcher instance.
-    var lastMergedSwitcherSelection: ProviderSwitcherSelection?
     /// Tracks which provider/overview content is currently attached below the merged-menu switcher.
     var lastMergedMenuContentSelection: ProviderSwitcherSelection?
-    /// Tracks the visible Codex account switcher contents for merged-menu smart updates.
+    /// Tracks the visible Codex account switcher contents for merged-menu content caching.
     var lastCodexAccountMenuDisplay: CodexAccountMenuDisplay?
-    /// Tracks the visible token account switcher contents for merged-menu smart updates.
+    /// Tracks the visible token account switcher contents for merged-menu content caching.
     var lastTokenAccountMenuDisplay: TokenAccountMenuDisplay?
     /// Debounced pre-build of sibling switcher tabs for flicker-free tab switches.
     /// A common-modes Timer (not a Task) so it fires during NSMenu tracking.
@@ -302,8 +299,6 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
     }
 
     var claudeSwapInspectedAccountID: ProviderAccountIdentity?
-    /// Compact multi-account layout: providers whose collapsed healthy tail is revealed this menu session.
-    var compactAccountExpandedHealthyTailProviders: Set<ProviderInstanceID> = []
     /// Keeps detached merged-menu tab content reusable while the same menu remains open.
     var mergedSwitcherContentCaches: [ObjectIdentifier: [ProviderSwitcherSelection: CachedMergedSwitcherMenuContent]]
         = [:]

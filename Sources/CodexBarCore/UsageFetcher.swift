@@ -1445,20 +1445,6 @@ public struct UsageFetcher: Sendable {
             resetDescription: UsageFormatter.resetDescription(from: resetsAtDate))
     }
 
-    private static func makeTTYWindow(
-        percentLeft: Int?,
-        windowMinutes: Int,
-        resetsAt: Date?,
-        resetDescription: String?) -> RateWindow?
-    {
-        guard let percentLeft else { return nil }
-        return RateWindow(
-            usedPercent: max(0, 100 - Double(percentLeft)),
-            windowMinutes: windowMinutes,
-            resetsAt: resetsAt,
-            resetDescription: resetDescription)
-    }
-
     private static func parseCredits(_ balance: String?) -> Double {
         guard let balance, let val = Double(balance) else { return 0 }
         return val
@@ -1680,25 +1666,6 @@ extension UsageFetcher {
             if let usage = self.emptyCodexUsageSnapshotIfIdentified(identity: identity) {
                 return usage
             }
-            throw UsageError.noRateLimitsFound
-        }
-        return state.toUsageSnapshot()
-    }
-
-    static func _mapCodexStatusForTesting(_ status: CodexStatusSnapshot) throws -> UsageSnapshot {
-        guard let state = CodexReconciledState.fromCLI(
-            primary: self.makeTTYWindow(
-                percentLeft: status.fiveHourPercentLeft,
-                windowMinutes: 300,
-                resetsAt: status.fiveHourResetsAt,
-                resetDescription: status.fiveHourResetDescription),
-            secondary: self.makeTTYWindow(
-                percentLeft: status.weeklyPercentLeft,
-                windowMinutes: 10080,
-                resetsAt: status.weeklyResetsAt,
-                resetDescription: status.weeklyResetDescription),
-            identity: nil)
-        else {
             throw UsageError.noRateLimitsFound
         }
         return state.toUsageSnapshot()

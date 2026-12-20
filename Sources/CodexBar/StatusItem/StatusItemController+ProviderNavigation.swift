@@ -2,6 +2,23 @@ import AppKit
 import CodexBarCore
 
 extension StatusItemController {
+    func cycleProviderFromShortcut() {
+        let context = UnifiedIconContext(
+            source: self.settings.unifiedIconSource,
+            focusedProvider: nil,
+            isMergedMenuOpen: self.isMergedMenuOpen,
+            isStacked: self.stackedMergeIconProvidersIfActive() != nil)
+        let current = self.settings.mergedMenuLastSelectedWasOverview ? nil : self.selectedMenuProvider
+        guard let provider = context.nextProvider(
+            after: current ?? self.primaryProviderForUnifiedIcon(),
+            mergeIcons: self.shouldMergeIcons,
+            enabledProviders: self.store.enabledProvidersForDisplay()) else { return }
+        self.settings.mergedMenuLastSelectedWasOverview = false
+        self.selectedMenuProvider = provider
+        self.lastMenuProvider = provider
+        self.refreshProviderSelectionDependentUI()
+    }
+
     func refreshProviderSelectionDependentUI(
         refreshOpenMenus: Bool = false,
         deferRendering: Bool = false)
@@ -41,7 +58,10 @@ extension StatusItemController {
     {
         guard self.shouldMergeIcons else { return }
         let enabledProviders = self.store.enabledFirstPartyProvidersForDisplay()
-        let switcherProviderIDs = self.switcherProviderIDs(enabledFirstPartyProviders: enabledProviders)
+        let trackedMenu = menu ?? self.providerSwitcherShortcutMenuID.flatMap { self.openMenus[$0] }
+        let visibleSwitcher = trackedMenu?.items.first?.view as? ProviderSwitcherView
+        let switcherProviderIDs = visibleSwitcher?.providerIDs
+            ?? self.switcherProviderIDs(enabledFirstPartyProviders: enabledProviders)
         guard switcherProviderIDs.count > 1 else { return }
 
         let includesOverview = self.includesOverviewTab(enabledProviders: enabledProviders)
@@ -75,10 +95,8 @@ extension StatusItemController {
                 self.selectedMenuProvider = provider
                 self.lastMenuProvider = provider
             }
-            self.lastMergedSwitcherSelection = selection
             self.refreshProviderSelectionDependentUI(deferRendering: true)
         }
-        let trackedMenu = menu ?? self.providerSwitcherShortcutMenuID.flatMap { self.openMenus[$0] }
         if let trackedMenu {
             self.requestProviderSwitcherMenuRebuild(
                 trackedMenu,
