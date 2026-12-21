@@ -1706,15 +1706,6 @@ struct CloudKitMergeTests {
                 statusMessage: nil, isError: false,
                 lastUpdated: date)
         }
-        let merged = try #require(ProviderSnapshotMerger.mergeSnapshots([
-            self.makeSnapshot(
-                deviceName: "Mac", deviceID: "uuid-a",
-                providers: [antigravity("user@example.com", self.olderDate), antigravity(nil, self.newerDate)],
-                timestamp: self.newerDate),
-        ]))
-        #expect(merged.providers.map(\.accountEmail) == [nil])
-
-        // A pre-v0.87 unkeyed anonymous record is retired by the newer device-keyed record.
         let keyed = ProviderUsageSnapshot(
             providerID: "antigravity", providerName: "Antigravity",
             primary: nil, secondary: nil,
@@ -1722,6 +1713,20 @@ struct CloudKitMergeTests {
             statusMessage: nil, isError: false,
             lastUpdated: self.newerDate,
             accountRecordKey: "device-uuid-a")
+        let merged = try #require(ProviderSnapshotMerger.mergeSnapshots([
+            self.makeSnapshot(
+                deviceName: "Mac", deviceID: "uuid-a",
+                providers: [antigravity("user@example.com", self.olderDate), keyed],
+                timestamp: self.newerDate),
+        ]))
+        #expect(merged.providers.map(\.accountEmail) == [nil])
+
+        // An older Mac's unkeyed offline fallback does not retire its email quota.
+        let legacyOffline = ProviderSnapshotMerger.withoutRetiredAntigravityRecords(
+            [antigravity("user@example.com", self.olderDate), antigravity(nil, self.newerDate)])
+        #expect(legacyOffline.count == 2)
+
+        // A pre-v0.87 unkeyed anonymous record is retired by the newer device-keyed record.
         let upgraded = ProviderSnapshotMerger.withoutRetiredAntigravityRecords([antigravity(nil, self.olderDate), keyed])
         #expect(upgraded.map(\.accountRecordKey) == ["device-uuid-a"])
 

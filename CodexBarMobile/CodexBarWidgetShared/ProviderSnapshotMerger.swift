@@ -124,7 +124,11 @@ enum ProviderSnapshotMerger {
             provider.providerID == "antigravity" && !MockProviderDetector.isMock(provider)
         }
         let antigravity = providers.filter(isReal)
-        let newestAnonymous = antigravity.filter { !hasEmail($0) }.map(\.lastUpdated).max()
+        // Only a v0.87 device-keyed anonymous record retires an email record; an older Mac's
+        // unkeyed offline fallback must not hide its last known quota.
+        let newestAnonymous = antigravity
+            .filter { !hasEmail($0) && $0.accountRecordKey?.hasPrefix("device-") == true }
+            .map(\.lastUpdated).max()
         // A pre-v0.87 Mac's unkeyed anonymous record is retired by its device-keyed successor.
         let newestDeviceKeyed = antigravity
             .filter { $0.accountRecordKey?.hasPrefix("device-") == true }

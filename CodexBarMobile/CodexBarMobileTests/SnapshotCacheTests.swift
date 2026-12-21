@@ -16,6 +16,7 @@ struct SnapshotCacheTests {
         id: String,
         name: String? = nil,
         email: String? = nil,
+        recordKey: String? = nil,
         lastUpdated: Date) -> ProviderUsageSnapshot
     {
         // Include a non-empty primary rate window so the provider does NOT
@@ -33,7 +34,8 @@ struct SnapshotCacheTests {
             loginMethod: nil,
             statusMessage: nil,
             isError: false,
-            lastUpdated: lastUpdated)
+            lastUpdated: lastUpdated,
+            accountRecordKey: recordKey)
     }
 
     private func snapshot(
@@ -605,13 +607,17 @@ struct SnapshotCacheTests {
     func `A retired Antigravity email record cannot hide the newer anonymous quota`() {
         // The upgraded Mac failed to delete its retired email record; only the newer record counts.
         let retired = self.provider(id: "antigravity", email: "user@example.com", lastUpdated: self.t1)
-        let live = self.provider(id: "antigravity", email: nil, lastUpdated: self.t2)
-        let kept = SnapshotCache.dropOrphansAndStale(["antigravity|user@example.com": retired, "antigravity|_": live])
-        #expect(Set(kept.keys) == ["antigravity|_"])
+        let live = self.provider(id: "antigravity", email: nil, recordKey: "device-mac-a", lastUpdated: self.t2)
+        let kept = SnapshotCache.dropOrphansAndStale([
+            "antigravity|user@example.com": retired, "antigravity|device-mac-a": live,
+        ])
+        #expect(Set(kept.keys) == ["antigravity|device-mac-a"])
 
         // A newer email record still wins over an older anonymous one.
         let newerEmail = self.provider(id: "antigravity", email: "user@example.com", lastUpdated: self.t3)
-        let afterEmail = SnapshotCache.dropOrphansAndStale(["antigravity|user@example.com": newerEmail, "antigravity|_": live])
+        let afterEmail = SnapshotCache.dropOrphansAndStale([
+            "antigravity|user@example.com": newerEmail, "antigravity|device-mac-a": live,
+        ])
         #expect(Set(afterEmail.keys) == ["antigravity|user@example.com"])
 
         // Other providers keep the existing email-over-anonymous rule.
