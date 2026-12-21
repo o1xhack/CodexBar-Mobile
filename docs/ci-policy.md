@@ -57,6 +57,12 @@ manual dispatch with a pinned `source_ref`. This lets a capacity repair validate
 only the failed compatibility check while retaining completed matrix evidence.
 It never runs on PR updates and is not a replacement for the normal matrices.
 
+Since the v0.87 sync, upstream builds and tests only with Xcode 27, and its test
+sources need the Swift 6.4 compiler. `swift-test-macos` therefore runs on the
+GitHub-hosted `xcode-27` image, and the compatibility job builds the app and CLI
+products (`swift build`) without test targets, keeping the `Package.swift`
+Swift 6.2 tools-version claim and the Xcode 26 CLI release build honest.
+
 The job allows 60 minutes: the v0.79 fork build had no compiler errors but reached
 only 3313/3365 build steps before the previous 30-minute limit cancelled it.
 The Swift/Xcode version, build command, cache key and target coverage are unchanged.
