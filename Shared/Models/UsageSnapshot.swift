@@ -1276,7 +1276,24 @@ public struct ProviderUsageSnapshot: Codable, Sendable, Equatable {
     public static let openRouterManagementCostRecordKey = "management-activity"
 
     public let providerID: String
-    public let providerName: String
+    public var providerName: String
+
+    /// Names an older Mac release used for a provider that upstream has since renamed,
+    /// keyed by provider ID. Only these exact names are replaced; current names pass through.
+    private static let legacyProviderNames: [String: (old: String, current: String)] = [
+        "cursor": (old: "Cursor", current: "Grok Build"),
+    ]
+
+    /// Shows a renamed provider under its current name when an older Mac (or a saved widget
+    /// selection) still uses the old one. A decoration after the base name (" (…)" or " · …")
+    /// is kept. The wire payload and provider ID stay unchanged.
+    public static func currentProviderName(providerID: String?, providerName: String) -> String {
+        guard let providerID, let alias = self.legacyProviderNames[providerID] else { return providerName }
+        let rest = providerName.dropFirst(alias.old.count)
+        guard providerName.hasPrefix(alias.old), rest.isEmpty || rest.hasPrefix(" (") || rest.hasPrefix(" · ")
+        else { return providerName }
+        return alias.current + rest
+    }
     public let primary: SyncRateWindow?
     public let secondary: SyncRateWindow?
     /// Dynamic list of all rate windows (replaces primary/secondary when present).

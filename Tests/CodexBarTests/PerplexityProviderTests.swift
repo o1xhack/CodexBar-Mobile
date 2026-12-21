@@ -3,6 +3,23 @@ import Testing
 @testable import CodexBarCore
 
 struct PerplexityProviderTests {
+    @Test
+    func `manual cookie or environment session exempts Linux CLI from browser support`() {
+        let cli = PerplexityProviderDescriptor.descriptor.cli
+        let manual = ProviderSettingsSnapshot.make(
+            perplexity: .init(cookieSource: .manual, manualCookieHeader: "__Secure-next-auth.session-token=abc"))
+        let automatic = ProviderSettingsSnapshot.make(
+            perplexity: .init(cookieSource: .auto, manualCookieHeader: nil))
+
+        #expect(cli.isBrowserSupportExempt(sourceMode: .auto, environment: nil, settings: manual))
+        #expect(cli.isBrowserSupportExempt(
+            sourceMode: .auto,
+            environment: ["PERPLEXITY_SESSION_TOKEN": "abc"],
+            settings: automatic))
+        #expect(!cli.isBrowserSupportExempt(sourceMode: .auto, environment: [:], settings: automatic))
+        #expect(!cli.isBrowserSupportExempt(sourceMode: .auto, environment: nil, settings: nil))
+    }
+
     @Test(arguments: [UsageProvider.perplexity, .qoder])
     func `cookie cutovers are authoritative without prototype flag and availability never imports`(
         provider: UsageProvider) async
@@ -36,23 +53,13 @@ struct PerplexityProviderTests {
     }
 
     private static func context(settings: ProviderSettingsSnapshot) -> ProviderFetchContext {
-        ProviderFetchContext(
+        ProviderFetchTestFixture.make(
             runtime: .app,
             sourceMode: .auto,
-            includeCredits: false,
             webTimeout: 15,
-            webDebugDumpHTML: false,
-            verbose: false,
             env: ["PERPLEXITY_SESSION_TOKEN": "environment-fixture"],
             settings: settings,
             fetcher: UsageFetcher(environment: [:]),
-            claudeFetcher: StubClaudeFetcher(),
-            browserDetection: BrowserDetection(cacheTTL: 0))
-    }
-
-    private struct StubClaudeFetcher: ClaudeUsageFetching {
-        func loadLatestUsage(model _: String) async throws -> ClaudeUsageSnapshot { throw URLError(.unknown) }
-        func debugRawProbe(model _: String) async -> String { "fixture" }
-        func detectVersion() -> String? { nil }
+            claudeFetcher: ProviderTestClaudeFetcher(error: URLError(.unknown), debug: "fixture"))
     }
 }

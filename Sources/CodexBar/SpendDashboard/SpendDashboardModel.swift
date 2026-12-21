@@ -1,6 +1,9 @@
 import CodexBarCore
 import Foundation
 
+// The fork keeps upstream cost grouping and its multi-device provenance in one model.
+// swiftlint:disable file_length
+
 /// Group copies share a memo; its inputs are immutable and cache state does not affect equality.
 private final class SpendHourlyDaysMemo: @unchecked Sendable, Equatable {
     private let lock = NSLock()
@@ -236,6 +239,7 @@ struct SpendDashboardModel: Equatable, Sendable {
         let modelHistoryCompleteness: ModelHistoryCompleteness
         let modelTokenAttributionCompleteness: ModelHistoryCompleteness
         let incompleteModelProviders: Set<ProviderInstanceID>
+        var cacheSavings: CostUsageCacheSavings?
         let tokenMix: CostUsageTokenMix
         let coverageAccumulator: CostUsageCoverageAccumulator
         var coverage: CostUsageCoverageCounts {
@@ -554,7 +558,7 @@ struct SpendDashboardModel: Equatable, Sendable {
         }
     }
 
-    // swiftlint:disable:next function_parameter_count
+    // swiftlint:disable:next function_parameter_count function_body_length
     private static func buildCurrencyGroup(
         currencyCode: String,
         inputs: [ClassifiedInput],
@@ -604,6 +608,8 @@ struct SpendDashboardModel: Equatable, Sendable {
             ? .complete : .incomplete
         let tokenCompleteness = modelSummary.tokenCompleteness(retained: modelSummaries.count, scoped: scopedSummaries)
         let dailyPoints = Self.dailyPoints(summaries: summaries)
+        var cacheSavings = CostUsageCacheSavings()
+        var sawCacheSavings = false
         var tokenMix = CostUsageTokenMix()
         var coverage = CostUsageCoverageAccumulator()
         var metered: Double?
@@ -613,6 +619,16 @@ struct SpendDashboardModel: Equatable, Sendable {
         var sawSourceRecorded = false
         for summary in scopedSummaries {
             for windowEntry in summary.entries {
+                if var savings = windowEntry.entry.cacheSavings {
+                    savings.savedUSD *= summary.costMultiplier
+                    savings.pricedCostUSD *= summary.costMultiplier
+                    cacheSavings.merge(savings)
+                    sawCacheSavings = true
+                } else if windowEntry.entry.coverageCounts != CostUsageCoverageCounts()
+                    || windowEntry.entry.incompleteRequestCount > 0
+                {
+                    cacheSavings.isPartial = true
+                }
                 tokenMix.merge(.from(entry: windowEntry.entry))
                 coverage.add(windowEntry.entry)
             }
@@ -702,6 +718,10 @@ struct SpendDashboardModel: Equatable, Sendable {
             selectedDay: selectedDay,
             hourlyPoints: hourlyPoints,
             timeZone: calendar.timeZone)
+        cacheSavings.isPartial = cacheSavings.isPartial || scopedSummaries.contains {
+            $0.historyScanIsPartial || !$0.input.snapshot.historyCoverageIsEstablished
+        }
+        group.cacheSavings = sawCacheSavings ? cacheSavings : nil
         group.retainedDetailUpdatedAt = inputs.compactMap { $0.input.retainedDetailSnapshot?.updatedAt }.min()
         group.detailsExcludedFromTotals = inputs.contains { !aggregateIDs.contains($0.input.id) }
         return group

@@ -1662,6 +1662,151 @@ struct CloudKitMergeTests {
     }
 
     @Test
+    func `older Mac Cursor names merge as Grok Build without changing identity`() throws {
+        let legacy = ProviderUsageSnapshot(
+            providerID: "cursor", providerName: "Cursor · Team",
+            primary: nil, secondary: nil,
+            accountEmail: "user@example.com", loginMethod: nil,
+            statusMessage: nil, isError: false,
+            lastUpdated: self.olderDate)
+        let other = ProviderUsageSnapshot(
+            providerID: "cursorlike", providerName: "Cursor",
+            primary: nil, secondary: nil,
+            accountEmail: "other@example.com", loginMethod: nil,
+            statusMessage: nil, isError: false,
+            lastUpdated: self.olderDate)
+        let merged = try #require(CloudSyncReader.mergeSnapshots([
+            self.makeSnapshot(
+                deviceName: "Old Mac", deviceID: "uuid-old",
+                providers: [legacy, other], timestamp: self.olderDate),
+        ]))
+        let cursor = try #require(merged.providers.first { $0.providerID == "cursor" })
+        #expect(cursor.providerName == "Grok Build · Team")
+        #expect(merged.providers.first { $0.providerID == "cursorlike" }?.providerName == "Cursor")
+        // The push extension formats quota alerts through the same rule.
+        #expect(ProviderUsageSnapshot.currentProviderName(providerID: "cursor", providerName: "Cursor") == "Grok Build")
+        // Only the legacy alias is renamed; current names and other providers pass through.
+        #expect(ProviderUsageSnapshot.currentProviderName(providerID: "cursor", providerName: "Cursorial") == "Cursorial")
+        #expect(ProviderUsageSnapshot.currentProviderName(
+            providerID: "cursor", providerName: "Cursor (Cookie expired · Mock)") == "Grok Build (Cookie expired · Mock)")
+        #expect(ProviderUsageSnapshot.currentProviderName(
+            providerID: "moonshot", providerName: "Moonshot / Kimi Open Platform") == "Moonshot / Kimi Open Platform")
+        #expect(ProviderUsageSnapshot.currentProviderName(providerID: "plugin.acme", providerName: "Acme") == "Acme")
+        #expect(ProviderUsageSnapshot.currentProviderName(providerID: nil, providerName: "Cursor") == "Cursor")
+    }
+
+    @Test
+    func `merging raw device records drops a retired Antigravity email record`() throws {
+        // The widget merges CloudKit records without SnapshotCache; it must apply the same rule.
+        func antigravity(_ email: String?, _ date: Date) -> ProviderUsageSnapshot {
+            ProviderUsageSnapshot(
+                providerID: "antigravity", providerName: "Antigravity",
+                primary: nil, secondary: nil,
+                accountEmail: email, loginMethod: nil,
+                statusMessage: nil, isError: false,
+                lastUpdated: date)
+        }
+        let keyed = ProviderUsageSnapshot(
+            providerID: "antigravity", providerName: "Antigravity",
+            primary: SyncRateWindow(usedPercent: 30, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+            secondary: nil,
+            accountEmail: nil, loginMethod: nil,
+            statusMessage: nil, isError: false,
+            lastUpdated: self.newerDate,
+            accountRecordKey: "device-uuid-a")
+        let merged = try #require(ProviderSnapshotMerger.mergeSnapshots([
+            self.makeSnapshot(
+                deviceName: "Mac", deviceID: "uuid-a",
+                providers: [antigravity("user@example.com", self.olderDate), keyed],
+                timestamp: self.newerDate),
+        ]))
+        #expect(merged.providers.map(\.accountEmail) == [nil])
+
+        // An older Mac's unkeyed offline fallback does not retire its email quota.
+        let legacyOffline = ProviderSnapshotMerger.withoutRetiredAntigravityRecords(
+            [antigravity("user@example.com", self.olderDate), antigravity(nil, self.newerDate)])
+        #expect(legacyOffline.count == 2)
+
+        // A device-keyed offline fallback without a quota does not retire the last known quota.
+        let offline = ProviderUsageSnapshot(
+            providerID: "antigravity", providerName: "Antigravity",
+            primary: nil, secondary: nil,
+            accountEmail: nil, loginMethod: nil,
+            statusMessage: nil, isError: false,
+            lastUpdated: self.newerDate,
+            accountRecordKey: "device-uuid-a")
+        #expect(ProviderSnapshotMerger.withoutRetiredAntigravityRecords(
+            [antigravity("user@example.com", self.olderDate), offline]).count == 2)
+
+        // A pre-v0.87 unkeyed anonymous record is retired by the newer device-keyed record.
+        let upgraded = ProviderSnapshotMerger.withoutRetiredAntigravityRecords([antigravity(nil, self.olderDate), keyed])
+        #expect(upgraded.map(\.accountRecordKey) == ["device-uuid-a"])
+
+        // Mac mock data is neither retired nor able to retire a real record.
+        let mock = antigravity("alice-mock@antigravity.test", self.olderDate)
+        let withMock = ProviderSnapshotMerger.withoutRetiredAntigravityRecords([mock, antigravity(nil, self.newerDate)])
+        #expect(withMock.count == 2)
+    }
+
+    @Test
+    func `a weekly Grok quota an older Mac copied into billing is not inherited`() throws {
+        func grok(_ percent: Double, billing: SyncGrokBilling?, date: Date) -> ProviderUsageSnapshot {
+            ProviderUsageSnapshot(
+                providerID: "grok", providerName: "Grok",
+                primary: SyncRateWindow(
+                    usedPercent: percent, windowMinutes: 7 * 24 * 60, resetsAt: nil, resetDescription: nil),
+                secondary: nil,
+                accountEmail: "user@example.com", loginMethod: nil,
+                statusMessage: nil, isError: false,
+                lastUpdated: date,
+                grokBilling: billing)
+        }
+        let copied = SyncGrokBilling(
+            monthlyUsedPercent: 40, monthlySpendUSD: nil, monthlyLimitUSD: nil,
+            billingPeriodEndDate: nil, planTier: nil, updatedAt: self.olderDate)
+        let merged = try #require(CloudSyncReader.mergeSnapshots([
+            self.makeSnapshot(deviceName: "Old Mac", deviceID: "old",
+                              providers: [grok(40, billing: copied, date: self.olderDate)], timestamp: self.olderDate),
+            self.makeSnapshot(deviceName: "New Mac", deviceID: "new",
+                              providers: [grok(45, billing: nil, date: self.newerDate)], timestamp: self.newerDate),
+        ]))
+        #expect(merged.providers.first?.grokBilling == nil)
+
+        // Monthly billing from one Mac survives another Mac's weekly reading of the same value.
+        let monthly = SyncGrokBilling(
+            monthlyUsedPercent: 45, monthlySpendUSD: nil, monthlyLimitUSD: nil,
+            billingPeriodEndDate: nil, planTier: nil, updatedAt: self.olderDate)
+        let monthlyOnly = ProviderUsageSnapshot(
+            providerID: "grok", providerName: "Grok", primary: nil, secondary: nil,
+            accountEmail: "user@example.com", loginMethod: nil, statusMessage: nil, isError: false,
+            lastUpdated: self.olderDate, grokBilling: monthly)
+        let kept = try #require(CloudSyncReader.mergeSnapshots([
+            self.makeSnapshot(deviceName: "Old Mac", deviceID: "old",
+                              providers: [monthlyOnly], timestamp: self.olderDate),
+            self.makeSnapshot(deviceName: "New Mac", deviceID: "new",
+                              providers: [grok(45, billing: nil, date: self.newerDate)], timestamp: self.newerDate),
+        ]))
+        #expect(kept.providers.first?.grokBilling?.monthlyUsedPercent == 45)
+    }
+
+    @Test
+    func `device snapshots show catalog names for older Mac records`() throws {
+        var cache = SnapshotCache()
+        cache.seedFromColdStart([self.makeSnapshot(
+            deviceName: "Old Mac", deviceID: "uuid-old",
+            providers: [ProviderUsageSnapshot(
+                providerID: "cursor", providerName: "Cursor",
+                primary: nil, secondary: nil,
+                accountEmail: "user@example.com", loginMethod: nil,
+                statusMessage: nil, isError: false,
+                lastUpdated: self.olderDate)],
+            timestamp: self.olderDate)])
+        let device = try #require(cache.buildDeviceSnapshots().first)
+        #expect(device.providers.map(\.providerName) == ["Grok Build"])
+        #expect(device.providers.map(\.providerID) == ["cursor"])
+    }
+
+    @Test
     func `non-local cost merge uses cost source freshness instead of usage freshness`() throws {
         let olderCostSource = self.olderDate
         let newerCostSource = self.newerDate

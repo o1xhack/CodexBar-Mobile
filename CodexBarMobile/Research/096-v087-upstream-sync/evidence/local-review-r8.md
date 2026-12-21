@@ -1,0 +1,7 @@
+Reviewed HEAD `19d3293eee495a8a1bbc6d511496499afe442c0a`
+
+1. **P2 — An unupgraded Mac can lose its last known Antigravity quota on iOS.** A v0.85 Mac publishes an email-scoped quota, then falls back to an anonymous offline snapshot with a newer timestamp. While both records remain in CloudKit, the new filter discards the email record, leaving the offline conversation count in place of the quota. **Smallest fix:** Require an anonymous `device-` record before retiring an email record. [ProviderSnapshotMerger.swift:127](/Volumes/StudioSSD/Projects/working/apple/CodexBar-upstream-sync-v087-retry/CodexBarMobile/CodexBarWidgetShared/ProviderSnapshotMerger.swift:127)
+
+2. **P2 — Grok’s iOS billing card disappears for a monthly Web reading.** With Grok set to Web, a response containing 40% usage and valid start and end timestamps 31 days apart reaches the sync mapper with `windowMinutes == nil`. The Web parser reads both timestamps but omits the duration from its result. The new gate drops `grokBilling`, so iOS loses the billing card that the base revision displayed. **Smallest fix:** Carry the validated Web period duration into `GrokWebBillingSnapshot.windowMinutes`. [SyncCoordinator.swift:1862](/Volumes/StudioSSD/Projects/working/apple/CodexBar-upstream-sync-v087-retry/Sources/CodexBar/Sync/SyncCoordinator.swift:1862) · [GrokWebBillingFetcher.swift:340](/Volumes/StudioSSD/Projects/working/apple/CodexBar-upstream-sync-v087-retry/Sources/CodexBarCore/Providers/Grok/GrokWebBillingFetcher.swift:340)
+
+VERDICT: FINDINGS (2)

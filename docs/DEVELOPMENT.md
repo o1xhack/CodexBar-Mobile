@@ -36,6 +36,8 @@ read_when:
 
 CLI path diagnostics in **Settings → Debug** load when that pane opens. Startup still captures the login-shell PATH for normal provider commands; the Debug pane waits for that capture before resolving its diagnostic paths.
 
+Debug provider pickers sort by localized display name, with the provider ID breaking ties. Capability filters retain the same members, and selections still use stable provider IDs.
+
 ## Plural format validation
 
 Plural references share printf argument positions with ordinary values and star width/precision arguments. For example, `%d: %#@count@` can be translated as `%2$#@count@ (%1$d)`; swapping the count to `%1$#@count@` is invalid even though both arguments are integers. Run `node --test Scripts/test_localization_formats.mjs` for focused validator tests and `node Scripts/check-app-locales.mjs` for the catalogs.
@@ -56,6 +58,8 @@ builds retain the menu-backed workaround for disabled picker items when SDK 26 b
 (#1904, #1936). The compiler check is a proxy for that paired toolchain, not an SDK-linkage check. Custom
 compiler/SDK combinations need separate validation. Keep the workaround until both SDK 26-linked and
 SDK 27-linked builds have verified interactive, persisted selection.
+
+Usage & Spend measures the ideal width of its time-range and detail pickers. Segmented controls are used when all labels fit; narrower panes use pop-up menus with the same choices and selection bindings. Check the 800-point Settings window with both the default and widest sidebar, and widen it to verify the segmented presentation returns.
 
 Keep large initializer and `#expect` expressions simple: bind intermediate values
 to explicitly typed locals when the type checker struggles. Use
@@ -343,7 +347,32 @@ Menu fixtures use `enableTestProviders` to arrange their initial provider select
 already-correct config entries. The real setter still handles changed flags and selected-provider cleanup. Keep
 provider-toggle actions under test on the production setter; the fixture helper is for setup before observing changes.
 
+### Subprocess timeout fixtures
+
+`SubprocessRunner` shares the direct `SpawnedProcessGroup` launcher with PTY/pipe probes. Child exit is observed
+with `waitid`/`waitpid`, independently of output EOF. Swift Foundation's Linux `Process` passes a lifecycle socket
+into its child; an inheriting sibling or descendant can keep it open after the command exits and cause false
+timeouts. The shared launcher closes unrelated descriptors, while preserving explicit stdin and working directories.
+Owned waiter threads keep blocking `waitid` calls off the timeout worker pool. Timeout/cancellation cleanup reserves
+the unreaped leader through escalation, so its process-group ID cannot be reused while descendants are terminated.
+
+Port-discovery policy tests inject lsof results and errors instead of racing shell startup against a short deadline.
+The injected runner checks the executable, arguments, and forwarded budget, and yields a fixed amount of work;
+CLI readiness advances its synthetic clock with discovery attempts. The Linux listener test still reads real procfs.
+
+Ownership timeout fixtures use the task-local `SubprocessRunner.scheduleTimeout` seam to retain the real termination
+handler and fire it only after the child acknowledges readiness. The scheduler records callbacks without blocking
+a queue or cooperative executor. Success and nonzero-exit fixtures disable the command timer; suite deadlines and
+readiness/cleanup watchdogs guard hangs. Real timer tests hold stdin open in `cat`, so natural completion cannot
+mask a missing timeout. Production timer scheduling and termination budgets are unchanged.
+CLI print timeout/cancellation tests use the same scheduler and PID readiness gate for both version-probe and
+print-report phases; their held child has no natural expiry that could conceal missing termination.
+
 ### Cost scanner CPU regressions
+
+Claude request reconciliation accepts an initial printable ASCII byte as proof that an identifier is not blank; other inputs keep Foundation's whitespace predicate. The original identifier bytes, duplicate winners, and provider scoping are unchanged. `CostUsageClaudeIdentityWorkTests` pins Foundation trim counts and checks whitespace, Unicode, and empty identities against the original predicate.
+
+Claude projects with one conversation reuse its report instead of repricing the same rows again. Projects with multiple conversations still aggregate in reconciled row order. `CostUsageClaudeSessionProjectTests` pins the repricing count on a changed refresh containing both shapes and checks their partition of the native report.
 
 Native cache loads decode each file's saved details once, at cache conversion, rather than decoding its request ledger again just to admit usage rows. The read-work counter guards this per-file decode count. Malformed details still exclude the file from the restored cache, and persisted row counts remain intact. Storage-only changes do not alter the parser hash or invalidate existing accounting.
 
@@ -772,6 +801,14 @@ alive until its output is observed; Darwin can discard unread output when the la
 The TTY runner retains its slave descriptor until it has harvested output after child exit, then closes it
 before checking EOF. The fast-exit regression waits for child exit before the first read, without a timed delay.
 Compare working directories after resolving symlinks.
+
+Synchronous version and shell fixtures inject the exit wait or polling clock. Advance a timeout only after
+fixture readiness; wait for captured output before exercising inherited-pipe draining. Publish descendant
+PID files atomically and keep helpers alive until signaled, so startup speed cannot select the result.
+The version coalescing fixture releases its probe after every competing caller reaches the pending result;
+these blocking fixtures use XCTest and dedicated threads, outside Swift's cooperative pool.
+CLI config command tests use an infinite subprocess deadline with a suite cancellation watchdog and the
+runner's process containment. Production command deadlines and termination grace periods stay unchanged.
 
 Detached SIGTERM-ignoring fixtures use `KiroProcessTestSupport` to watch the test process with kqueue
 `NOTE_EXIT`, with a 120-second backstop. Watch the test process rather than a short-lived fixture parent;

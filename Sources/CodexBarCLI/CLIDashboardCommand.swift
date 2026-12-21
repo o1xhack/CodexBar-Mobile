@@ -128,7 +128,10 @@ struct DashboardSnapshotProducer: Sendable {
                             provider: provider,
                             antigravityAdditionalProfileHomes:
                             config.providerConfig(for: provider.instanceID)?.antigravityAdditionalProfileHomes ?? [],
+                            now: context.costCollection.snapshotDate,
                             forceRefresh: false,
+                            historyDays: context.costCollection.period.days(
+                                now: context.costCollection.snapshotDate, calendar: context.costCollection.calendar),
                             cursorCookieHeaderOverride: cursorCookieHeaderOverride,
                             refreshPricingInBackground: context.costRefreshesPricingInBackground,
                             includePiSessions: CodexBarCLI.costIncludePiSessions(
@@ -137,7 +140,7 @@ struct DashboardSnapshotProducer: Sendable {
                                 groupBy: .none,
                                 format: .json,
                                 includePiSessions: true),
-                            piSessionProcessContexts: piSessionProcessContexts)
+                            piSessionProcessContexts: piSessionProcessContexts).reporting(context.costCollection.period)
                         return CodexBarCLI.makeCostPayload(
                             provider: provider,
                             snapshot: snapshot,
@@ -252,8 +255,7 @@ extension CodexBarCLI {
                     startedAt: startedAt,
                     requestTimeout: timeout),
                 providerOperations: providerOperations,
-                includeAllCodexAccounts: false,
-                persistCLISessions: false),
+                includeAllCodexAccounts: false),
             costCollection: ServeCostCollectionContext(
                 configFingerprint: configSnapshot.cacheToken,
                 providerTimeout: providerTimeout,
@@ -427,7 +429,6 @@ extension CodexBarCLI {
     {
         await providerOperations.shutdown()
         await costOperations.shutdown()
-        await ProviderCLISessionLifecycle.shutdownPersistentSessions()
         TTYCommandRunner.terminateActiveProcessesForAppShutdown()
     }
 }

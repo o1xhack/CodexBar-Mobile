@@ -31,8 +31,10 @@ extension UsageStore {
         let discriminator: String?
         let displayName: String?
         let observedAt: Date
+        var changedAntigravitySource = false
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     func handleQuotaWarningTransitions(
         provider: UsageProvider,
         snapshot: UsageSnapshot,
@@ -52,7 +54,7 @@ extension UsageStore {
         guard notificationsEnabled || hooksActive else { return }
         guard !requiresKnownAccount || accountDiscriminator != nil else { return }
 
-        let accountContext = QuotaWarningAccountContext(
+        var accountContext = QuotaWarningAccountContext(
             discriminator: accountDiscriminator,
             displayName: self.warningAccountDisplayName(provider: provider, snapshot: snapshot),
             observedAt: snapshot.updatedAt)
@@ -78,39 +80,62 @@ extension UsageStore {
             primaryWindow = suppressWindows ? nil : snapshot.primary
             secondaryWindow = suppressWindows ? nil : snapshot.secondary
         }
-        let primaryWindowDisplayLabel: String? = if provider == .amp {
-            AmpProviderDescriptor.primaryLabel(snapshot: snapshot)
-        } else if provider == .aixy {
-            primaryWindow?.label
-        } else {
-            nil
+        let primaryWindowDisplayLabel: String? = switch provider {
+        case .amp: AmpProviderDescriptor.primaryLabel(snapshot: snapshot)
+        case .aixy: primaryWindow?.label
+        default: nil
         }
-        let secondaryWindowDisplayLabel: String? = if provider == .amp {
-            AmpProviderDescriptor.secondaryLabel(snapshot: snapshot)
-        } else if provider == .aixy {
-            secondaryWindow?.label
-        } else {
-            nil
+        let secondaryWindowDisplayLabel: String? = switch provider {
+        case .amp: AmpProviderDescriptor.secondaryLabel(snapshot: snapshot)
+        case .aixy: secondaryWindow?.label
+        default: nil
         }
         let extraWindows = (snapshot.extraRateWindows ?? []).filter { named in
             (provider == .claude && Self.isClaudeNotifiableExtraWindow(named)) ||
                 (provider == .aixy && named.usageKnown)
         }
-        let windows: [(QuotaWarningWindow, RateWindow?, String?, String?)] = [
-            (
-                Self.quotaWarningLane(for: primaryWindow?.period, fallback: .session),
-                primaryWindow,
-                primaryWindow?.id,
-                primaryWindowDisplayLabel),
-            (
-                Self.quotaWarningLane(for: secondaryWindow?.period, fallback: .weekly),
-                secondaryWindow,
-                secondaryWindow?.id,
-                secondaryWindowDisplayLabel),
-        ] + extraWindows.map {
-            (Self.quotaWarningLane(for: $0.window.period, fallback: .weekly), $0.window, $0.id, $0.title)
-        }
+        let usesFamilyWindows = source == .antigravityQuotaSummary
+        let familyWindows = usesFamilyWindows
+            ? (snapshot.extraRateWindows ?? []).filter {
+                $0.id.hasPrefix("antigravity-quota-summary-") && $0.usageKnown
+            }
+            : []
+        // Every model family owns its own threshold history; do not also warn on the aggregate minimum.
+        let windows: [(QuotaWarningWindow, RateWindow?, String?, String?)] = usesFamilyWindows
+            ? familyWindows.compactMap { named in
+                let lane: QuotaWarningWindow
+                switch named.window.windowMinutes {
+                case 300: lane = .session
+                case 10080: lane = .weekly
+                default: return nil
+                }
+                return (lane, named.window, named.id, named.title)
+            }
+            : [
+                (
+                    Self.quotaWarningLane(for: primaryWindow?.period, fallback: .session),
+                    primaryWindow,
+                    primaryWindow?.id,
+                    primaryWindowDisplayLabel),
+                (
+                    Self.quotaWarningLane(for: secondaryWindow?.period, fallback: .weekly),
+                    secondaryWindow,
+                    secondaryWindow?.id,
+                    secondaryWindowDisplayLabel),
+            ] + extraWindows.map {
+                (Self.quotaWarningLane(for: $0.window.period, fallback: .weekly), $0.window, $0.id, $0.title)
+            }
         let activeWindowIDs = Set(windows.compactMap(\.2))
+        // Family and aggregate lanes use different keys but share the source-transition baseline.
+        if source != nil {
+            let priorSource = self.quotaWarningState
+                .filter {
+                    $0.key.provider == provider.instanceID && $0.key.accountDiscriminator == accountContext
+                        .discriminator
+                }
+                .values.max { $0.observedAt < $1.observedAt }
+            accountContext.changedAntigravitySource = priorSource.map { $0.source != source } == true
+        }
         if notificationsEnabled {
             for (window, rateWindow, windowID, label) in windows {
                 self.handleQuotaWarningTransition(
@@ -146,11 +171,11 @@ extension UsageStore {
                     accountDiscriminator: hookDiscriminator,
                     accountDisplayName: accountContext.displayName)
             }
-            if snapshot.extraRateWindows != nil {
+            if source != nil || snapshot.extraRateWindows != nil {
                 self.pruneQuotaLowHookUsage(
                     provider: provider.instanceID,
                     accountDiscriminator: hookDiscriminator,
-                    keepingExtraWindowIDs: activeWindowIDs)
+                    keepingWindowIDs: Set(windows.map(\.2)))
             }
         }
     }
@@ -224,7 +249,7 @@ extension UsageStore {
             }
         }
         let previousState = self.quotaWarningState[key]
-        if let previousState, previousState.source != source {
+        if (previousState.map { $0.source != source } ?? false) || accountContext.changedAntigravitySource {
             self.quotaWarningState[key] = QuotaWarningState(
                 lastRemaining: currentRemaining,
                 observedAt: accountContext.observedAt,

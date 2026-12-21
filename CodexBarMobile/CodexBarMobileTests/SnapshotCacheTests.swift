@@ -16,6 +16,7 @@ struct SnapshotCacheTests {
         id: String,
         name: String? = nil,
         email: String? = nil,
+        recordKey: String? = nil,
         lastUpdated: Date) -> ProviderUsageSnapshot
     {
         // Include a non-empty primary rate window so the provider does NOT
@@ -33,7 +34,8 @@ struct SnapshotCacheTests {
             loginMethod: nil,
             statusMessage: nil,
             isError: false,
-            lastUpdated: lastUpdated)
+            lastUpdated: lastUpdated,
+            accountRecordKey: recordKey)
     }
 
     private func snapshot(
@@ -599,6 +601,43 @@ struct SnapshotCacheTests {
         #expect(cache.perProviderByDevice["mac-A"]?.count == 2)
         #expect(cache.perProviderByDevice["mac-A"]?.keys.contains("codex|_") == true)
         #expect(cache.perProviderByDevice["mac-A"]?.keys.contains("codex|user@example.com") == true)
+    }
+
+    @Test
+    func `A retired Antigravity email record cannot hide the newer anonymous quota`() {
+        // The upgraded Mac failed to delete its retired email record; only the newer record counts.
+        let retired = self.provider(id: "antigravity", email: "user@example.com", lastUpdated: self.t1)
+        let live = self.provider(id: "antigravity", email: nil, recordKey: "device-mac-a", lastUpdated: self.t2)
+        let kept = SnapshotCache.dropOrphansAndStale([
+            "antigravity|user@example.com": retired, "antigravity|device-mac-a": live,
+        ])
+        #expect(Set(kept.keys) == ["antigravity|device-mac-a"])
+
+        // A newer email record still wins over an older anonymous one.
+        let newerEmail = self.provider(id: "antigravity", email: "user@example.com", lastUpdated: self.t3)
+        let afterEmail = SnapshotCache.dropOrphansAndStale([
+            "antigravity|user@example.com": newerEmail, "antigravity|device-mac-a": live,
+        ])
+        #expect(Set(afterEmail.keys) == ["antigravity|user@example.com"])
+
+        // A replacement about to be dropped as stale does not retire the email record first.
+        let fresh = self.provider(id: "codex", email: "user@example.com", lastUpdated: self.t3)
+        let staleLive = self.provider(
+            id: "antigravity", email: nil, recordKey: "device-mac-a", lastUpdated: self.t3.addingTimeInterval(-40 * 60))
+        let olderEmail = self.provider(
+            id: "antigravity", email: "user@example.com", lastUpdated: self.t3.addingTimeInterval(-50 * 60))
+        let ordered = SnapshotCache.dropOrphansAndStale([
+            "codex|user@example.com": fresh,
+            "antigravity|user@example.com": olderEmail,
+            "antigravity|device-mac-a": staleLive,
+        ])
+        #expect(ordered["antigravity|user@example.com"] != nil)
+
+        // Other providers keep the existing email-over-anonymous rule.
+        let codexEmail = self.provider(id: "codex", email: "user@example.com", lastUpdated: self.t1)
+        let codexAnonymous = self.provider(id: "codex", email: nil, lastUpdated: self.t2)
+        let codex = SnapshotCache.dropOrphansAndStale(["codex|user@example.com": codexEmail, "codex|_": codexAnonymous])
+        #expect(Set(codex.keys) == ["codex|user@example.com"])
     }
 
     @Test

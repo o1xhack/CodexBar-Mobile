@@ -106,6 +106,43 @@ enum ProviderSnapshotMerger {
             providerQuotaSources: snapshot.providerQuotaSources)
     }
 
+    static func withCurrentProviderName(_ provider: ProviderUsageSnapshot) -> ProviderUsageSnapshot {
+        var renamed = provider
+        renamed.providerName = ProviderUsageSnapshot.currentProviderName(
+            providerID: provider.providerID, providerName: provider.providerName)
+        return renamed
+    }
+
+    /// Antigravity Macs from v0.87 publish an anonymous device record and retire the email
+    /// record. Within one device's providers, an email record older than the newest anonymous
+    /// record is retired, so one the Mac failed to delete can never hide the live quota.
+    /// Every iPhone entry point (app cache, widget fetch) applies this before merging.
+    static func withoutRetiredAntigravityRecords(_ providers: [ProviderUsageSnapshot]) -> [ProviderUsageSnapshot] {
+        let hasEmail = { (provider: ProviderUsageSnapshot) in !(provider.accountEmail ?? "").isEmpty }
+        // Mac mock data keeps its own synthetic records; only real records retire each other.
+        let isReal = { (provider: ProviderUsageSnapshot) in
+            provider.providerID == "antigravity" && !MockProviderDetector.isMock(provider)
+        }
+        // Only a v0.87 device-keyed record that carries a known quota retires an older record;
+        // an offline fallback (counts only) must not hide the last known quota.
+        let successors = providers.filter(isReal).filter { provider in
+            provider.accountRecordKey?.hasPrefix("device-") == true
+                && (provider.rateWindows + [provider.primary, provider.secondary].compactMap(\.self))
+                .contains { $0.usageKnown && !$0.isSyntheticPlaceholder }
+        }
+        let newestAnonymous = successors.filter { !hasEmail($0) }.map(\.lastUpdated).max()
+        // A pre-v0.87 Mac's unkeyed anonymous record is retired by its device-keyed successor.
+        let newestDeviceKeyed = successors.map(\.lastUpdated).max()
+        return providers.filter { provider in
+            guard isReal(provider) else { return true }
+            if hasEmail(provider), let newestAnonymous { return provider.lastUpdated >= newestAnonymous }
+            if provider.accountRecordKey == nil, let newestDeviceKeyed {
+                return provider.lastUpdated >= newestDeviceKeyed
+            }
+            return true
+        }
+    }
+
     static func mergeSnapshots(
         _ snapshots: [SyncedUsageSnapshot],
         linkages: [ProviderAccountLinkage] = [],
@@ -126,7 +163,8 @@ enum ProviderSnapshotMerger {
         var sourceDeviceSyncTimestamps: [Date] = []
         for sourceSnapshot in snapshots {
             let snapshot = Self.effectiveCostSnapshot(sourceSnapshot)
-            let providers = providersForSnapshot(snapshot)
+            let providers = Self.withoutRetiredAntigravityRecords(providersForSnapshot(snapshot))
+                .map(Self.withCurrentProviderName)
             allProviders.append(contentsOf: providers)
             sourceAppVersions.append(contentsOf: repeatElement(snapshot.appVersion, count: providers.count))
             let deviceID = snapshot.deviceID ?? "legacy:\(snapshot.deviceName)"
@@ -924,7 +962,7 @@ enum ProviderSnapshotMerger {
             moonshotBalance: Self.latestNonNil(entries, sourceDeviceIDs: sourceDeviceIDs, \.moonshotBalance),
             antigravityAccounts: Self.latestNonNil(
                 presentationEntries, sourceDeviceIDs: presentationDeviceIDs, \.antigravityAccounts),
-            grokBilling: Self.latestNonNil(entries, sourceDeviceIDs: sourceDeviceIDs, \.grokBilling),
+            grokBilling: Self.latestNonNil(entries, sourceDeviceIDs: sourceDeviceIDs, \.monthlyGrokBilling),
             elevenLabsCredits: Self.latestNonNil(entries, sourceDeviceIDs: sourceDeviceIDs, \.elevenLabsCredits),
             deepgramUsage: Self.latestNonNil(entries, sourceDeviceIDs: sourceDeviceIDs, \.deepgramUsage),
             groqMetrics: Self.latestNonNil(entries, sourceDeviceIDs: sourceDeviceIDs, \.groqMetrics),
@@ -1655,5 +1693,22 @@ enum UsageCardLinkages {
         let partition = ProviderSnapshotMerger.partitionLinkages(linkages)
         let suppressed = ProviderSnapshotMerger.suppressedEdges(unmergeLinkages: partition.unmerges)
         return partition.merges.filter { !ProviderSnapshotMerger.isLinkageSuppressed($0, by: suppressed) }
+    }
+}
+
+extension ProviderUsageSnapshot {
+    /// Macs before v0.87 also copied a weekly Grok quota into percentage-only billing. Judged
+    /// against this record's own windows only, so another Mac's reading never hides billing.
+    var monthlyGrokBilling: SyncGrokBilling? {
+        guard let billing = self.grokBilling, billing.monthlySpendUSD == nil,
+              let percent = billing.monthlyUsedPercent
+        else { return self.grokBilling }
+        let windows = self.rateWindows + [self.primary, self.secondary].compactMap(\.self)
+        let copiesShortQuota = windows.contains { window in
+            guard let minutes = window.windowMinutes, minutes < 28 * 24 * 60 else { return false }
+            return window.usedPercent == percent
+                && (billing.billingPeriodEndDate == nil || window.resetsAt == billing.billingPeriodEndDate)
+        }
+        return copiesShortQuota ? nil : billing
     }
 }

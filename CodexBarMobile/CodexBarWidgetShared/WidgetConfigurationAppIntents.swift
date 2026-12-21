@@ -1,4 +1,5 @@
 import AppIntents
+import CodexBarSync
 import Foundation
 import WidgetKit
 
@@ -206,7 +207,8 @@ struct StatusWidgetProviderAppEntityQuery: EntityQuery {
             if id == StatusWidgetProviderChoice.emptyIdentifier { return .notSelected }
             // A provider missing from the catalogue (not synced yet, or
             // retired) keeps the widget's choice under its stable id.
-            let name = catalogue.first { $0.id == id }?.name ?? id
+            let name = catalogue.first { $0.id == id }?.name
+                ?? ProviderUsageSnapshot.currentProviderName(providerID: id, providerName: id)
             return StatusWidgetProviderAppEntity(id: id, displayString: name)
         }
     }

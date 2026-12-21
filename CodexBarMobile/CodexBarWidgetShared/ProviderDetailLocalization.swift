@@ -24,7 +24,7 @@ enum ProviderDetailLocalization {
         // Upstream v0.75.0–v0.76.0 bundled plugins.
         "claudeplatform", "fal", "flora", "parallel", "futureagi", "munito",
         "soniox", "traecn", "abliteration", "chatbox", "kimi", "opendesign",
-        "siliconflow", "tripo", "googledeveloper", "trustedrouter",
+        "siliconflow", "tripo", "googledeveloper", "trustedrouter", "morse",
     ]
 
     /// Stable semantic labels currently emitted by bundled provider detail

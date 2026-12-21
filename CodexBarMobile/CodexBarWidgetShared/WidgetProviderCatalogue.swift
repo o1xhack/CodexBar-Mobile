@@ -1,3 +1,4 @@
+import CodexBarSync
 import Foundation
 
 /// One quota window a provider reported in its latest synced snapshot
@@ -170,7 +171,14 @@ enum WidgetProviderCatalogue {
 
     static func read(from url: URL? = fileURL()) throws -> [WidgetProviderRecord] {
         guard let url, FileManager.default.fileExists(atPath: url.path) else { return [] }
-        return try JSONDecoder().decode([WidgetProviderRecord].self, from: Data(contentsOf: url))
+        // A catalogue written before a rename keeps the old name until the app republishes it.
+        return try JSONDecoder().decode([WidgetProviderRecord].self, from: Data(contentsOf: url)).map {
+            WidgetProviderRecord(
+                id: $0.id,
+                name: ProviderUsageSnapshot.currentProviderName(providerID: $0.id, providerName: $0.name),
+                windows: $0.windows,
+                defaultWindowID: $0.defaultWindowID)
+        }
     }
 
     static func write(_ providers: [WidgetProviderRecord], to url: URL? = fileURL()) throws {

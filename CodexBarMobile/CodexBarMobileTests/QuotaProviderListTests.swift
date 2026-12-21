@@ -17,7 +17,7 @@ import Testing
 /// update here.
 @Suite("Quota provider list")
 struct QuotaProviderListTests {
-    @Test("Total count is 99 after the v0.85 sync")
+    @Test("The v0.87 sync appends Morse to the 99 existing providers")
     func totalCount() {
         // Outcome: 25 → 27 in iOS 1.5.0 (Abacus + Mistral) →
         // 38 in iOS 1.6.0 (11 new from Mac v0.24+v0.25 catch-up) →
@@ -42,11 +42,13 @@ struct QuotaProviderListTests {
         // If this number shifts without matching upstream updates,
         // the push-subscription set drifts out of sync with Mac's
         // actual emitting providers.
-        #expect(QuotaProviderList.providers.count == 99)
-        #expect(QuotaProviderList.providers.suffix(4).map(\.id) == ["siliconflow", "tripo", "googledeveloper", "trustedrouter"])
+        #expect(QuotaProviderList.providers.count == 100)
+        #expect(QuotaProviderList.providers.suffix(5).map(\.id) == [
+            "siliconflow", "tripo", "googledeveloper", "trustedrouter", "morse",
+        ])
     }
 
-    @Test("Subscription zone count is 297 (99 providers × 3 states)")
+    @Test("Subscription zone count is 300 (100 providers × 3 states)")
     func subscriptionZoneCount() {
         // iOS 1.5.0: 27 × 2 = 54 zones.
         // iOS 1.6.0 / Mac 0.25.2: 38 × 3 (depleted/restored/warning) = 114.
@@ -75,7 +77,7 @@ struct QuotaProviderListTests {
         // `QuotaTransitionSubscriptions.makeConfigs()` builds one
         // `SubConfig` per (provider, state) — pinning here so a
         // future state addition/removal can't drift silently.
-        #expect(QuotaProviderList.providers.count * 3 == 297)
+        #expect(QuotaProviderList.providers.count * 3 == 300)
     }
 
     @Test("Warning-zone name format matches Mac/iOS contract")
@@ -326,10 +328,10 @@ struct QuotaProviderListTests {
     /// list, the user-facing release notes lie. Doc the cross-coupling.
     /// (Zone count is providers × 3 states since iOS 1.6.0 added the
     /// `warning` state alongside `depleted`/`restored`.)
-    @Test("Cause: catalog 99/297 numbers match the actual list")
+    @Test("Cause: catalog 100/300 numbers match the actual list")
     func catalogNumbersAlignWithList() {
-        #expect(QuotaProviderList.providers.count == 99)
-        #expect(QuotaProviderList.providers.count * 3 == 297)
+        #expect(QuotaProviderList.providers.count == 100)
+        #expect(QuotaProviderList.providers.count * 3 == 300)
     }
 
     @Test("IBM Bob is appended for v0.49 monthly quota pushes")

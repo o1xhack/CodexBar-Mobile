@@ -277,8 +277,10 @@ struct SnapshotCache: Sendable {
                     }
                     continue
                 }
-                // Per-provider wins. Reconstruct a SyncedUsageSnapshot.
+                // Per-provider wins. Reconstruct a SyncedUsageSnapshot, naming each
+                // provider from this app's catalog so every iPhone surface agrees.
                 let providers = byComposite.values
+                    .map(ProviderSnapshotMerger.withCurrentProviderName)
                     .sorted { $0.lastUpdated > $1.lastUpdated }
                 let meta = self.deviceMetadata[deviceID]
                 let snapshotTimestamp = meta?.syncTimestamp ?? Date()
@@ -328,11 +330,14 @@ struct SnapshotCache: Sendable {
     {
         guard !snapshot.providers.isEmpty else { return snapshot }
         var byComposite: [String: ProviderUsageSnapshot] = [:]
+        var renamed = false
         for provider in snapshot.providers {
-            byComposite[Self.compositeKey(for: provider)] = provider
+            let current = ProviderSnapshotMerger.withCurrentProviderName(provider)
+            renamed = renamed || current.providerName != provider.providerName
+            byComposite[Self.compositeKey(for: provider)] = current
         }
         let filtered = Self.dropOrphansAndStale(byComposite)
-        guard filtered.count != snapshot.providers.count else {
+        guard filtered.count != snapshot.providers.count || renamed else {
             // No filtering needed; return original to avoid reordering /
             // allocation churn for the common-case clean path.
             return snapshot
@@ -415,7 +420,11 @@ struct SnapshotCache: Sendable {
             byProviderID[provider.providerID, default: []].append(key)
         }
         var keptKeys = Set<String>()
-        for (_, keys) in byProviderID {
+        for (providerID, allKeys) in byProviderID {
+            // Antigravity Macs from v0.87 publish an anonymous device record and retire the
+            // email record. Whichever one this device wrote last wins, so a retired record the
+            // Mac failed to delete can never hide the live quota.
+            let keys = providerID == "antigravity" ? Self.dropSupersededEmailRecords(allKeys, in: byComposite) : allKeys
             let hasRealEmail = keys.contains { key in
                 guard let provider = byComposite[key] else { return false }
                 guard !MockProviderDetector.isMock(provider) else { return false }
@@ -476,6 +485,26 @@ struct SnapshotCache: Sendable {
             let activeError = provider.isError && provider.lastUpdated >= deviceFreshest.addingTimeInterval(-7 * 86400)
             return hasEmail || isMock || provider.isProviderLevelCostEnvelope || activeError
                 || provider.lastUpdated >= staleCutoff
+        }
+    }
+
+    /// Applies the shared Antigravity retirement rule to one device's records.
+    private static func dropSupersededEmailRecords(
+        _ keys: [String],
+        in byComposite: [String: ProviderUsageSnapshot]) -> [String]
+    {
+        // A successor that the 30-minute rule below will drop as stale must not retire the
+        // email record first, or the device would show neither.
+        let realFreshest = byComposite.values.filter { !MockProviderDetector.isMock($0) }.map(\.lastUpdated).max()
+        let cutoff = realFreshest?.addingTimeInterval(-30 * 60) ?? .distantPast
+        let isStaleAnonymous = { (provider: ProviderUsageSnapshot) in
+            (provider.accountEmail ?? "").isEmpty && provider.lastUpdated < cutoff
+        }
+        let candidates = keys.compactMap { byComposite[$0] }.filter { !isStaleAnonymous($0) }
+        let kept = Set(ProviderSnapshotMerger.withoutRetiredAntigravityRecords(candidates).map(Self.compositeKey(for:)))
+        return keys.filter { key in
+            guard let provider = byComposite[key] else { return false }
+            return isStaleAnonymous(provider) || kept.contains(Self.compositeKey(for: provider))
         }
     }
 

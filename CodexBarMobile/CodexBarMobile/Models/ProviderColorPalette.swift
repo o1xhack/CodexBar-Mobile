@@ -155,6 +155,7 @@ enum ProviderColorPalette {
         if normalized == "tripo" { return "F8CF00" }
         if normalized == "googledeveloper" { return "5B8DEF" }
         if normalized == "trustedrouter" { return "A9CDB9" }
+        if normalized == "morse" { return "72AEBA" }
         return nil
     }
 

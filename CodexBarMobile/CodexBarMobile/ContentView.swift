@@ -5096,8 +5096,20 @@ private struct NSEInvocationLogSection: View {
 enum MobileReleaseNotesCatalog {
     static let versions: [ReleaseNotesVersion] = [
         ReleaseNotesVersion(
-            version: "3.6.0",
+            version: "3.7.0",
             status: String(localized: "Latest"),
+            summary: String(localized: "Morse balances and updated usage from your Mac"),
+            highlights: [
+                .init(
+                    id: "upstream-087", symbol: "arrow.triangle.2.circlepath",
+                    title: String(localized: "More services and clearer credits"),
+                    detail: String(
+                        localized: "See Morse balances and updated usage from your Mac. Cursor is now Grok Build; your existing settings carry over.")),
+            ],
+            sections: []),
+        ReleaseNotesVersion(
+            version: "3.6.0",
+            status: "",
             summary: String(localized: "More services and updated cost estimates"),
             highlights: [
                 .init(

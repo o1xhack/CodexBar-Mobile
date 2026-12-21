@@ -120,6 +120,11 @@ final class SyncCoordinator {
     /// composites can be detected.
     private var pushHistorySeeded: Bool = false
 
+    /// Whether this process has read its own CloudKit record names once. A failed
+    /// startup lookup is retried by later pushes so records from earlier Mac
+    /// processes, such as a retired account identity, still reach cleanup.
+    private var cloudRecordNamesReconciled = false
+
     /// Per-record consecutive-missing counter for the L1 ghost-records
     /// cleanup's two-cycle confirmation. Multi-account expansion may
     /// transiently shrink the emit set (Codex active-account switch race,
@@ -246,6 +251,7 @@ final class SyncCoordinator {
         // this session covers all candidates the next L1 diff should see.
         self.lastPushedRecordNames = self.lastPushedRecordNames.union(recordNames)
         self.pushHistorySeeded = true
+        self.cloudRecordNamesReconciled = true
         self.recordSyncEvent(
             "Startup reconcile found \(recordNames.count) provider record(s)")
         if ownsPhase, !self.isSyncing { self.syncPhase = .idle }
@@ -488,6 +494,9 @@ final class SyncCoordinator {
         // composites are truly current.
         let currentRecordNames = self.computeCurrentRecordNames(
             from: providerSnapshots)
+        if !self.cloudRecordNamesReconciled {
+            await self.reconcileLastPushedRecordNamesWithCloudKit()
+        }
         self.syncPhase = .cleanup
         if self.pushHistorySeeded {
             let staleRecordNames = self.computeStaleRecordNames(
@@ -705,34 +714,6 @@ final class SyncCoordinator {
     }
 
     // swiftlint:disable function_parameter_count
-    /// Builds a `ProviderUsageSnapshot` from a `UsageSnapshot` plus shared
-    /// per-provider data (cost / utilization). Pure function over inputs —
-    /// used by both the active-account main loop and the multi-account
-    /// expansion path. Extraction made multi-account expansion possible
-    /// without code duplication; see R2 in
-    /// `Research/020-multi-account-comprehensive.md`.
-    /// Threads the Antigravity Google-OAuth account list into the wire envelope
-    /// (gap B). iOS already ships the `AntigravityAccountSwitcher` renderer
-    /// (gated on > 1 account); this populates the field the construction-site
-    /// TODO left as nil since iOS 1.7.0. Built from the configured token
-    /// accounts — `label` is the display email, and `ProviderTokenAccount`
-    /// carries no token-expiry so `expiresAt` is nil. Emitted only for > 1
-    /// account, matching the iOS switcher's display condition.
-    private func mapAntigravityAccounts(provider: UsageProvider) -> SyncMultiAccountList? {
-        guard provider == .antigravity,
-              let data = self.settings.tokenAccountsData(for: .antigravity),
-              data.accounts.count > 1
-        else { return nil }
-        let activeIndex = data.clampedActiveIndex()
-        let entries = data.accounts.enumerated().map { index, account in
-            SyncMultiAccountEntry(
-                email: account.label,
-                isActive: index == activeIndex,
-                expiresAt: nil)
-        }
-        return SyncMultiAccountList(accounts: entries, activeIndex: activeIndex)
-    }
-
     private static func mapCodexResetCredits(
         provider: UsageProvider,
         snapshot: UsageSnapshot?) -> SyncCodexResetCredits?
@@ -1452,10 +1433,6 @@ final class SyncCoordinator {
             kiroCredits: kiroCredits,
             bedrockCost: bedrockCost,
             moonshotBalance: moonshotBalance,
-            // gap B: thread the Antigravity Google-OAuth account list so the
-            // iOS AntigravityAccountSwitcher (shipped since 1.7.0) lights up.
-            // Resolves the long-standing nil TODO. See mapAntigravityAccounts.
-            antigravityAccounts: self.mapAntigravityAccounts(provider: provider),
             grokBilling: grokBilling,
             elevenLabsCredits: elevenLabsCredits,
             deepgramUsage: deepgramUsage,
@@ -1512,8 +1489,17 @@ final class SyncCoordinator {
                 return "organization-\(digest)"
             }
             return "device-\(deviceID.lowercased())"
-        case .siliconflow, .tripo, .googledeveloper, .trustedrouter,
+        case .siliconflow, .tripo, .googledeveloper, .trustedrouter, .morse,
              .opendesign, .futureagi, .soniox, .traecn, .abliteration, .chatbox:
+            return requested ?? "device-\(deviceID.lowercased())"
+        case .antigravity:
+            // Official CLI, status-line and offline snapshots can lack an account email.
+            // The legacy anonymous merge key would group unrelated Macs' quotas.
+            if identity?.accountEmailIsFallbackLabel != true,
+               AccountIdentityComputer.normalize(identity?.accountEmail) != nil
+            {
+                return requested
+            }
             return requested ?? "device-\(deviceID.lowercased())"
         case .gemini:
             // The explicit Web source exposes no verified Google account identity. Keep its quotas
@@ -1871,7 +1857,10 @@ final class SyncCoordinator {
         // and exact billing-period boundaries); fall back to grok.com
         // web billing if Mac took the web fallback path.
         let cliPercent = g.billing?.monthlyUsedPercent
-        let webPercent = g.webBilling?.usedPercent
+        // A fallback with a known period shorter than a month (e.g. weekly) already
+        // reaches iOS as the quota window; do not repeat it as monthly billing.
+        let webIsShortPeriod = g.webBilling?.windowMinutes.map { $0 < 28 * 24 * 60 } ?? false
+        let webPercent = webIsShortPeriod ? nil : g.webBilling?.usedPercent
         let percent = cliPercent ?? webPercent
         // CLI exposes monthly cap + used-so-far as cents; convert to
         // USD here so iOS doesn't have to know about the cents wire
@@ -1880,7 +1869,7 @@ final class SyncCoordinator {
         let spend = g.billing?.usage?.totalUsed?.val.map { Double($0) / 100.0 }
         let limit = g.billing?.monthlyLimit?.val.map { Double($0) / 100.0 }
         let resetAt = g.billing?.billingPeriodEndDate
-            ?? g.webBilling?.resetsAt
+            ?? (webIsShortPeriod ? nil : g.webBilling?.resetsAt)
         // Upstream Grok does not surface a plan-tier string today;
         // wire field is reserved for a future Mac fetcher addition.
         let tier: String? = nil

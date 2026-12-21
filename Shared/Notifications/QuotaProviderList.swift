@@ -36,7 +36,7 @@ public enum QuotaProviderList {
         // `displayName:` in Sources/CodexBarCore/Providers/*/*ProviderDescriptor.swift).
         Provider(id: "codex", displayName: "Codex"),
         Provider(id: "claude", displayName: "Claude"),
-        Provider(id: "cursor", displayName: "Cursor"),
+        Provider(id: "cursor", displayName: "Grok Build"),
         Provider(id: "opencode", displayName: "OpenCode"),
         Provider(id: "opencodego", displayName: "OpenCode Go"),
         Provider(id: "alibaba", displayName: "Alibaba"),
@@ -191,7 +191,16 @@ public enum QuotaProviderList {
         Provider(id: "tripo", displayName: "Tripo"),
         Provider(id: "googledeveloper", displayName: "Google Developer Program"),
         Provider(id: "trustedrouter", displayName: "TrustedRouter"),
+        Provider(id: "morse", displayName: "Morse"),
     ]
+
+    private static let displayNamesByID = Dictionary(
+        providers.map { ($0.id, $0.displayName) }, uniquingKeysWith: { first, _ in first })
+
+    /// The catalog display name for a provider ID, or nil when this build does not know it.
+    public static func displayName(for providerID: String) -> String? {
+        self.displayNamesByID[providerID]
+    }
 
     /// Returns the CloudKit zone name for a given `(providerID, state)`. The
     /// zone name is the join point between Mac-side record writes and iOS-side

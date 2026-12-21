@@ -11,7 +11,7 @@ public protocol ManagedCodexAccountStoring: Sendable {
     func ensureFileExists() throws -> URL
 }
 
-/// A store capability whose implementations must read registry metadata without credential hydration or persistence.
+/// Reads registry metadata without touching the account's credential files or persisting a migration.
 public protocol ManagedCodexAccountMetadataLoading: Sendable {
     func loadAccountMetadata() throws -> ManagedCodexAccountSet
 }
