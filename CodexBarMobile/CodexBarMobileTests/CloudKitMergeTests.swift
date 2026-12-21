@@ -1713,6 +1713,42 @@ struct CloudKitMergeTests {
                 timestamp: self.newerDate),
         ]))
         #expect(merged.providers.map(\.accountEmail) == [nil])
+
+        // A pre-v0.87 unkeyed anonymous record is retired by the newer device-keyed record.
+        let keyed = ProviderUsageSnapshot(
+            providerID: "antigravity", providerName: "Antigravity",
+            primary: nil, secondary: nil,
+            accountEmail: nil, loginMethod: nil,
+            statusMessage: nil, isError: false,
+            lastUpdated: self.newerDate,
+            accountRecordKey: "device-uuid-a")
+        let upgraded = ProviderSnapshotMerger.withoutRetiredAntigravityRecords([antigravity(nil, self.olderDate), keyed])
+        #expect(upgraded.map(\.accountRecordKey) == ["device-uuid-a"])
+    }
+
+    @Test
+    func `a weekly Grok quota copied into billing by an older Mac stays out of the billing card`() {
+        func grok(_ billing: SyncGrokBilling) -> ProviderUsageSnapshot {
+            ProviderUsageSnapshot(
+                providerID: "grok", providerName: "Grok",
+                primary: SyncRateWindow(
+                    usedPercent: 68, windowMinutes: 7 * 24 * 60, resetsAt: nil, resetDescription: nil),
+                secondary: nil,
+                accountEmail: "user@example.com", loginMethod: nil,
+                statusMessage: nil, isError: false,
+                lastUpdated: self.olderDate,
+                grokBilling: billing)
+        }
+        let copiedWeekly = grok(SyncGrokBilling(
+            monthlyUsedPercent: 68, monthlySpendUSD: nil, monthlyLimitUSD: nil,
+            billingPeriodEndDate: nil, planTier: nil, updatedAt: self.olderDate))
+        #expect(copiedWeekly.monthlyGrokBilling == nil)
+
+        // Real monthly billing still shows.
+        let monthly = grok(SyncGrokBilling(
+            monthlyUsedPercent: 40, monthlySpendUSD: 12, monthlyLimitUSD: 30,
+            billingPeriodEndDate: nil, planTier: nil, updatedAt: self.olderDate))
+        #expect(monthly.monthlyGrokBilling?.monthlySpendUSD == 12)
     }
 
     @Test

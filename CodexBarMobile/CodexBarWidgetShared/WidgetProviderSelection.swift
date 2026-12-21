@@ -31,11 +31,7 @@ struct WidgetProviderQuery: EntityQuery {
             }
         }
         #endif
-        // The saved catalogue can predate a rename; name each entry by ID from this build.
-        return catalogue.map {
-            WidgetProviderEntity(
-                id: $0.id, name: ProviderUsageSnapshot.currentProviderName(providerID: $0.id, providerName: $0.name))
-        }
+        return catalogue.map { WidgetProviderEntity(id: $0.id, name: $0.name) }
     }
 }
 
@@ -291,7 +287,8 @@ enum WidgetProviderSelection {
                     .max { Self.paceRank($0) < Self.paceRank($1) }
                     ?? CodexBarWidgetProviderSummary(
                         id: "unavailable|\(entity.id)",
-                        providerName: entity.name,
+                        providerName: ProviderUsageSnapshot.currentProviderName(
+                            providerID: entity.id, providerName: entity.name),
                         providerID: entity.id,
                         loginMethod: nil,
                         usagePercent: nil,

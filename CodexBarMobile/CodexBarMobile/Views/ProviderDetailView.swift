@@ -253,7 +253,7 @@ struct ProviderDetailView: View {
                 // list when Mac is on a pre-0.27.0 build (envelope
                 // fields stay nil).
                 if self.provider.providerID == "grok",
-                   let grokBilling = self.provider.grokBilling
+                   let grokBilling = self.provider.monthlyGrokBilling
                 {
                     GrokBillingCard(billing: grokBilling, tintColor: self.providerColor)
                 }

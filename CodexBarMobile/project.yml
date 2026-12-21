@@ -111,6 +111,8 @@ targets:
         excludes:
           - "**/*.swift"
           - "**/.DS_Store"
+    dependencies:
+      - target: CodexBarSync
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.o1xhack.codexbar.mobile.widgetoptions
