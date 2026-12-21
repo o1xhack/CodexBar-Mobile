@@ -91,7 +91,6 @@ struct GrokUsageCommandTests {
 
         #expect(primary.usedPercent == 68.31)
         #expect(primary.windowMinutes == 7 * 24 * 60)
-        #expect(primary.period == .weekly)
         #expect(SyncCoordinator.mapGrokBilling(provider: .grok, snapshot: usage) == nil)
         #expect(primary.resetsAt == ISO8601DateParser.parse("2026-12-08T01:56:22Z"))
         #expect(usage.identity?.loginMethod == "Super")

@@ -106,14 +106,10 @@ enum ProviderSnapshotMerger {
             providerQuotaSources: snapshot.providerQuotaSources)
     }
 
-    /// Macs before v0.87 still label the `cursor` provider "Cursor"; show its current
-    /// name everywhere on iOS while keeping the wire payload and provider ID unchanged.
     static func withCurrentProviderName(_ provider: ProviderUsageSnapshot) -> ProviderUsageSnapshot {
-        guard provider.providerID == "cursor",
-              provider.providerName == "Cursor" || provider.providerName.hasPrefix("Cursor · ")
-        else { return provider }
         var renamed = provider
-        renamed.providerName = "Grok Build" + provider.providerName.dropFirst("Cursor".count)
+        renamed.providerName = ProviderUsageSnapshot.currentProviderName(
+            providerID: provider.providerID, providerName: provider.providerName)
         return renamed
     }
 

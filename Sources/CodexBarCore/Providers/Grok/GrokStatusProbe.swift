@@ -78,8 +78,7 @@ public struct GrokUsageSnapshot: Sendable {
                 usedPercent: percent,
                 windowMinutes: webBilling.windowMinutes,
                 resetsAt: webBilling.resetsAt,
-                resetDescription: nil,
-                period: webBilling.windowMinutes == 7 * 24 * 60 ? .weekly : nil)
+                resetDescription: nil)
             details = GrokProductUsageDetails.sections(for: webBilling.productUsage)
         }
 

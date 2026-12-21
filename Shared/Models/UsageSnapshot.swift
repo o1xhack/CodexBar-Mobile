@@ -1277,6 +1277,15 @@ public struct ProviderUsageSnapshot: Codable, Sendable, Equatable {
 
     public let providerID: String
     public var providerName: String
+
+    /// Macs before v0.87 still label the `cursor` provider "Cursor"; show its current
+    /// name on iOS while keeping the wire payload and provider ID unchanged.
+    public static func currentProviderName(providerID: String?, providerName: String) -> String {
+        guard providerID == "cursor",
+              providerName == "Cursor" || providerName.hasPrefix("Cursor · ")
+        else { return providerName }
+        return "Grok Build" + providerName.dropFirst("Cursor".count)
+    }
     public let primary: SyncRateWindow?
     public let secondary: SyncRateWindow?
     /// Dynamic list of all rate windows (replaces primary/secondary when present).

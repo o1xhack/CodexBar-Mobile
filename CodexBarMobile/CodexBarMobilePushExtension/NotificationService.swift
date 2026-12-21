@@ -146,10 +146,14 @@ final class NotificationService: UNNotificationServiceExtension {
     {
         return Task {
             let parsed = QuotaZoneNotificationParser.parseQuotaZoneName(zoneID.zoneName)
+            let displayName = { (name: String) in
+                ProviderUsageSnapshot.currentProviderName(providerID: parsed?.providerID, providerName: name)
+            }
             if parsed?.state == .warning {
                 let result = await Self.fetchLatestWarningInfoDiagnostic(in: zoneID)
                 switch result {
-                case let .success(providerName, window, threshold, accountEmail, windowLabel):
+                case let .success(rawProviderName, window, threshold, accountEmail, windowLabel):
+                    let providerName = displayName(rawProviderName)
                     content.value.title = Self.formatTitle(
                         providerName: providerName,
                         accountEmail: accountEmail)
@@ -164,7 +168,8 @@ final class NotificationService: UNNotificationServiceExtension {
                         event: .ok,
                         zoneName: zoneID.zoneName,
                         detail: "rewrote body: provider=\(providerName) window=\(window) threshold=\(threshold) account=\(EmailRedaction.redact(accountEmail))")
-                case let .ambiguous(providerName, accountEmail):
+                case let .ambiguous(rawProviderName, accountEmail):
+                    let providerName = displayName(rawProviderName)
                     content.value.title = Self.formatTitle(
                         providerName: providerName,
                         accountEmail: accountEmail)
@@ -190,7 +195,7 @@ final class NotificationService: UNNotificationServiceExtension {
                 let info = await Self.fetchLatestProviderInfo(in: zoneID)
                 if let info, !info.providerName.isEmpty {
                     content.value.title = Self.formatTitle(
-                        providerName: info.providerName,
+                        providerName: displayName(info.providerName),
                         accountEmail: info.accountEmail)
                     NSEInvocationLog.shared.recordEntry(
                         timestamp: startedAt,

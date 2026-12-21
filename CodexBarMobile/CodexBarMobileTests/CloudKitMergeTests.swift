@@ -1683,6 +1683,9 @@ struct CloudKitMergeTests {
         let cursor = try #require(merged.providers.first { $0.providerID == "cursor" })
         #expect(cursor.providerName == "Grok Build · Team")
         #expect(merged.providers.first { $0.providerID == "cursorlike" }?.providerName == "Cursor")
+        // The push extension formats quota alerts through the same rule.
+        #expect(ProviderUsageSnapshot.currentProviderName(providerID: "cursor", providerName: "Cursor") == "Grok Build")
+        #expect(ProviderUsageSnapshot.currentProviderName(providerID: "cursor", providerName: "Cursorial") == "Cursorial")
     }
 
     @Test

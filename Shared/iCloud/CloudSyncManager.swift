@@ -857,29 +857,33 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
             recordType: CloudSyncConstants.providerRecordType,
             predicate: predicate)
         do {
-            let operation = CKQueryOperation(query: query)
-            operation.zoneID = self.providerZone.zoneID
-            operation.desiredKeys = []
-            operation.resultsLimit = CKQueryOperation.maximumResults
             let names = LockedArrayBox<String>()
-            operation.recordMatchedBlock = { recordID, result in
-                if case .success = result {
-                    names.append(recordID.recordName)
-                }
-            }
             let budget = CloudOperationBudget(seconds: Self.writeDeadlineSeconds)
             let stage = "provider reconcile query"
-            let timeout = try self.configureDeadline(operation, stage: stage, budget: budget)
-            try await CloudOperationDeadline.run(
-                stage: stage,
-                timeout: timeout,
-                cancel: { operation.cancel() })
-            { finish in
-                operation.queryResultBlock = { result in
-                    finish(result.map { _ in () })
+            // Read every page: a record left on a later page would never reach cleanup.
+            var cursor: CKQueryOperation.Cursor?
+            repeat {
+                let operation = cursor.map { CKQueryOperation(cursor: $0) } ?? CKQueryOperation(query: query)
+                operation.zoneID = self.providerZone.zoneID
+                operation.desiredKeys = []
+                operation.resultsLimit = CKQueryOperation.maximumResults
+                operation.recordMatchedBlock = { recordID, result in
+                    if case .success = result {
+                        names.append(recordID.recordName)
+                    }
                 }
-                self._privateDatabase!.add(operation)
-            }
+                let timeout = try self.configureDeadline(operation, stage: stage, budget: budget)
+                cursor = try await CloudOperationDeadline.run(
+                    stage: stage,
+                    timeout: timeout,
+                    cancel: { operation.cancel() })
+                { finish in
+                    operation.queryResultBlock = { result in
+                        finish(result)
+                    }
+                    self._privateDatabase!.add(operation)
+                }
+            } while cursor != nil
             let recordNames = names.snapshot()
             self.logInfo("Reconciled per-provider records from CloudKit", metadata: [
                 "count": "\(recordNames.count)",
