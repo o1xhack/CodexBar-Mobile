@@ -3,6 +3,37 @@
     <channel>
         <title>CodexBar</title>
         <item>
+            <title>0.87.0.1</title>
+            <pubDate>Mon, 21 Dec 2026 13:49:27 -0800</pubDate>
+            <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
+            <sparkle:version>180.1.3.6.0</sparkle:version>
+            <sparkle:shortVersionString>0.87.0.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h2>CodexBar 0.87.0.1-Mobile 3.6.0</h2>
+<h3>Added</h3>
+<ul>
+<li>Fit up to four providers into one menu bar icon and optionally cycle providers with a shortcut.</li>
+<li>View Morse balances, Nous Portal allowances, and Grok Bot charges and request counts. Mistral allowances can now use an API key without browser cookies.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Use Antigravity's documented CLI, an optional status-line snapshot, or offline conversation counts instead of in-app OAuth login and live account switching.</li>
+<li>Refresh local Codex and Claude spending reports with less CPU and disk activity. Local pricing now includes GPT-6.3 Astra.</li>
+<li>Sync Morse credit details to CodexBar Mobile and preserve identity and settings when Cursor becomes Grok Build.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Restore the previous confirmation rules for early Codex weekly resets.</li>
+<li>Recover Grok weekly usage when the CLI billing method is unavailable.</li>
+<li>Restore Gemini app usage, recognize more Kiro bonus credits, and correct local Codex and Claude usage totals.</li>
+<li>Avoid protected-folder prompts while grouping Codex sessions and contain a Keychain memory leak on affected macOS versions.</li>
+<li>Package the standalone macOS CLI downloads from the signed, notarized app for Apple Silicon and Intel.</li>
+</ul>
+<p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
+]]></description>
+            <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.87.0.1-mobile.3.6.0/CodexBar-0.87.0.1-mobile.3.6.0.zip" length="95723917" type="application/octet-stream" sparkle:edSignature="pO7+3cdb9Yn40w4RhLuxOKvxVQm4An1UPFOZNRiBeUpuneyrwahCg0UcQ5TzFCvA+xOqT9zUUPY8sN3dWTlAAg=="/>
+        </item>
+        <item>
             <title>0.85.0.3</title>
             <pubDate>Wed, 02 Dec 2026 00:53:30 -0800</pubDate>
             <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
@@ -33,27 +64,6 @@
 <p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
 ]]></description>
             <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.85.0.2-mobile.3.6.0/CodexBar-0.85.0.2-mobile.3.6.0.zip" length="95558829" type="application/octet-stream" sparkle:edSignature="IkmgjUF8H6uCIXJMoL9NfB7TyZboe1cebwx/mXfNc7TA0XCbxfqPN4f/rF1Pgn1ZnppQRQ/iDlEvCkyXL2IaCA=="/>
-        </item>
-        <item>
-            <title>0.85.0.1</title>
-            <pubDate>Wed, 25 Nov 2026 00:12:47 -0800</pubDate>
-            <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
-            <sparkle:version>178.1.3.5.0</sparkle:version>
-            <sparkle:shortVersionString>0.85.0.1</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<h2>CodexBar 0.85.0.1-Mobile 3.5.0</h2>
-<h3>Changed</h3>
-<ul>
-<li>Sync upstream v0.84.0 and v0.85.0, including lower refresh costs, revised Codex and Claude spending reports, and new provider usage sources.</li>
-<li>Send newly supported provider usage and OpenAI API balances to CodexBar Mobile through the existing CloudKit payload.</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>Prevent a startup crash when checking existing OpenAI dashboard cache stores on affected macOS builds.</li>
-</ul>
-<p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
-]]></description>
-            <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.85.0.1-mobile.3.5.0/CodexBar-0.85.0.1-mobile.3.5.0.zip" length="95552516" type="application/octet-stream" sparkle:edSignature="aHhcVPNM/vNHQzSdsbLN72SCc6PYpf7rv3n86IC7Wqf5K5S3tq1UxcZddApsVth9pufh7kkahtonrXH1NbMlAg=="/>
         </item>
         <item>
             <title>0.14.0</title>
