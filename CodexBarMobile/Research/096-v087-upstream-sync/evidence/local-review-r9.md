@@ -1,0 +1,7 @@
+Reviewed HEAD `3fa08de7f0f7d375c89de8346bf4e3d42adede8a`
+
+1. **P2 — Grok still shows a legacy weekly percentage as monthly billing.** A v0.85 Mac publishes 40% usage and a 10,080-minute quota window, duplicating the percentage in `grokBilling`. A v0.87 Mac then publishes a newer weekly reading for the same account with `grokBilling` omitted. The merger inherits the old billing payload, and the detail view displays 40% as monthly usage. **Smallest fix:** Before selecting the latest billing payload, skip percentage-only candidates whose own known short-period quota matches the billing percentage and reset. [ProviderSnapshotMerger.swift:965](/Volumes/StudioSSD/Projects/working/apple/CodexBar-upstream-sync-v087-retry/CodexBarMobile/CodexBarWidgetShared/ProviderSnapshotMerger.swift:965)
+
+2. **P2 — An upgraded Mac’s offline Antigravity snapshot can hide the last known quota.** If the Mac’s email-scoped quota remains in CloudKit after upgrade and the first v0.87 refresh falls back to offline data, the newer `device-` record contains only a conversation count. The retirement filter discards the email quota, so Usage loses it while both records still exist. **Smallest fix:** Require a device-keyed record to contain a known quota before it can retire an older record. [ProviderSnapshotMerger.swift:130](/Volumes/StudioSSD/Projects/working/apple/CodexBar-upstream-sync-v087-retry/CodexBarMobile/CodexBarWidgetShared/ProviderSnapshotMerger.swift:130)
+
+VERDICT: FINDINGS (2)
