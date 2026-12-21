@@ -493,9 +493,19 @@ struct SnapshotCache: Sendable {
         _ keys: [String],
         in byComposite: [String: ProviderUsageSnapshot]) -> [String]
     {
-        let kept = Set(ProviderSnapshotMerger.withoutRetiredAntigravityRecords(keys.compactMap { byComposite[$0] })
-            .map(Self.compositeKey(for:)))
-        return keys.filter { key in byComposite[key].map { kept.contains(Self.compositeKey(for: $0)) } ?? false }
+        // A successor that the 30-minute rule below will drop as stale must not retire the
+        // email record first, or the device would show neither.
+        let realFreshest = byComposite.values.filter { !MockProviderDetector.isMock($0) }.map(\.lastUpdated).max()
+        let cutoff = realFreshest?.addingTimeInterval(-30 * 60) ?? .distantPast
+        let isStaleAnonymous = { (provider: ProviderUsageSnapshot) in
+            (provider.accountEmail ?? "").isEmpty && provider.lastUpdated < cutoff
+        }
+        let candidates = keys.compactMap { byComposite[$0] }.filter { !isStaleAnonymous($0) }
+        let kept = Set(ProviderSnapshotMerger.withoutRetiredAntigravityRecords(candidates).map(Self.compositeKey(for:)))
+        return keys.filter { key in
+            guard let provider = byComposite[key] else { return false }
+            return isStaleAnonymous(provider) || kept.contains(Self.compositeKey(for: provider))
+        }
     }
 
     // MARK: - Helpers

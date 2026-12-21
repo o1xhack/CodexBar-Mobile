@@ -620,6 +620,19 @@ struct SnapshotCacheTests {
         ])
         #expect(Set(afterEmail.keys) == ["antigravity|user@example.com"])
 
+        // A replacement about to be dropped as stale does not retire the email record first.
+        let fresh = self.provider(id: "codex", email: "user@example.com", lastUpdated: self.t3)
+        let staleLive = self.provider(
+            id: "antigravity", email: nil, recordKey: "device-mac-a", lastUpdated: self.t3.addingTimeInterval(-40 * 60))
+        let olderEmail = self.provider(
+            id: "antigravity", email: "user@example.com", lastUpdated: self.t3.addingTimeInterval(-50 * 60))
+        let ordered = SnapshotCache.dropOrphansAndStale([
+            "codex|user@example.com": fresh,
+            "antigravity|user@example.com": olderEmail,
+            "antigravity|device-mac-a": staleLive,
+        ])
+        #expect(ordered["antigravity|user@example.com"] != nil)
+
         // Other providers keep the existing email-over-anonymous rule.
         let codexEmail = self.provider(id: "codex", email: "user@example.com", lastUpdated: self.t1)
         let codexAnonymous = self.provider(id: "codex", email: nil, lastUpdated: self.t2)
