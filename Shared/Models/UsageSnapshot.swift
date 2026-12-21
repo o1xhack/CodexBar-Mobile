@@ -1278,16 +1278,21 @@ public struct ProviderUsageSnapshot: Codable, Sendable, Equatable {
     public let providerID: String
     public var providerName: String
 
-    /// Names a provider from this app's catalog by ID, so a Mac on an older release
-    /// (e.g. one still calling `cursor` "Cursor") shows the current name. A decoration
-    /// after the base name (" (…)" or " · …") is kept; unknown IDs such as plugins keep
-    /// the name the Mac sent. The wire payload and provider ID stay unchanged.
+    /// Names an older Mac release used for a provider that upstream has since renamed,
+    /// keyed by provider ID. Only these exact names are replaced; current names pass through.
+    private static let legacyProviderNames: [String: (old: String, current: String)] = [
+        "cursor": (old: "Cursor", current: "Grok Build"),
+    ]
+
+    /// Shows a renamed provider under its current name when an older Mac (or a saved widget
+    /// selection) still uses the old one. A decoration after the base name (" (…)" or " · …")
+    /// is kept. The wire payload and provider ID stay unchanged.
     public static func currentProviderName(providerID: String?, providerName: String) -> String {
-        guard let providerID, let catalogName = QuotaProviderList.displayName(for: providerID),
-              !providerName.hasPrefix(catalogName)
+        guard let providerID, let alias = self.legacyProviderNames[providerID] else { return providerName }
+        let rest = providerName.dropFirst(alias.old.count)
+        guard providerName.hasPrefix(alias.old), rest.isEmpty || rest.hasPrefix(" (") || rest.hasPrefix(" · ")
         else { return providerName }
-        let decoration = [" (", " · "].compactMap { providerName.range(of: $0)?.lowerBound }.min()
-        return catalogName + (decoration.map { providerName[$0...] } ?? "")
+        return alias.current + rest
     }
     public let primary: SyncRateWindow?
     public let secondary: SyncRateWindow?
