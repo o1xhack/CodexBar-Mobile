@@ -42,13 +42,17 @@
 
   截图核对：内屏 2006 px 宽、外屏 1398 px 宽，两屏截图为真实窗口尺寸变化，不是旋转回执。Summary 跨姿态与普通设备分享旋转同由上表与初轮用例覆盖；部分折叠角度、键盘与大字号未改动，不在本轮范围。
 
-## Mac：Gemini 离线回归通过，图形验证待隔离会话
+## Mac：Gemini 离线回归、签名公证与草稿通过
 
 `gemini-only.log`：直接运行已构建的 `CodexBarPluginTests` 并核对 bundle 中的脚本与候选源码逐字节一致。30 项 Gemini 测试在 QuickJS、JavaScriptCore 上通过，覆盖新旧额度响应、次账号回退、重定向和解析失败。未访问真实账号。将已删除接口上的 Alibaba 标签测试迁到实际卡片模型，保留仅周限额和完整额度两种行为；移除完全重复的模型名归一化用例。全包重新编译后定向运行通过，`mac-focused-r5.log` 记录 58 项 Mac 测试和 30 项 Gemini 插件测试，未启动 App UI。
 
 `lint-retry.log`：用支持 `waitid` 的 Python 重跑；通过检查脚本及本地化阶段，SwiftLint 报 9 项错误（其中定价测试长度报告早于移除重复用例）。该结果不是绿色门槛。
 
-当前 runner 只有日常 Aqua 图形会话，未找到隔离桌面。按本轮限制未在该会话运行 Mac 原生 UI 测试或签名包的图形启动冒烟。仓库打包脚本要求真实启动；不跳过，不上传旧候选。对应的本轮 Mac 草稿尚未创建或更新。
+Mac 签名公证候选：`Scripts/sign-and-notarize.sh`，源码 `476f3c2002ab3de88605fdd8bcee4f35ac1a7f69`（与 iOS Archive 源码 `7c945911f` 之间只有 Research 文档提交）。`CodexBar-0.87.0.1-mobile.3.6.0.zip` SHA-256 `974cbb21c61ca8610c4e1e290f6d17e1ddbfd6c54538fa2ffd23d8d436856012`，dSYM ZIP SHA-256 `8a048d6d28957748a57fe8f613b504f8cee9b5aeb07361ffdddfe13d4a782a68`，公证 ID `bca129ff-bb8a-47cd-8c51-b473d9d23ad4`（Accepted）。从发布 ZIP 解压核对：`0.87.0.1` / `180.1.3.6.0`，Developer ID 签名、`codesign --strict` 通过、Gatekeeper `accepted`（Notarized Developer ID）、staple 有效、CloudKit `Production`、含 `embedded.provisionprofile`。第一次运行因工作树缺少 git 忽略的本地 provisioning profile 失败，按脚本提示从主 checkout 复制后重跑通过。
+
+启动冒烟的替代验证：打包脚本的启动冒烟会在日常 Aqua 会话中直接启动 App，可能弹 Keychain 提示并以本机 deviceID 写入 CloudKit，违反仓库“不跑可能弹 Keychain 的检查”的规则。本轮用脚本自带的 `CODEXBAR_SKIP_LAUNCH_SMOKE=1` 跳过该步，改为从解压副本运行内置 `CodexBarCLI --version`（输出 `CodexBar 0.87.0.1`，退出码 0），验证签名包在新位置可被 AMFI 放行并加载资源包。菜单栏 App 本身的图形启动未验证，正式发布前建议在隔离图形会话或人工安装时确认。
+
+Mac 草稿：新建私有草稿 release `490913378`（tag 名 `v0.87.0.1-mobile.3.6.0`，target 占位为 `476f3c2`，未推送 tag），附件为上述两个 ZIP。旧草稿 `484379640`（附件来自已作废的 `a54413bad`）未改动，正式发布前应删除其一。
 
 ## 已知限制
 
