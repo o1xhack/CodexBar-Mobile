@@ -5725,6 +5725,7 @@ enum CostUsageScanner {
     {
         let needsRecovery = context.sourceRowRecoveryPathKeys.contains(self.codexPathKey(fileURL))
             || cache.files[metadata.path]?.codexPendingSourcePricing != nil
+            || cache.files[metadata.path]?.hasCurrentCodexParser == false
         guard needsRecovery else { return true }
         return metadata.fileId != nil && FileManager.default.isReadableFile(atPath: metadata.path)
     }
