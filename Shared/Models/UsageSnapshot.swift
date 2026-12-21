@@ -1278,13 +1278,16 @@ public struct ProviderUsageSnapshot: Codable, Sendable, Equatable {
     public let providerID: String
     public var providerName: String
 
-    /// Macs before v0.87 still label the `cursor` provider "Cursor"; show its current
-    /// name on iOS while keeping the wire payload and provider ID unchanged.
+    /// Names a provider from this app's catalog by ID, so a Mac on an older release
+    /// (e.g. one still calling `cursor` "Cursor") shows the current name. A decoration
+    /// after the base name (" (…)" or " · …") is kept; unknown IDs such as plugins keep
+    /// the name the Mac sent. The wire payload and provider ID stay unchanged.
     public static func currentProviderName(providerID: String?, providerName: String) -> String {
-        guard providerID == "cursor",
-              providerName == "Cursor" || providerName.hasPrefix("Cursor · ")
+        guard let providerID, let catalogName = QuotaProviderList.displayName(for: providerID),
+              !providerName.hasPrefix(catalogName)
         else { return providerName }
-        return "Grok Build" + providerName.dropFirst("Cursor".count)
+        let decoration = [" (", " · "].compactMap { providerName.range(of: $0)?.lowerBound }.min()
+        return catalogName + (decoration.map { providerName[$0...] } ?? "")
     }
     public let primary: SyncRateWindow?
     public let secondary: SyncRateWindow?

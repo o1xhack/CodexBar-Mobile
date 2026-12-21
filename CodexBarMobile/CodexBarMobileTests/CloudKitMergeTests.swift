@@ -1685,7 +1685,31 @@ struct CloudKitMergeTests {
         #expect(merged.providers.first { $0.providerID == "cursorlike" }?.providerName == "Cursor")
         // The push extension formats quota alerts through the same rule.
         #expect(ProviderUsageSnapshot.currentProviderName(providerID: "cursor", providerName: "Cursor") == "Grok Build")
-        #expect(ProviderUsageSnapshot.currentProviderName(providerID: "cursor", providerName: "Cursorial") == "Cursorial")
+        // Any catalog provider takes this app's name; decorations survive, unknown IDs do not change.
+        #expect(ProviderUsageSnapshot.currentProviderName(providerID: "museai", providerName: "Muse") == "Muse (muse.ai)")
+        #expect(ProviderUsageSnapshot.currentProviderName(providerID: "museai", providerName: "Muse (muse.ai)")
+            == "Muse (muse.ai)")
+        #expect(ProviderUsageSnapshot.currentProviderName(
+            providerID: "cursor", providerName: "Cursor (Cookie expired · Mock)") == "Grok Build (Cookie expired · Mock)")
+        #expect(ProviderUsageSnapshot.currentProviderName(providerID: "plugin.acme", providerName: "Acme") == "Acme")
+        #expect(ProviderUsageSnapshot.currentProviderName(providerID: nil, providerName: "Cursor") == "Cursor")
+    }
+
+    @Test
+    func `device snapshots show catalog names for older Mac records`() throws {
+        var cache = SnapshotCache()
+        cache.seedFromColdStart([self.makeSnapshot(
+            deviceName: "Old Mac", deviceID: "uuid-old",
+            providers: [ProviderUsageSnapshot(
+                providerID: "cursor", providerName: "Cursor",
+                primary: nil, secondary: nil,
+                accountEmail: "user@example.com", loginMethod: nil,
+                statusMessage: nil, isError: false,
+                lastUpdated: self.olderDate)],
+            timestamp: self.olderDate)])
+        let device = try #require(cache.buildDeviceSnapshots().first)
+        #expect(device.providers.map(\.providerName) == ["Grok Build"])
+        #expect(device.providers.map(\.providerID) == ["cursor"])
     }
 
     @Test

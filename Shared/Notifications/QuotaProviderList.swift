@@ -194,6 +194,14 @@ public enum QuotaProviderList {
         Provider(id: "morse", displayName: "Morse"),
     ]
 
+    private static let displayNamesByID = Dictionary(
+        providers.map { ($0.id, $0.displayName) }, uniquingKeysWith: { first, _ in first })
+
+    /// The catalog display name for a provider ID, or nil when this build does not know it.
+    public static func displayName(for providerID: String) -> String? {
+        self.displayNamesByID[providerID]
+    }
+
     /// Returns the CloudKit zone name for a given `(providerID, state)`. The
     /// zone name is the join point between Mac-side record writes and iOS-side
     /// per-provider subscriptions — both must compute the same string.

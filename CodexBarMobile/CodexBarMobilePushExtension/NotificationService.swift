@@ -20,8 +20,8 @@ import UserNotifications
 /// has `mutable-content: 1` (set by the subscription's `shouldSendMutableContent
 /// = true`). We parse `CKRecordZoneNotification` out of the push, fetch the
 /// latest `QuotaTransition` record in that zone, read `providerName`, and use
-/// it as the notification title. The existing locale-resolved body from the
-/// subscription is preserved — our only job is to prepend provider identity.
+/// it as the notification title. The body is rebuilt from the same localized
+/// templates the subscription uses, so title and body name the provider alike.
 ///
 /// ### Failure tolerance
 ///
@@ -173,6 +173,7 @@ final class NotificationService: UNNotificationServiceExtension {
                     content.value.title = Self.formatTitle(
                         providerName: providerName,
                         accountEmail: accountEmail)
+                    content.value.body = Self.formatGenericBody(providerName: providerName, state: .warning)
                     NSEInvocationLog.shared.recordEntry(
                         timestamp: startedAt,
                         event: .ok,
@@ -194,9 +195,15 @@ final class NotificationService: UNNotificationServiceExtension {
             } else {
                 let info = await Self.fetchLatestProviderInfo(in: zoneID)
                 if let info, !info.providerName.isEmpty {
+                    let providerName = displayName(info.providerName)
                     content.value.title = Self.formatTitle(
-                        providerName: displayName(info.providerName),
+                        providerName: providerName,
                         accountEmail: info.accountEmail)
+                    // The subscription's static body can carry a name saved by another
+                    // app version on this account; rebuild it with this build's name.
+                    if let state = parsed?.state {
+                        content.value.body = Self.formatGenericBody(providerName: providerName, state: state)
+                    }
                     NSEInvocationLog.shared.recordEntry(
                         timestamp: startedAt,
                         event: .ok,
@@ -481,6 +488,21 @@ final class NotificationService: UNNotificationServiceExtension {
         let template = String(localized: "Push.QuotaWarning.detailBody")
         // %1$@ providerName · %2$@ windowLabel · %3$lld threshold
         return String(format: template, providerName, localizedWindow, threshold)
+    }
+
+    /// Rebuilds the subscription's generic body with the same localized templates
+    /// `QuotaTransitionSubscriptions` registers, so it always names the provider the
+    /// same way as the rewritten title.
+    static func formatGenericBody(
+        providerName: String,
+        state: QuotaZoneNotificationParser.QuotaState) -> String
+    {
+        let template = switch state {
+        case .depleted: String(localized: "Push.QuotaDepleted.bodyWithProvider")
+        case .restored: String(localized: "Push.QuotaRestored.bodyWithProvider")
+        case .warning: String(localized: "Push.QuotaWarning.bodyWithProvider")
+        }
+        return String(format: template, providerName)
     }
 
     /// Builds the push title (depleted / restored / warning). When Mac
