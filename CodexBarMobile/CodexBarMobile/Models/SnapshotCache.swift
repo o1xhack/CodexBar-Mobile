@@ -488,17 +488,14 @@ struct SnapshotCache: Sendable {
         }
     }
 
-    /// Applies the shared Antigravity retirement rule to one device's real records; mocks stay.
+    /// Applies the shared Antigravity retirement rule to one device's records.
     private static func dropSupersededEmailRecords(
         _ keys: [String],
         in byComposite: [String: ProviderUsageSnapshot]) -> [String]
     {
-        let real = keys.compactMap { byComposite[$0] }.filter { !MockProviderDetector.isMock($0) }
-        let kept = Set(ProviderSnapshotMerger.withoutRetiredAntigravityRecords(real).map(Self.compositeKey(for:)))
-        return keys.filter { key in
-            guard let provider = byComposite[key] else { return false }
-            return MockProviderDetector.isMock(provider) || kept.contains(Self.compositeKey(for: provider))
-        }
+        let kept = Set(ProviderSnapshotMerger.withoutRetiredAntigravityRecords(keys.compactMap { byComposite[$0] })
+            .map(Self.compositeKey(for:)))
+        return keys.filter { key in byComposite[key].map { kept.contains(Self.compositeKey(for: $0)) } ?? false }
     }
 
     // MARK: - Helpers

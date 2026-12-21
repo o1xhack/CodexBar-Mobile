@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		00BDE086E0C208CE385602B8 /* V029Snapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE6CB7DCBC0976E4414C63D /* V029Snapshots.swift */; };
-		00EFDC56DFEEB39444695B53 /* MockProviderDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = C64C2DA34FBFB5523DC71C9B /* MockProviderDetector.swift */; };
 		01E4B79A8A251A6252A29C27 /* V077ResetCreditCalendarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32BE84823CAC47C9CEC760E7 /* V077ResetCreditCalendarTests.swift */; };
 		02E554F44482449A6E303DF8 /* CostShareCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEB7FFB253C0CC0CA9876CCB /* CostShareCardView.swift */; };
 		04AAFB850ED990D60C9DE68B /* WidgetStatus.intentdefinition in Sources */ = {isa = PBXBuildFile; fileRef = 75010593141F9A40251328A7 /* WidgetStatus.intentdefinition */; };
@@ -122,6 +121,7 @@
 		55C7C6DD91048AE5A198CA85 /* WidgetActivityTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = E143BBA8CCF436071E8DFE5F /* WidgetActivityTimeline.swift */; };
 		55DA4BB195EF540E5EC8FDAB /* WidgetActivityProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 484A69D6665BE9EADD5FA571 /* WidgetActivityProjection.swift */; };
 		5610B1EC8D4423920352CDE8 /* WidgetActivity.intentdefinition in Sources */ = {isa = PBXBuildFile; fileRef = 9493E5B0739B4A4F3FE4C82F /* WidgetActivity.intentdefinition */; };
+		565BA7540104CA49C9640F2F /* MockProviderDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E17E215DA9CD13C502124D2 /* MockProviderDetector.swift */; };
 		57B19047261C57559CD61968 /* SyncCostSummary+Today.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148D664C4F52FEB3A2993FE7 /* SyncCostSummary+Today.swift */; };
 		57C973F513DAC5CC5E587DDE /* ProviderSnapshotMerger.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7BC466DA9C12357656F59CB /* ProviderSnapshotMerger.swift */; };
 		5991ABA431F498C1D4846FC3 /* WidgetStatus.intentdefinition in Sources */ = {isa = PBXBuildFile; fileRef = 75010593141F9A40251328A7 /* WidgetStatus.intentdefinition */; };
@@ -217,6 +217,7 @@
 		9A577F0DEE6DD2B8325393F0 /* UsageQuotaOverviewUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3A41EB3644F4BCAC4539EA3 /* UsageQuotaOverviewUITests.swift */; };
 		9C00DB027AB6C29845327154 /* CWLWriterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0629321562B420C752FB0A8 /* CWLWriterTests.swift */; };
 		9CD89B88DEEF5B97B3585443 /* WeeklyResetWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12AC3FD9BD389CA379D21946 /* WeeklyResetWindow.swift */; };
+		A01C0DBA03B010C479B5C91F /* MockProviderDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E17E215DA9CD13C502124D2 /* MockProviderDetector.swift */; };
 		A0F0786008170C7ACFB83925 /* StatusWidgetConfigurationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A25EEBB3E3FBDE9B81C34FF /* StatusWidgetConfigurationAdapter.swift */; };
 		A107A3ED4961AA8B614D11BE /* SubscriptionUtilizationCompatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D15EF2654204A9652A1F59F /* SubscriptionUtilizationCompatTests.swift */; };
 		A131E5837010179F5B262118 /* SummaryTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CD1A8B5A71D029B3BB7E08 /* SummaryTab.swift */; };
@@ -525,6 +526,7 @@
 		4A35B8172E4530311B55BE4C /* MultiAccountLinkageDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiAccountLinkageDetectorTests.swift; sourceTree = "<group>"; };
 		4B8ABF92AC5D968A4F64D3BB /* UsageQuotaEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageQuotaEditor.swift; sourceTree = "<group>"; };
 		4DDEAEEF583AFDE3D29A18C3 /* QuotaTransitionSubscriptionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaTransitionSubscriptionsTests.swift; sourceTree = "<group>"; };
+		4E17E215DA9CD13C502124D2 /* MockProviderDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockProviderDetector.swift; sourceTree = "<group>"; };
 		4E99CE7398A3BA54F4202DB5 /* WidgetConfigurationAppIntentsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetConfigurationAppIntentsTests.swift; sourceTree = "<group>"; };
 		4F08974FE5ADF851E663690F /* ProviderWindowLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderWindowLabel.swift; sourceTree = "<group>"; };
 		5007E1592F72BADEFFB72A99 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -672,7 +674,6 @@
 		C39869539C7AAD1E71CCEDD6 /* V026SettingsTogglesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V026SettingsTogglesTests.swift; sourceTree = "<group>"; };
 		C3CD1A8B5A71D029B3BB7E08 /* SummaryTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryTab.swift; sourceTree = "<group>"; };
 		C3D273F51CDB63F11D2E772A /* QuotaProviderListTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaProviderListTests.swift; sourceTree = "<group>"; };
-		C64C2DA34FBFB5523DC71C9B /* MockProviderDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockProviderDetector.swift; sourceTree = "<group>"; };
 		C6E09421163437758922CD21 /* ReportPanePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportPanePlan.swift; sourceTree = "<group>"; };
 		C72931072F68B14CC2BA1A37 /* SummaryModuleGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryModuleGrid.swift; sourceTree = "<group>"; };
 		C73BFDC93783992366114DB1 /* UsageQuotaOverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageQuotaOverviewView.swift; sourceTree = "<group>"; };
@@ -929,6 +930,7 @@
 				E61A19B110DF384F7EE02BD5 /* DeviceSnapshotResolver.swift */,
 				0A6E3C65B089104604DB100F /* MobileLocalizedString.swift */,
 				D317FDA7B59C971619973C86 /* MobileQuotaBurndown.swift */,
+				4E17E215DA9CD13C502124D2 /* MockProviderDetector.swift */,
 				7EBCCACB7D410FD3499739C1 /* ProviderDetailLocalization.swift */,
 				B7BC466DA9C12357656F59CB /* ProviderSnapshotMerger.swift */,
 				731ECB211729DE961CC82954 /* ProviderSourceStatus.swift */,
@@ -1155,7 +1157,6 @@
 				184B00DD94E1D273C99C173C /* MobileAdaptiveLayout.swift */,
 				252CB6CF0CDF983CD183384F /* MobileChartAxisFormatter.swift */,
 				82B8A4D1FFD04AA72E89022F /* MobileDisplayPreferences.swift */,
-				C64C2DA34FBFB5523DC71C9B /* MockProviderDetector.swift */,
 				5639281ED3BA765C9553C8B9 /* MultiAccountLinkageCandidate.swift */,
 				D205E270B487CF13678ADBE6 /* OthersRowPreview.swift */,
 				A5404A3DBB0C65C3C3C8D8ED /* ProviderAccountGroup.swift */,
@@ -1668,7 +1669,7 @@
 				C58388DAF19BC4444107F6CF /* MobileSurfaceStyle.swift in Sources */,
 				2454FC869F1C8C693320BD25 /* MockBadgeView.swift in Sources */,
 				5BDC62538006F2EF448F53ED /* MockProviderBanner.swift in Sources */,
-				00EFDC56DFEEB39444695B53 /* MockProviderDetector.swift in Sources */,
+				565BA7540104CA49C9640F2F /* MockProviderDetector.swift in Sources */,
 				077031C35540946781793E79 /* ModelContainerFactory.swift in Sources */,
 				4012D7EC2F2083F196B70B84 /* MoonshotBalanceCard.swift in Sources */,
 				B753636647F8E9B7CA4CB04A /* MoreAppsView.swift in Sources */,
@@ -1834,6 +1835,7 @@
 				2BB9F05F0803DC295D55C93C /* DeviceSnapshotResolver.swift in Sources */,
 				FFD83AC508495F560EF80AEA /* MobileLocalizedString.swift in Sources */,
 				BF223BECF86FCB0D3C4785CD /* MobileQuotaBurndown.swift in Sources */,
+				A01C0DBA03B010C479B5C91F /* MockProviderDetector.swift in Sources */,
 				905ADC7606341C62FC1D9032 /* ProviderColorPalette.swift in Sources */,
 				D2647B185A2C748136B3D5CF /* ProviderDetailLocalization.swift in Sources */,
 				57C973F513DAC5CC5E587DDE /* ProviderSnapshotMerger.swift in Sources */,
