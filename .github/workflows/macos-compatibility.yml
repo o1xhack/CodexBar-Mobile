@@ -58,8 +58,11 @@ jobs:
           restore-keys: |
             swiftpm-macos15-xcode26.3-arm64-
 
-      - name: Build app, CLI, and tests with Swift 6.2
+      # Upstream v0.87 test sources need Swift 6.4; swift-test-macos builds and
+      # runs them on Xcode 27. This job keeps the shipped products buildable
+      # with the declared Swift 6.2 tools version.
+      - name: Build app and CLI with Swift 6.2
         run: |
           set -euo pipefail
           swift --version
-          swift build --build-tests
+          swift build
