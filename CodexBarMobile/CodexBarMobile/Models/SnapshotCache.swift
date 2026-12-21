@@ -488,19 +488,17 @@ struct SnapshotCache: Sendable {
         }
     }
 
-    /// Drops real email records older than the newest real anonymous record from the same device.
+    /// Applies the shared Antigravity retirement rule to one device's real records; mocks stay.
     private static func dropSupersededEmailRecords(
         _ keys: [String],
         in byComposite: [String: ProviderUsageSnapshot]) -> [String]
     {
-        let real = keys.compactMap { key in byComposite[key].map { (key, $0) } }
-            .filter { !MockProviderDetector.isMock($0.1) }
-        guard let newestAnonymous = real.filter({ ($0.1.accountEmail ?? "").isEmpty }).map(\.1.lastUpdated).max()
-        else { return keys }
-        let superseded = Set(real.filter {
-            !($0.1.accountEmail ?? "").isEmpty && $0.1.lastUpdated < newestAnonymous
-        }.map(\.0))
-        return keys.filter { !superseded.contains($0) }
+        let real = keys.compactMap { byComposite[$0] }.filter { !MockProviderDetector.isMock($0) }
+        let kept = Set(ProviderSnapshotMerger.withoutRetiredAntigravityRecords(real).map(Self.compositeKey(for:)))
+        return keys.filter { key in
+            guard let provider = byComposite[key] else { return false }
+            return MockProviderDetector.isMock(provider) || kept.contains(Self.compositeKey(for: provider))
+        }
     }
 
     // MARK: - Helpers

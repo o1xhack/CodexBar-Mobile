@@ -99,6 +99,19 @@ struct GrokUsageCommandTests {
         #expect(snapshot.billing == nil)
     }
 
+    @MainActor
+    @Test
+    func `grok usage without a known period stays out of monthly billing`() async throws {
+        let line = #"{"status":"ok","plan":"Super","usedPercent":41.5,"# +
+            #""resetsAt":"2026-12-08T01:56:22Z","partialFailure":null}"#
+        let fixture = try self.makeFixture(usageLine: line)
+        defer { fixture.remove() }
+
+        let usage = try await GrokStatusProbe().fetch(env: fixture.environment).toUsageSnapshot()
+        #expect(usage.primary?.usedPercent == 41.5)
+        #expect(SyncCoordinator.mapGrokBilling(provider: .grok, snapshot: usage) == nil)
+    }
+
     @Test(arguments: ["0", "1", "0.0", "1.0"])
     func `numeric zero and one recover weekly grok quota`(literal: String) async throws {
         let line = #"{"status":"ok","period":"weekly","usedPercent":\#(literal),"# +

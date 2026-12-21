@@ -113,6 +113,21 @@ enum ProviderSnapshotMerger {
         return renamed
     }
 
+    /// Antigravity Macs from v0.87 publish an anonymous device record and retire the email
+    /// record. Within one device's providers, an email record older than the newest anonymous
+    /// record is retired, so one the Mac failed to delete can never hide the live quota.
+    /// Every iPhone entry point (app cache, widget fetch) applies this before merging.
+    static func withoutRetiredAntigravityRecords(_ providers: [ProviderUsageSnapshot]) -> [ProviderUsageSnapshot] {
+        let hasEmail = { (provider: ProviderUsageSnapshot) in !(provider.accountEmail ?? "").isEmpty }
+        guard let newestAnonymous = providers
+            .filter({ $0.providerID == "antigravity" && !hasEmail($0) })
+            .map(\.lastUpdated).max()
+        else { return providers }
+        return providers.filter {
+            !($0.providerID == "antigravity" && hasEmail($0) && $0.lastUpdated < newestAnonymous)
+        }
+    }
+
     static func mergeSnapshots(
         _ snapshots: [SyncedUsageSnapshot],
         linkages: [ProviderAccountLinkage] = [],
@@ -133,7 +148,8 @@ enum ProviderSnapshotMerger {
         var sourceDeviceSyncTimestamps: [Date] = []
         for sourceSnapshot in snapshots {
             let snapshot = Self.effectiveCostSnapshot(sourceSnapshot)
-            let providers = providersForSnapshot(snapshot).map(Self.withCurrentProviderName)
+            let providers = Self.withoutRetiredAntigravityRecords(providersForSnapshot(snapshot))
+                .map(Self.withCurrentProviderName)
             allProviders.append(contentsOf: providers)
             sourceAppVersions.append(contentsOf: repeatElement(snapshot.appVersion, count: providers.count))
             let deviceID = snapshot.deviceID ?? "legacy:\(snapshot.deviceName)"

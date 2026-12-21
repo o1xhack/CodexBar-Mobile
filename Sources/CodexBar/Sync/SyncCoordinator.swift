@@ -1857,10 +1857,10 @@ final class SyncCoordinator {
         // and exact billing-period boundaries); fall back to grok.com
         // web billing if Mac took the web fallback path.
         let cliPercent = g.billing?.monthlyUsedPercent
-        // A weekly fallback already reaches iOS as the quota window; do not
-        // repeat it as monthly billing.
-        let webIsWeekly = g.webBilling?.windowMinutes == 7 * 24 * 60
-        let webPercent = webIsWeekly ? nil : g.webBilling?.usedPercent
+        // The web/CLI fallback always reaches iOS as the quota window; repeat it
+        // as monthly billing only when its period is known to be monthly.
+        let webIsMonthly = (g.webBilling?.windowMinutes ?? 0) >= 28 * 24 * 60
+        let webPercent = webIsMonthly ? g.webBilling?.usedPercent : nil
         let percent = cliPercent ?? webPercent
         // CLI exposes monthly cap + used-so-far as cents; convert to
         // USD here so iOS doesn't have to know about the cents wire
@@ -1869,7 +1869,7 @@ final class SyncCoordinator {
         let spend = g.billing?.usage?.totalUsed?.val.map { Double($0) / 100.0 }
         let limit = g.billing?.monthlyLimit?.val.map { Double($0) / 100.0 }
         let resetAt = g.billing?.billingPeriodEndDate
-            ?? (webIsWeekly ? nil : g.webBilling?.resetsAt)
+            ?? (webIsMonthly ? g.webBilling?.resetsAt : nil)
         // Upstream Grok does not surface a plan-tier string today;
         // wire field is reserved for a future Mac fetcher addition.
         let tier: String? = nil

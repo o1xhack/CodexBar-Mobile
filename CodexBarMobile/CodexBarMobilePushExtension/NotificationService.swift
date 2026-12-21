@@ -122,6 +122,15 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
 
+        // Name the provider from this build's catalog before fetching, so a failed or slow
+        // fetch never delivers a static body saved by another app version on this account.
+        if let parsed = QuotaZoneNotificationParser.parseQuotaZoneName(zoneID.zoneName),
+           let providerName = QuotaProviderList.displayName(for: parsed.providerID)
+        {
+            best.title = providerName
+            best.body = Self.formatGenericBody(providerName: providerName, state: parsed.state)
+        }
+
         let contentBox = ContentBox(value: best)
         self.fetchTask = Self.makeFetchTask(
             startedAt: started,

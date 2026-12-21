@@ -1696,6 +1696,26 @@ struct CloudKitMergeTests {
     }
 
     @Test
+    func `merging raw device records drops a retired Antigravity email record`() throws {
+        // The widget merges CloudKit records without SnapshotCache; it must apply the same rule.
+        func antigravity(_ email: String?, _ date: Date) -> ProviderUsageSnapshot {
+            ProviderUsageSnapshot(
+                providerID: "antigravity", providerName: "Antigravity",
+                primary: nil, secondary: nil,
+                accountEmail: email, loginMethod: nil,
+                statusMessage: nil, isError: false,
+                lastUpdated: date)
+        }
+        let merged = try #require(ProviderSnapshotMerger.mergeSnapshots([
+            self.makeSnapshot(
+                deviceName: "Mac", deviceID: "uuid-a",
+                providers: [antigravity("user@example.com", self.olderDate), antigravity(nil, self.newerDate)],
+                timestamp: self.newerDate),
+        ]))
+        #expect(merged.providers.map(\.accountEmail) == [nil])
+    }
+
+    @Test
     func `device snapshots show catalog names for older Mac records`() throws {
         var cache = SnapshotCache()
         cache.seedFromColdStart([self.makeSnapshot(

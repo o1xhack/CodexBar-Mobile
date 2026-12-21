@@ -1,4 +1,5 @@
 import AppIntents
+import CodexBarSync
 import Foundation
 import WidgetKit
 
@@ -16,7 +17,8 @@ struct WidgetProviderQuery: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [WidgetProviderEntity] {
         let catalogue = try await self.suggestedEntities()
         return identifiers.map { id in
-            catalogue.first { $0.id == id } ?? WidgetProviderEntity(id: id, name: id)
+            catalogue.first { $0.id == id } ?? WidgetProviderEntity(
+                id: id, name: ProviderUsageSnapshot.currentProviderName(providerID: id, providerName: id))
         }
     }
 
@@ -29,7 +31,11 @@ struct WidgetProviderQuery: EntityQuery {
             }
         }
         #endif
-        return catalogue.map { WidgetProviderEntity(id: $0.id, name: $0.name) }
+        // The saved catalogue can predate a rename; name each entry by ID from this build.
+        return catalogue.map {
+            WidgetProviderEntity(
+                id: $0.id, name: ProviderUsageSnapshot.currentProviderName(providerID: $0.id, providerName: $0.name))
+        }
     }
 }
 
@@ -232,7 +238,8 @@ enum WidgetProviderSelection {
         return selected.filter { seen.insert($0.id).inserted }.prefix(4).map { entity in
             unique.first { $0.providerID == entity.id } ?? CodexBarWidgetProviderSummary(
                 id: "unavailable|\(entity.id)",
-                providerName: entity.name,
+                providerName: ProviderUsageSnapshot.currentProviderName(
+                    providerID: entity.id, providerName: entity.name),
                 providerID: entity.id,
                 loginMethod: nil,
                 usagePercent: nil,
