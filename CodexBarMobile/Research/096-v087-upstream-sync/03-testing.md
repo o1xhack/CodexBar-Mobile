@@ -27,9 +27,9 @@
 
 16 行均未连接 CloudKit。实际 record 所有权、push 后前后台收敛、持久缓存、旧记录重现及线上数据对应 UI 不在这组断言内。Schema 静态审计为 `NO_DEPLOY`，见 [跨端影响](02-impact-and-schema.md)。
 
-## iOS：本地 Archive 签名、全量单测与 Duo 回归通过
+## iOS：全量单测与 Duo 回归通过，Archive 待重做
 
-- Xcode 27.2 (27B52) 本地 Release Archive `CodexBarMobile-6f455a4a9.xcarchive`，3.7.0 (265)，源码 `6f455a4a9338d4225f8b86b3f03c33bd58a99b1a`，Git tree `17dda647af9a77d0194fc6db350fe328a8e4f503`。主 App 和三项 extension 版本一致，`codesign --verify --deep --strict` 通过；主 App 和 Push Extension 的 CloudKit 权限均为 `Production`。归档 ZIP SHA-256：`09a2e36c3fbaa74496dc956e89e2e7d229cab525378b552e3407962cc39bbc66`。未上传。后续提交只改 Mac 的 `Sources/`、`Tests/` 和本记录；iOS `project.yml` 不引用这些路径，Archive 输入不变。
+- Xcode 27.2 (27B52) 本地 Release Archive `CodexBarMobile-6f455a4a9.xcarchive`，3.7.0 (265)，源码 `6f455a4a9338d4225f8b86b3f03c33bd58a99b1a`，Git tree `17dda647af9a77d0194fc6db350fe328a8e4f503`。主 App 和三项 extension 版本一致，`codesign --verify --deep --strict` 通过；主 App 和 Push Extension 的 CloudKit 权限均为 `Production`。归档 ZIP SHA-256：`09a2e36c3fbaa74496dc956e89e2e7d229cab525378b552e3407962cc39bbc66`。未上传。**此 Archive 已作废**：之后的审查修复改动了 Shared 模型、CloudKit 客户端、合并层和推送扩展，均属 iOS 输入。不得使用 build 265 的这份产物，审查收敛后须从最终审查源码重新归档。
 - 普通 iPhone 18 Pro Max / 27.2 初轮 Cost 分享旋转和 Summary 筛选两条 UI 用例通过。同轮单测的 CloudKit 静态审计未覆盖三个实际写入点；扩大审计清单后用 `sim-run` 复跑全量单测：Swift Testing 1,308 项、XCTest 75 项，0 失败（`ios-unit-r2.xcresult`）。
 - Duo 1 / iOS 27.2 Duo runtime，合成预览数据，均经 `sim-run` 占用并关闭：
 
