@@ -1708,7 +1708,8 @@ struct CloudKitMergeTests {
         }
         let keyed = ProviderUsageSnapshot(
             providerID: "antigravity", providerName: "Antigravity",
-            primary: nil, secondary: nil,
+            primary: SyncRateWindow(usedPercent: 30, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+            secondary: nil,
             accountEmail: nil, loginMethod: nil,
             statusMessage: nil, isError: false,
             lastUpdated: self.newerDate,
@@ -1726,6 +1727,17 @@ struct CloudKitMergeTests {
             [antigravity("user@example.com", self.olderDate), antigravity(nil, self.newerDate)])
         #expect(legacyOffline.count == 2)
 
+        // A device-keyed offline fallback without a quota does not retire the last known quota.
+        let offline = ProviderUsageSnapshot(
+            providerID: "antigravity", providerName: "Antigravity",
+            primary: nil, secondary: nil,
+            accountEmail: nil, loginMethod: nil,
+            statusMessage: nil, isError: false,
+            lastUpdated: self.newerDate,
+            accountRecordKey: "device-uuid-a")
+        #expect(ProviderSnapshotMerger.withoutRetiredAntigravityRecords(
+            [antigravity("user@example.com", self.olderDate), offline]).count == 2)
+
         // A pre-v0.87 unkeyed anonymous record is retired by the newer device-keyed record.
         let upgraded = ProviderSnapshotMerger.withoutRetiredAntigravityRecords([antigravity(nil, self.olderDate), keyed])
         #expect(upgraded.map(\.accountRecordKey) == ["device-uuid-a"])
@@ -1734,6 +1746,47 @@ struct CloudKitMergeTests {
         let mock = antigravity("alice-mock@antigravity.test", self.olderDate)
         let withMock = ProviderSnapshotMerger.withoutRetiredAntigravityRecords([mock, antigravity(nil, self.newerDate)])
         #expect(withMock.count == 2)
+    }
+
+    @Test
+    func `a weekly Grok quota an older Mac copied into billing is not inherited`() throws {
+        func grok(_ percent: Double, billing: SyncGrokBilling?, date: Date) -> ProviderUsageSnapshot {
+            ProviderUsageSnapshot(
+                providerID: "grok", providerName: "Grok",
+                primary: SyncRateWindow(
+                    usedPercent: percent, windowMinutes: 7 * 24 * 60, resetsAt: nil, resetDescription: nil),
+                secondary: nil,
+                accountEmail: "user@example.com", loginMethod: nil,
+                statusMessage: nil, isError: false,
+                lastUpdated: date,
+                grokBilling: billing)
+        }
+        let copied = SyncGrokBilling(
+            monthlyUsedPercent: 40, monthlySpendUSD: nil, monthlyLimitUSD: nil,
+            billingPeriodEndDate: nil, planTier: nil, updatedAt: self.olderDate)
+        let merged = try #require(CloudSyncReader.mergeSnapshots([
+            self.makeSnapshot(deviceName: "Old Mac", deviceID: "old",
+                              providers: [grok(40, billing: copied, date: self.olderDate)], timestamp: self.olderDate),
+            self.makeSnapshot(deviceName: "New Mac", deviceID: "new",
+                              providers: [grok(45, billing: nil, date: self.newerDate)], timestamp: self.newerDate),
+        ]))
+        #expect(merged.providers.first?.grokBilling == nil)
+
+        // Monthly billing from one Mac survives another Mac's weekly reading of the same value.
+        let monthly = SyncGrokBilling(
+            monthlyUsedPercent: 45, monthlySpendUSD: nil, monthlyLimitUSD: nil,
+            billingPeriodEndDate: nil, planTier: nil, updatedAt: self.olderDate)
+        let monthlyOnly = ProviderUsageSnapshot(
+            providerID: "grok", providerName: "Grok", primary: nil, secondary: nil,
+            accountEmail: "user@example.com", loginMethod: nil, statusMessage: nil, isError: false,
+            lastUpdated: self.olderDate, grokBilling: monthly)
+        let kept = try #require(CloudSyncReader.mergeSnapshots([
+            self.makeSnapshot(deviceName: "Old Mac", deviceID: "old",
+                              providers: [monthlyOnly], timestamp: self.olderDate),
+            self.makeSnapshot(deviceName: "New Mac", deviceID: "new",
+                              providers: [grok(45, billing: nil, date: self.newerDate)], timestamp: self.newerDate),
+        ]))
+        #expect(kept.providers.first?.grokBilling?.monthlyUsedPercent == 45)
     }
 
     @Test
