@@ -559,7 +559,8 @@ enum CostUsagePricing {
     /// Version 27: native Claude rows attest measured counters independently of tolerant cost parsing.
     /// Version 28: keep the release cache revision in step with the guarded productivity scanner fingerprint.
     /// Version 29: v0.87.0 Codex and Claude scan, pricing, and day-attribution changes.
-    static let parserLogicVersion = 29
+    /// Version 30: restore v0.87's deferral of unreadable stale-revision Codex files lost in the fork merge.
+    static let parserLogicVersion = 30
 
     /// Stable string fingerprint of the pricing tables + parser logic.
     /// `CostUsageCacheIO.load` compares this against the value stored
