@@ -8,12 +8,13 @@ import SwiftUI
 /// - Fixed visible window of 30 bar positions
 /// - Data right-aligned: sparse data shows on the right, left is empty
 /// - When data > 30: horizontal scrolling enabled, default to rightmost
-/// - Each bar = one reset window (session=5h, weekly=7d)
+/// - Each bar = one observed quota window, ending at its actual reset
 struct UtilizationHistoryView: View {
     let series: [SyncUtilizationSeries]
     let tintColor: Color
 
-    @State private var selectedSeriesIndex = 0
+    /// By name, so a refresh that adds or removes a lane cannot switch the selection to another one.
+    @State private var selectedSeriesName: String?
     @State private var selectedIndex: Int?
 
     /// Cache (rawPoints, displayPoints, hasData) keyed on `identityKey`. Invalidated via
@@ -23,10 +24,17 @@ struct UtilizationHistoryView: View {
     @State private var cachedDisplayPoints: [DisplayPoint] = []
     @State private var cachedHasData = false
 
+    init(series: [SyncUtilizationSeries], tintColor: Color) {
+        self.series = Self.liveSeries(series)
+        self.tintColor = tintColor
+    }
+
+    private var selectedSeriesIndex: Int {
+        self.series.firstIndex { $0.name == self.selectedSeriesName } ?? 0
+    }
+
     private var activeSeries: SyncUtilizationSeries? {
-        let index = min(self.selectedSeriesIndex, self.series.count - 1)
-        guard index >= 0, index < self.series.count else { return nil }
-        return self.series[index]
+        self.series.isEmpty ? nil : self.series[self.selectedSeriesIndex]
     }
 
     private let trackColor = Color.primary.opacity(0.06)
@@ -69,25 +77,36 @@ struct UtilizationHistoryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Subscription Utilization")
-                .font(.headline)
+            HStack(alignment: .firstTextBaseline) {
+                Text("Subscription Utilization")
+                    .font(.headline)
+                if self.series.count == 1, let only = self.series.first {
+                    Spacer()
+                    Text(Self.seriesDisplayName(only))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
 
             if self.series.count > 1 {
-                Picker("Series", selection: self.$selectedSeriesIndex) {
+                Picker("Series", selection: Binding(
+                    get: { self.selectedSeriesIndex },
+                    set: { self.selectedSeriesName = self.series[$0].name }))
+                {
                     ForEach(Array(self.series.enumerated()), id: \.offset) { index, s in
                         Text(Self.seriesDisplayName(s)).tag(index)
                     }
                 }
                 .pickerStyle(.segmented)
-                .onChange(of: self.selectedSeriesIndex) { _, _ in
-                    self.selectedIndex = nil
-                }
             }
 
             self.resolvedContent()
         }
         .padding(16)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .onChange(of: self.activeSeries?.name) { _, _ in
+            self.selectedIndex = nil
+        }
         .onChange(of: self.identityKey, initial: true) { _, newKey in
             guard self.cachedKey != newKey else { return }
             self.cachedKey = newKey
@@ -130,6 +149,8 @@ struct UtilizationHistoryView: View {
         let resolved = self.resolvedPoints()
         if resolved.hasData {
             self.capsuleChart(resolved.display, dataCount: resolved.raw.count)
+                // Lanes have different lengths; a kept scroll offset would land mid-history.
+                .id(self.activeSeries?.name)
                 .frame(height: 140)
             self.detailLine(resolved.display)
                 .frame(height: 16)
@@ -157,84 +178,38 @@ struct UtilizationHistoryView: View {
         let isPadding: Bool
     }
 
-    /// Groups raw entries into period-aligned points.
+    /// Drops lanes the provider no longer reports. Their last samples are weeks old, so showing
+    /// them, by default even, reads as current usage. A day tolerates a sleeping Mac's partial refresh.
+    static func liveSeries(_ series: [SyncUtilizationSeries]) -> [SyncUtilizationSeries] {
+        // Runs on every parent render, so read the last sample instead of scanning; entries are in capture order.
+        let latest = series.map { $0.entries.last?.capturedAt ?? .distantPast }
+        guard let newest = latest.max(), newest > .distantPast else { return [] }
+        return zip(series, latest).filter { newest.timeIntervalSince($1) <= 24 * 60 * 60 }.map(\.0)
+    }
+
+    /// One point per observed quota window, dated by its actual reset, plus empty
+    /// points for whole windows without any sample.
     static func buildPeriodPoints(from series: SyncUtilizationSeries) -> [DisplayPoint] {
-        guard !series.entries.isEmpty, series.windowMinutes > 0 else { return [] }
-
-        let windowSeconds = Double(series.windowMinutes) * 60
-        let validEntries = series.entries.filter {
-            $0.capturedAt.timeIntervalSince1970.isFinite
-                && $0.usedPercent.isFinite && (0...100).contains($0.usedPercent)
-                && ($0.resetsAt?.timeIntervalSince1970.isFinite ?? true)
-        }
-        let latestReset = validEntries.compactMap(\.resetsAt).max()
-
-        var bestByPeriod: [Int: (date: Date, usedPercent: Double)] = [:]
-
-        for entry in validEntries {
-            let boundary: Date
-            if let reset = entry.resetsAt ?? latestReset {
-                let diff = reset.timeIntervalSince(entry.capturedAt)
-                guard let periodIndex = Int(exactly: floor(diff / windowSeconds)) else { continue }
-                boundary = reset.addingTimeInterval(-Double(periodIndex) * windowSeconds)
-            } else {
-                let epoch = entry.capturedAt.timeIntervalSince1970
-                let slot = floor(epoch / windowSeconds) * windowSeconds
-                boundary = Date(timeIntervalSince1970: slot)
-            }
-
-            guard let periodKey = Int(exactly: (boundary.timeIntervalSince1970 / windowSeconds).rounded(.towardZero))
-            else { continue }
-
-            if let existing = bestByPeriod[periodKey] {
-                if entry.usedPercent > existing.usedPercent {
-                    bestByPeriod[periodKey] = (date: boundary, usedPercent: entry.usedPercent)
+        let window = Double(series.windowMinutes) * 60
+        let limit = SyncUtilizationSeries.maxCycles
+        var points: [(date: Date, used: Double?)] = []
+        var previousEnd: Date?
+        for cycle in series.cycles.suffix(limit) {
+            if let previousEnd {
+                // Bound the gap before converting: a corrupt timestamp must not allocate billions.
+                let missing = min(cycle.start.timeIntervalSince(previousEnd) / window, Double(limit))
+                for offset in 0..<max(0, Int(missing)) {
+                    points.append((previousEnd.addingTimeInterval(Double(offset + 1) * window), nil))
                 }
-            } else {
-                bestByPeriod[periodKey] = (date: boundary, usedPercent: entry.usedPercent)
             }
+            points.append((cycle.end, cycle.usedPercent))
+            previousEnd = cycle.end
         }
-
-        guard !bestByPeriod.isEmpty else { return [] }
-
-        let sortedKeys = bestByPeriod.keys.sorted()
-        let minKey = sortedKeys.first!
-        let maxKey = sortedKeys.last!
-
-        var points: [DisplayPoint] = []
-        var idx = 0
-
-        // Bound gap expansion before allocating. A corrupt timestamp must not
-        // create billions of padding points only to discard them afterwards.
-        let (lastWindowStart, overflow) = maxKey.subtractingReportingOverflow(89)
-        let firstVisibleKey = overflow ? minKey : max(minKey, lastWindowStart)
-        for key in firstVisibleKey...maxKey {
-            if let observed = bestByPeriod[key] {
-                points.append(DisplayPoint(
-                    id: idx, date: observed.date,
-                    usedPercent: min(100, max(0, observed.usedPercent)),
-                    isObserved: true, isPadding: false))
-            } else {
-                let gapDate = Date(timeIntervalSince1970: Double(key) * windowSeconds)
-                points.append(DisplayPoint(
-                    id: idx, date: gapDate,
-                    usedPercent: 0, isObserved: false, isPadding: false))
-            }
-            idx += 1
+        return points.suffix(limit).enumerated().map { index, point in
+            DisplayPoint(
+                id: index, date: point.date, usedPercent: point.used ?? 0,
+                isObserved: point.used != nil, isPadding: false)
         }
-
-        // Keep last 90 points max for scrolling
-        if points.count > 90 {
-            points = Array(points.suffix(90))
-            for i in points.indices {
-                points[i] = DisplayPoint(
-                    id: i, date: points[i].date,
-                    usedPercent: points[i].usedPercent,
-                    isObserved: points[i].isObserved, isPadding: false)
-            }
-        }
-
-        return points
     }
 
     /// Right-aligns data: if fewer than windowSize points, pad left with empty slots.
@@ -269,7 +244,8 @@ struct UtilizationHistoryView: View {
     private func capsuleChart(_ points: [DisplayPoint], dataCount: Int) -> some View {
         Chart {
             ForEach(points) { point in
-                if !point.isPadding {
+                // A window without samples stays blank; a bare track means 0% was observed.
+                if point.isObserved {
                     // Track
                     BarMark(
                         x: .value("I", point.id),
@@ -285,7 +261,7 @@ struct UtilizationHistoryView: View {
                         yStart: .value("S", 0),
                         yEnd: .value("E", point.usedPercent),
                         width: .fixed(self.barWidth))
-                        .foregroundStyle(point.isObserved ? self.tintColor : self.tintColor.opacity(0.2))
+                        .foregroundStyle(self.tintColor)
                         .cornerRadius(5)
                 }
             }
@@ -339,11 +315,10 @@ struct UtilizationHistoryView: View {
                 if let date = point.date {
                     Text(Self.fullDateLabel(date))
                 }
-                if !point.isObserved {
-                    Text("(no data)").foregroundStyle(.tertiary)
-                }
                 Spacer()
-                Text(String(format: "%.0f%% used", point.usedPercent))
+                Text(point.isObserved
+                    ? String(format: String(localized: "%.0f%% used"), point.usedPercent)
+                    : String(localized: "No data"))
                     .fontWeight(.medium)
             }
             .font(.caption)
@@ -369,6 +344,7 @@ struct UtilizationHistoryView: View {
         case "session": String(localized: "Session")
         case "weekly": String(localized: "Weekly")
         case "opus": String(localized: "Opus")
+        case "monthly": String(localized: "Monthly")
         default: series.name.capitalized
         }
     }
@@ -400,13 +376,37 @@ private struct ScrollableIfNeeded: ViewModifier {
     let dataCount: Int
     let windowSize: Int
     let totalPoints: Int
+    @State private var firstVisible: Int
+    @State private var width: CGFloat = 0
+
+    init(dataCount: Int, windowSize: Int, totalPoints: Int) {
+        self.dataCount = dataCount
+        self.windowSize = windowSize
+        self.totalPoints = totalPoints
+        self._firstVisible = State(initialValue: totalPoints - windowSize)
+    }
 
     func body(content: Content) -> some View {
+        // Observed outside the branch: history can grow past one screen while the page is open.
+        self.chart(content)
+            .onChange(of: self.totalPoints) { old, new in
+                // Follow the latest bar, unless the user scrolled back. One bar of slack for rounding.
+                guard self.firstVisible >= old - self.windowSize - 1 else { return }
+                self.firstVisible = new - self.windowSize
+            }
+    }
+
+    @ViewBuilder
+    private func chart(_ content: Content) -> some View {
         if self.dataCount > self.windowSize {
             content
                 .chartScrollableAxes(.horizontal)
                 .chartXVisibleDomain(length: self.windowSize)
-                .chartScrollPosition(initialX: self.totalPoints - self.windowSize)
+                .chartScrollPosition(x: self.$firstVisible)
+                // Charts keeps its offset in points, so a width change (iPhone Duo resizes after the
+                // first layout) would land months before the latest bar. Rebuild at the new width.
+                .id(self.width)
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { self.width = $0 }
         } else {
             content
         }

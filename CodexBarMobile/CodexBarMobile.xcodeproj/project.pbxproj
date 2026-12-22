@@ -192,6 +192,7 @@
 		870DB32558A225B7979C5752 /* DeviceLifecycleEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69F7C48865EEA356A9C86CC /* DeviceLifecycleEvent.swift */; };
 		8A91B1F478834F5321289410 /* CodexBarWidgetRenderMatrixTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 870084949E272491E62DA97A /* CodexBarWidgetRenderMatrixTests.swift */; };
 		8A9A4E2E1CA72E072FCBB851 /* MobileDisplayFormattingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CCC87791F1A5C860229EACF /* MobileDisplayFormattingTests.swift */; };
+		8AAB752209B8FEB1CF832CA7 /* SyncUtilizationCycles.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBFD04120A96894B495FEB42 /* SyncUtilizationCycles.swift */; };
 		8AE4ED5CB4621D5D8DAE93BB /* SnapshotCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C5E714FA876A9617524529 /* SnapshotCacheTests.swift */; };
 		8CE323CC2D5E584C35DC3196 /* MockProviderDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C9038A6A037C9329348C876 /* MockProviderDetectorTests.swift */; };
 		8D9EAF1CF4C21CFA6C416EED /* CostHistoryWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80570CA31B7AF7745AD383C5 /* CostHistoryWorker.swift */; };
@@ -684,6 +685,7 @@
 		CA3103C9F58F4D43F9FD73A2 /* AzureOpenAIInfoCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AzureOpenAIInfoCard.swift; sourceTree = "<group>"; };
 		CA5AD46BA93C9FD6D51CBAE5 /* SummaryCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryCard.swift; sourceTree = "<group>"; };
 		CB05AAA074EEE8CC4379BD42 /* ProviderDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderDetailView.swift; sourceTree = "<group>"; };
+		CBFD04120A96894B495FEB42 /* SyncUtilizationCycles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncUtilizationCycles.swift; sourceTree = "<group>"; };
 		CC94BA62C1AD26767A4958DC /* ProviderColorPaletteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderColorPaletteTests.swift; sourceTree = "<group>"; };
 		CCB5B03C39186CBC42C349F8 /* EmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyStateView.swift; sourceTree = "<group>"; };
 		CD23AC662BA5C3E4D5F512AB /* CodexBarMobile.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CodexBarMobile.entitlements; sourceTree = "<group>"; };
@@ -1118,6 +1120,7 @@
 				7AAB8310784E24CC51831768 /* ProviderAccountLinkage.swift */,
 				639A4CD0CDA802F15E954D5B /* ProviderUsageEnvelope.swift */,
 				342E84EEC0EB349DE2BEB11B /* SyncQuotaWarningConfig.swift */,
+				CBFD04120A96894B495FEB42 /* SyncUtilizationCycles.swift */,
 				6B9D488D2E7E34286B71E8E7 /* UsageSnapshot.swift */,
 				D03B5D90026D623962989109 /* V026Snapshots.swift */,
 				A9F340DA45364A878F1BB616 /* V027Snapshots.swift */,
@@ -1799,6 +1802,7 @@
 				D049C768680FAF4763B7F5B8 /* QuotaProviderList.swift in Sources */,
 				6552CAFC19A45A6D83821AC0 /* QuotaZoneNotificationParser.swift in Sources */,
 				904B033A9AC463824D9A910D /* SyncQuotaWarningConfig.swift in Sources */,
+				8AAB752209B8FEB1CF832CA7 /* SyncUtilizationCycles.swift in Sources */,
 				6C6973342A6DB39DA86008A8 /* UsageSnapshot.swift in Sources */,
 				3605135099D7D1BAC66F67C3 /* V026Snapshots.swift in Sources */,
 				BB98D3ECAFF6D381B6D775FE /* V027Snapshots.swift in Sources */,

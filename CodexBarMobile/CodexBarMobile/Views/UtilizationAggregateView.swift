@@ -38,7 +38,7 @@ struct UtilizationAggregateView: View {
     /// Identity key for `providers` input. Cheap O(N) over providers — does NOT iterate
     /// utilization entries. This property is the `.task(id:)` key and is recomputed on
     /// every render including hover/drag state changes, so the per-frame cost must stay
-    /// bounded by provider count (typically ≤ 25), not entry count (up to 730 × 3 series
+    /// bounded by provider count (typically ≤ 25), not entry count (over a thousand × 3 series
     /// per provider).
     ///
     /// Correctness: every upstream change to utilization entries arrives via a fresh

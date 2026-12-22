@@ -1798,6 +1798,18 @@ public struct ProviderUsageSnapshot: Codable, Sendable, Equatable {
     /// from `SettingsStore`) before encoding the wire envelope, without
     /// requiring each provider fetcher to know about the settings layer.
     public func with(quotaWarnings: SyncQuotaWarningConfig?) -> ProviderUsageSnapshot {
+        self.copy(quotaWarnings: quotaWarnings, utilizationHistory: self.utilizationHistory)
+    }
+
+    /// Returns a copy with `utilizationHistory` swapped out.
+    public func with(utilizationHistory: [SyncUtilizationSeries]?) -> ProviderUsageSnapshot {
+        self.copy(quotaWarnings: self.quotaWarnings, utilizationHistory: utilizationHistory)
+    }
+
+    private func copy(
+        quotaWarnings: SyncQuotaWarningConfig?,
+        utilizationHistory: [SyncUtilizationSeries]?) -> ProviderUsageSnapshot
+    {
         ProviderUsageSnapshot(
             providerID: self.providerID,
             providerName: self.providerName,
@@ -1816,7 +1828,7 @@ public struct ProviderUsageSnapshot: Codable, Sendable, Equatable {
             subscriptionExpiresOn: self.subscriptionExpiresOn,
             subscriptionRenewsOn: self.subscriptionRenewsOn,
             rateWindows: self.rateWindows,
-            utilizationHistory: self.utilizationHistory,
+            utilizationHistory: utilizationHistory,
             perplexityCredits: self.perplexityCredits,
             accountIdentities: self.accountIdentities,
             quotaWarnings: quotaWarnings,
