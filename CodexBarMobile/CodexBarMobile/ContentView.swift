@@ -5096,8 +5096,20 @@ private struct NSEInvocationLogSection: View {
 enum MobileReleaseNotesCatalog {
     static let versions: [ReleaseNotesVersion] = [
         ReleaseNotesVersion(
-            version: "3.7.0",
+            version: "3.7.1",
             status: String(localized: "Latest"),
+            summary: String(localized: "Months of quota history, with accurate weeks"),
+            highlights: [
+                .init(
+                    id: "utilization-history", symbol: "chart.bar.fill",
+                    title: String(localized: "See months of quota history"),
+                    detail: String(
+                        localized: "Subscription Utilization now shows months of history from your Mac, with one bar for each actual reset. Limits a service no longer reports are hidden, and periods without data stay blank. Update CodexBar on your Mac to 0.87.0.2 to see older history.")),
+            ],
+            sections: []),
+        ReleaseNotesVersion(
+            version: "3.7.0",
+            status: "",
             summary: String(localized: "Morse balances and updated usage from your Mac"),
             highlights: [
                 .init(

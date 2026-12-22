@@ -1,5 +1,13 @@
 # Changelog — CodexBar Mobile (iOS)
 
+## 3.7.1 (266) — Unreleased
+
+### Fixed
+- Subscription Utilization shows up to 366 quota windows per limit from the paired Mac instead of about the last 30 days. Requires Mac 0.87.0.2 or later.
+- Draw one bar per actual quota window. Fixed 7-day buckets merged windows that reset early and could show last week's peak as this week's usage.
+- Hide windows a provider stopped reporting, so Codex and Claude no longer open on a session chart that ended months ago.
+- Leave windows without samples blank instead of drawing them like 0% usage.
+
 ## 3.7.0 (265) — Unreleased
 
 ### Added
