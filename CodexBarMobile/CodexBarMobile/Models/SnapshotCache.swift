@@ -190,6 +190,20 @@ struct SnapshotCache: Sendable {
         }
     }
 
+    /// Add records from an unfinished change-token pass to a full fetch. The
+    /// query behind a full fetch can lag the change feed, and the checkpoint is
+    /// already past these records. Deletions are left to the full fetch, because
+    /// the record may have been written again since.
+    mutating func applyNewer(_ envelopes: [ProviderUsageEnvelope]) {
+        self.applyDelta(
+            upserted: envelopes.filter { envelope in
+                let current = self.perProviderPublicationTimestampsByDevice[envelope.deviceID]?[
+                    Self.compositeKey(for: envelope.provider)]
+                return current.map { envelope.syncTimestamp > $0 } ?? true
+            },
+            deletedRecordNames: [])
+    }
+
     /// Replace per-provider bucket entirely — called after a token-expired
     /// full replay where the server returns every record from the zone. We
     /// can't incrementally apply such a replay because we don't know which

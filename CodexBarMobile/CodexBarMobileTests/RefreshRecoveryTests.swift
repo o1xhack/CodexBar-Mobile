@@ -66,10 +66,16 @@ struct RefreshRecoveryTests {
     private final class UnfinishedHistoryReader: CloudSyncReader, @unchecked Sendable {
         let current: SyncedUsageSnapshot
         let tokenExpiresFirst: Bool
+        let partialChanges: [ProviderUsageEnvelope]
         private let lock = NSLock()
         private var passes = 0
 
-        init(current: SyncedUsageSnapshot, tokenExpiresFirst: Bool) {
+        init(
+            current: SyncedUsageSnapshot,
+            tokenExpiresFirst: Bool = false,
+            partialChanges: [ProviderUsageEnvelope] = [])
+        {
+            self.partialChanges = partialChanges
             self.current = current
             self.tokenExpiresFirst = tokenExpiresFirst
             super.init()
@@ -81,7 +87,7 @@ struct RefreshRecoveryTests {
             let pass = self.lock.withLock { self.passes += 1; return self.passes }
             let expired = self.tokenExpiresFirst && pass == 1
             return .init(
-                upserted: [], deletedRecordNames: [], newToken: nil,
+                upserted: expired ? [] : self.partialChanges, deletedRecordNames: [], newToken: nil,
                 tokenExpired: expired, zoneMissing: false, isIncomplete: !expired)
         }
 
@@ -108,6 +114,41 @@ struct RefreshRecoveryTests {
 
         #expect(data.deviceSnapshots.map(\.deviceName) == ["Studio"])
         #expect(data.snapshot?.providers.map(\.providerID) == ["codex"])
+    }
+
+    @Test
+    func `Unfinished history pass adds missing records but never older ones`() async throws {
+        func change(_ providerID: String, usedPercent: Double, age: TimeInterval) -> ProviderUsageEnvelope {
+            let time = Date(timeIntervalSince1970: 1_700_000_000 - age)
+            return ProviderUsageEnvelope(
+                deviceID: "Studio", deviceName: "Studio", appVersion: nil, mobileVersion: nil,
+                syncTimestamp: time, notificationPushEnabled: nil,
+                provider: ProviderUsageSnapshot(
+                    providerID: providerID, providerName: providerID,
+                    primary: SyncRateWindow(
+                        usedPercent: usedPercent, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+                    secondary: nil, accountEmail: nil, loginMethod: nil, statusMessage: nil,
+                    isError: false, lastUpdated: time))
+        }
+        let container = try ModelContainer(
+            for: Schema(CodexBarSwiftDataSchema.models),
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        let data = SyncedUsageData(
+            reader: UnfinishedHistoryReader(
+                current: self.snapshot("Studio"),
+                partialChanges: [
+                    change("codex", usedPercent: 7, age: 60),
+                    change("claude", usedPercent: 19, age: 60),
+                ]),
+            worker: CostHistoryWorker(container: container),
+            hydrateFromPersistence: false)
+
+        await data.refreshIncremental()
+
+        let used = Dictionary(uniqueKeysWithValues: (data.snapshot?.providers ?? []).map {
+            ($0.providerID, $0.primary?.usedPercent)
+        })
+        #expect(used == ["codex": 42, "claude": 19])
     }
 
     private func snapshot(_ name: String) -> SyncedUsageSnapshot {

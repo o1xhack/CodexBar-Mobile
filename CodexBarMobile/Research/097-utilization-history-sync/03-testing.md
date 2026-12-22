@@ -45,6 +45,8 @@ CloudKit 审计：对照 `v0.87.0.1-mobile.3.6.0`，schema 关键字无新增。
 | Mac 上传后的后台刷新 | 4 分钟未结束，期间约 20 次刷新请求全部排队 | 约 16 秒内拿到新数据，连续多次成功 |
 | 历史回放进度 | 不保存，每次从头 | 每次推进并保存 |
 
+连续重启 Mac 时，完整读取的记录数在 6 到 10 条之间变化。Mac 日志显示同一时刻的删除和重新上传（22:37:20 删 5 条），变化来自 Mac，不是手机漏读。回放在约 14 分钟的观察里没有走到终点。
+
 ## 界面：真实历史渲染
 
 App 用预览数据启动，利用率历史临时替换为两台 Mac 合并后的真实数据；该临时代码未提交。每台设备检查 Codex 和 Claude 的首屏位置、滑到最早一周、选中柱子。
@@ -68,7 +70,7 @@ App 用预览数据启动，利用率历史临时替换为两台 Mac 合并后�
 
 ## 自动化测试
 
-- iOS / iPhone 17e / 27.3：Swift Testing 1,320 项，0 失败；其中 4 项覆盖刷新恢复。XCTest 75 项，0 失败（`unit3.log`）。
+- iOS / iPhone 17e / 27.3：Swift Testing 1,321 项，0 失败；其中 5 项覆盖刷新恢复。XCTest 75 项，0 失败（`unit3.log`）。
 - UI 回归 / iPhone 17e：账号与分享草稿旋转 1 项、Summary 9 项，9 项通过，1 项失败（`ios-ui.xcresult`）。失败的 `testSummaryExpandedLandscapeViewport` 要求事先把 Duo 摆成横屏，竖屏的 17e 不满足前提，不是产品失败；本轮没有在 Duo 横屏重跑它。
 - Mac 定向：`SyncUtilizationHistoryTests`、`SyncCoordinator`、`PlanUtilization`、`MockProviderInjector` 共 371 项通过（`mac-focused-r4.log`）。
 - `Scripts/lint.sh lint`：0 违规，四语完整，parser-version 审计通过（`lint-r4.log`）。

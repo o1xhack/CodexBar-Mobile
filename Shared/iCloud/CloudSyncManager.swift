@@ -1072,8 +1072,8 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
         /// written yet, or account reset). Treat as empty.
         public let zoneMissing: Bool
         /// `true` when the pass stopped before the end of the zone's history.
-        /// `newToken` is then only a checkpoint to resume from: the pass carries
-        /// no records, and the caller needs a full fetch for current data.
+        /// `newToken` is then a checkpoint to resume from, and the caller needs a
+        /// full fetch for current data.
         public let isIncomplete: Bool
 
         public init(
@@ -1150,27 +1150,30 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
                 op.fetchRecordZoneChangesResultBlock = { finish($0) }
                 db.add(op)
             }
-        } catch let error as CKError where error.code == .changeTokenExpired {
-            self.logInfo("Change token expired — caller should retry with nil")
-            return .init(
-                upserted: [], deletedRecordNames: [],
-                newToken: nil, tokenExpired: true, zoneMissing: false)
-        } catch let error as CKError where error.code == .zoneNotFound {
-            self.logInfo("Provider zone not found (pre-P4 Mac or schema pending)")
-            return .init(
-                upserted: [], deletedRecordNames: [],
-                newToken: nil, tokenExpired: false, zoneMissing: true)
-        } catch let error as CKError where error.code == .userDeletedZone {
-            self.logInfo("Provider zone was deleted server-side")
-            return .init(
-                upserted: [], deletedRecordNames: [],
-                newToken: nil, tokenExpired: false, zoneMissing: true)
         } catch {
-            self.logError("Change-token fetch failed: \(error.localizedDescription)")
-            return .init(
-                upserted: [], deletedRecordNames: [],
-                newToken: tokenBox.snapshot().last ?? token,
-                tokenExpired: false, zoneMissing: false, isIncomplete: true)
+            // CloudKit can wrap the zone's own error in a partial failure.
+            let cloudError = error as? CKError
+            let zoneError = cloudError?.partialErrorsByItemID?[zoneID] as? CKError
+            switch (zoneError ?? cloudError)?.code {
+            case .changeTokenExpired:
+                self.logInfo("Change token expired — caller should retry with nil")
+                return .init(
+                    upserted: [], deletedRecordNames: [],
+                    newToken: nil, tokenExpired: true, zoneMissing: false)
+            case .zoneNotFound, .userDeletedZone:
+                self.logInfo("Provider zone is missing (pre-P4 Mac, schema pending, or deleted)")
+                return .init(
+                    upserted: [], deletedRecordNames: [],
+                    newToken: nil, tokenExpired: false, zoneMissing: true)
+            default:
+                self.logError("Change-token fetch stopped early: \(error.localizedDescription)")
+                // Token first: a late callback may add records, never a token
+                // that is ahead of the returned records.
+                let checkpoint = tokenBox.snapshot().last ?? token
+                return .init(
+                    upserted: upsertedBox.snapshot(), deletedRecordNames: deletedBox.snapshot(),
+                    newToken: checkpoint, tokenExpired: false, zoneMissing: false, isIncomplete: true)
+            }
         }
 
         let upserted = upsertedBox.snapshot()
@@ -2131,12 +2134,18 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
             }
         }
         Self.kvsQueue.async {
-            if let snapshot = self.fetchKVSSnapshot() {
+            @discardableResult
+            func deliver() -> Bool {
+                guard let snapshot = self.fetchKVSSnapshot() else { return false }
                 Task { @MainActor in
                     handler(.success(snapshot))
                 }
+                return true
             }
+            let delivered = deliver()
             self.synchronizeKVSStore()
+            // Synchronizing can load a value without posting a change.
+            if !delivered { deliver() }
         }
     }
 

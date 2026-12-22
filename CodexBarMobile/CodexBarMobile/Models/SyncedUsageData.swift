@@ -317,8 +317,9 @@ final class SyncedUsageData {
         }
     }
 
-    /// Returns `true` when the provider zone was read and saved.
-    private func performFullFetch() async -> Bool {
+    /// Returns `true` when the provider zone was read and saved. `partialChanges`
+    /// are records from an unfinished change-token pass.
+    private func performFullFetch(partialChanges: [ProviderUsageEnvelope] = []) async -> Bool {
         self.syncStatus = .syncing
 
         // Fire zone queries in parallel (independent network I/O).
@@ -430,6 +431,7 @@ final class SyncedUsageData {
 
         var nextCache = self.cache
         nextCache.replaceFromFullFetch(perProviderSnapshots: perArg, legacySnapshots: legacyArg)
+        nextCache.applyNewer(partialChanges)
         let rawDeviceSnapshots = nextCache.buildDeviceSnapshots()
         if rawDeviceSnapshots.isEmpty {
             if let kvsSnapshot = self.latestKVSSnapshot {
@@ -460,6 +462,7 @@ final class SyncedUsageData {
                 self.republishFromCache()
                 guard changedDuringSave else { break }
                 rebasedCache.replaceFromFullFetch(perProviderSnapshots: perArg, legacySnapshots: legacyArg)
+                rebasedCache.applyNewer(partialChanges)
                 nextCache = rebasedCache
             }
             return perArg != nil
@@ -633,11 +636,11 @@ final class SyncedUsageData {
         guard !Task.isCancelled else { return }
         if delta.isIncomplete {
             // Read current data directly and keep the checkpoint for the next
-            // pass. The checkpoint is older than that read, so nothing is
-            // skipped; without a successful read it must not advance. From here
-            // on this refresh is a full fetch, so a manual refresh joins it.
+            // pass. It must not advance unless that read and the records this
+            // pass returned are saved. From here on this refresh is a full
+            // fetch, so a manual refresh joins it.
             self.inFlightRefresh?.kind = .full
-            if await self.performFullFetch(), let token = delta.newToken {
+            if await self.performFullFetch(partialChanges: delta.upserted), let token = delta.newToken {
                 try? await self.worker.saveToken(
                     NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: true),
                     zoneName: zoneName)
@@ -703,6 +706,7 @@ final class SyncedUsageData {
                 let changedDuringSave = revision != self.publicationRevision
                 baseCache = self.cache
                 self.cache = nextCache
+                if !nextCache.perProviderByDevice.isEmpty { self.usingKVSFallback = false }
                 self.republishFromCache()
                 guard changedDuringSave else { break }
             }
