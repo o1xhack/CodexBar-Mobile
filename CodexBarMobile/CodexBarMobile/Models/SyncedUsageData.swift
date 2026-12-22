@@ -431,7 +431,8 @@ final class SyncedUsageData {
 
         var nextCache = self.cache
         nextCache.replaceFromFullFetch(perProviderSnapshots: perArg, legacySnapshots: legacyArg)
-        nextCache.applyNewer(partialChanges)
+        // Without a provider read, a partial pass alone would hide the legacy data.
+        if perArg != nil { nextCache.applyNewer(partialChanges) }
         let rawDeviceSnapshots = nextCache.buildDeviceSnapshots()
         if rawDeviceSnapshots.isEmpty {
             if let kvsSnapshot = self.latestKVSSnapshot {
@@ -462,7 +463,7 @@ final class SyncedUsageData {
                 self.republishFromCache()
                 guard changedDuringSave else { break }
                 rebasedCache.replaceFromFullFetch(perProviderSnapshots: perArg, legacySnapshots: legacyArg)
-                rebasedCache.applyNewer(partialChanges)
+                if perArg != nil { rebasedCache.applyNewer(partialChanges) }
                 nextCache = rebasedCache
             }
             return perArg != nil

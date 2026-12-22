@@ -64,19 +64,22 @@ struct RefreshRecoveryTests {
 
     /// The change-token path never reaches the end of the zone's history.
     private final class UnfinishedHistoryReader: CloudSyncReader, @unchecked Sendable {
-        let current: SyncedUsageSnapshot
         let tokenExpiresFirst: Bool
         let partialChanges: [ProviderUsageEnvelope]
+        let provider: MultiDeviceSyncResult
+        let legacy: MultiDeviceSyncResult
         private let lock = NSLock()
         private var passes = 0
 
         init(
-            current: SyncedUsageSnapshot,
+            provider: MultiDeviceSyncResult,
+            legacy: MultiDeviceSyncResult = .empty,
             tokenExpiresFirst: Bool = false,
             partialChanges: [ProviderUsageEnvelope] = [])
         {
             self.partialChanges = partialChanges
-            self.current = current
+            self.provider = provider
+            self.legacy = legacy
             self.tokenExpiresFirst = tokenExpiresFirst
             super.init()
         }
@@ -91,8 +94,8 @@ struct RefreshRecoveryTests {
                 tokenExpired: expired, zoneMissing: false, isIncomplete: !expired)
         }
 
-        override func fetchPerProviderDeviceSnapshots() async -> MultiDeviceSyncResult { .success([self.current]) }
-        override func fetchLegacyDeviceSnapshots() async -> MultiDeviceSyncResult { .empty }
+        override func fetchPerProviderDeviceSnapshots() async -> MultiDeviceSyncResult { self.provider }
+        override func fetchLegacyDeviceSnapshots() async -> MultiDeviceSyncResult { self.legacy }
         override func fetchProviderAccountLinkages() async -> [ProviderAccountLinkage] { [] }
         override func fetchDeviceLifecycleEvents() async -> [DeviceLifecycleEvent] { [] }
     }
@@ -106,7 +109,7 @@ struct RefreshRecoveryTests {
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let data = SyncedUsageData(
             reader: UnfinishedHistoryReader(
-                current: self.snapshot("Studio"), tokenExpiresFirst: tokenExpiresFirst),
+                provider: .success([self.snapshot("Studio")]), tokenExpiresFirst: tokenExpiresFirst),
             worker: CostHistoryWorker(container: container),
             hydrateFromPersistence: false)
 
@@ -118,27 +121,15 @@ struct RefreshRecoveryTests {
 
     @Test
     func `Unfinished history pass adds missing records but never older ones`() async throws {
-        func change(_ providerID: String, usedPercent: Double, age: TimeInterval) -> ProviderUsageEnvelope {
-            let time = Date(timeIntervalSince1970: 1_700_000_000 - age)
-            return ProviderUsageEnvelope(
-                deviceID: "Studio", deviceName: "Studio", appVersion: nil, mobileVersion: nil,
-                syncTimestamp: time, notificationPushEnabled: nil,
-                provider: ProviderUsageSnapshot(
-                    providerID: providerID, providerName: providerID,
-                    primary: SyncRateWindow(
-                        usedPercent: usedPercent, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
-                    secondary: nil, accountEmail: nil, loginMethod: nil, statusMessage: nil,
-                    isError: false, lastUpdated: time))
-        }
         let container = try ModelContainer(
             for: Schema(CodexBarSwiftDataSchema.models),
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let data = SyncedUsageData(
             reader: UnfinishedHistoryReader(
-                current: self.snapshot("Studio"),
+                provider: .success([self.snapshot("Studio")]),
                 partialChanges: [
-                    change("codex", usedPercent: 7, age: 60),
-                    change("claude", usedPercent: 19, age: 60),
+                    self.change("codex", usedPercent: 7, age: 60),
+                    self.change("claude", usedPercent: 19, age: 60),
                 ]),
             worker: CostHistoryWorker(container: container),
             hydrateFromPersistence: false)
@@ -149,6 +140,37 @@ struct RefreshRecoveryTests {
             ($0.providerID, $0.primary?.usedPercent)
         })
         #expect(used == ["codex": 42, "claude": 19])
+    }
+
+    @Test
+    func `Unfinished history pass does not hide other providers when the provider read fails`() async throws {
+        let container = try ModelContainer(
+            for: Schema(CodexBarSwiftDataSchema.models),
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        let data = SyncedUsageData(
+            reader: UnfinishedHistoryReader(
+                provider: .error(.unknown("offline")),
+                legacy: .success([self.snapshot("Studio")]),
+                partialChanges: [self.change("claude", usedPercent: 19, age: 60)]),
+            worker: CostHistoryWorker(container: container),
+            hydrateFromPersistence: false)
+
+        await data.refreshIncremental()
+
+        #expect(data.snapshot?.providers.map(\.providerID) == ["codex"])
+    }
+
+    private func change(_ providerID: String, usedPercent: Double, age: TimeInterval) -> ProviderUsageEnvelope {
+        let time = Date(timeIntervalSince1970: 1_700_000_000 - age)
+        return ProviderUsageEnvelope(
+            deviceID: "Studio", deviceName: "Studio", appVersion: nil, mobileVersion: nil,
+            syncTimestamp: time, notificationPushEnabled: nil,
+            provider: ProviderUsageSnapshot(
+                providerID: providerID, providerName: providerID,
+                primary: SyncRateWindow(
+                    usedPercent: usedPercent, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+                secondary: nil, accountEmail: nil, loginMethod: nil, statusMessage: nil,
+                isError: false, lastUpdated: time))
     }
 
     private func snapshot(_ name: String) -> SyncedUsageSnapshot {

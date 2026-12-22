@@ -1115,22 +1115,21 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
 
         // Accumulators. A timed-out operation can still deliver callbacks, so the
         // boxes are locked.
-        let upsertedBox = LockedArrayBox<ProviderUsageEnvelope>()
-        let deletedBox = LockedArrayBox<String>()
+        let eventBox = LockedArrayBox<ZoneRecordEvent>()
         let tokenBox = LockedArrayBox<CKServerChangeToken>()
 
-        op.recordWasChangedBlock = { _, result in
+        op.recordWasChangedBlock = { recordID, result in
             switch result {
             case let .success(record):
                 if let envelope = Self.decodeEnvelopeStatic(from: record) {
-                    upsertedBox.append(envelope)
+                    eventBox.append(.init(recordName: recordID.recordName, envelope: envelope))
                 }
             case .failure:
                 break
             }
         }
         op.recordWithIDWasDeletedBlock = { recordID, _ in
-            deletedBox.append(recordID.recordName)
+            eventBox.append(.init(recordName: recordID.recordName, envelope: nil))
         }
         op.recordZoneChangeTokensUpdatedBlock = { _, newToken, _ in
             if let newToken { tokenBox.append(newToken) }
@@ -1170,14 +1169,14 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
                 // Token first: a late callback may add records, never a token
                 // that is ahead of the returned records.
                 let checkpoint = tokenBox.snapshot().last ?? token
+                let changes = Self.latestChanges(eventBox.snapshot())
                 return .init(
-                    upserted: upsertedBox.snapshot(), deletedRecordNames: deletedBox.snapshot(),
+                    upserted: changes.upserted, deletedRecordNames: changes.deleted,
                     newToken: checkpoint, tokenExpired: false, zoneMissing: false, isIncomplete: true)
             }
         }
 
-        let upserted = upsertedBox.snapshot()
-        let deleted = deletedBox.snapshot()
+        let (upserted, deleted) = Self.latestChanges(eventBox.snapshot())
         let capturedToken = tokenBox.snapshot().last ?? token
         self.logInfo("Per-provider zone changes fetched", metadata: [
             "upserted": "\(upserted.count)",
@@ -1190,6 +1189,22 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
             newToken: capturedToken,
             tokenExpired: false,
             zoneMissing: false)
+    }
+
+    /// One record event from a change-token pass; `envelope` is nil for a deletion.
+    struct ZoneRecordEvent {
+        let recordName: String
+        let envelope: ProviderUsageEnvelope?
+    }
+
+    /// Keeps only the last event per record, so a record written and then
+    /// deleted in one pass (or the reverse) ends in its final state.
+    static func latestChanges(
+        _ events: [ZoneRecordEvent]) -> (upserted: [ProviderUsageEnvelope], deleted: [String])
+    {
+        var seen = Set<String>()
+        let latest = events.reversed().filter { seen.insert($0.recordName).inserted }.reversed()
+        return (latest.compactMap(\.envelope), latest.filter { $0.envelope == nil }.map(\.recordName))
     }
 
     /// Static version of `decodeEnvelope` for use inside CloudKit operation

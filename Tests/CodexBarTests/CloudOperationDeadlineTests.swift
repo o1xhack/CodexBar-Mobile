@@ -59,6 +59,32 @@ struct CloudOperationDeadlineTests {
     }
 
     @Test
+    func `change pass keeps only the final state of each record`() {
+        func written(_ name: String, at seconds: TimeInterval) -> CloudSyncManager.ZoneRecordEvent {
+            let time = Date(timeIntervalSince1970: seconds)
+            return .init(recordName: name, envelope: ProviderUsageEnvelope(
+                deviceID: "mac", deviceName: "Mac", appVersion: nil, mobileVersion: nil,
+                syncTimestamp: time, notificationPushEnabled: nil,
+                provider: ProviderUsageSnapshot(
+                    providerID: name, providerName: name, primary: nil, secondary: nil,
+                    accountEmail: nil, loginMethod: nil, statusMessage: nil,
+                    isError: false, lastUpdated: time)))
+        }
+        func deleted(_ name: String) -> CloudSyncManager.ZoneRecordEvent {
+            .init(recordName: name, envelope: nil)
+        }
+
+        let changes = CloudSyncManager.latestChanges([
+            written("removed", at: 1), written("restored", at: 1), deleted("restored"),
+            deleted("removed"), written("restored", at: 2),
+        ])
+
+        #expect(changes.upserted.map(\.provider.providerID) == ["restored"])
+        #expect(changes.upserted.map(\.syncTimestamp.timeIntervalSince1970) == [2])
+        #expect(changes.deleted == ["removed"])
+    }
+
+    @Test
     func `synchronous success returns without cancelling the operation`() async throws {
         let cancelled = DeadlineTestFlag()
 
