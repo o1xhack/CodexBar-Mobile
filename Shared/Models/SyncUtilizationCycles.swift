@@ -18,8 +18,9 @@ extension SyncUtilizationSeries {
     public static let recentEntryLimit = 730
     /// Most windows sent and drawn per series.
     public static let maxCycles = 366
-    /// The Cost tab compares the last 30 days with the 30 days before by daily peak.
-    private static let dailyPeakDays = 62
+    /// The Cost tab compares the last 30 days with the 30 days before by daily peak. The days are
+    /// the reader's, whose time zone the Mac does not know, so this span is sent unthinned.
+    private static let comparisonDays = 62
     /// How long two Macs may report different states around a reset.
     private static let disagreementWindow: TimeInterval = 2 * 60 * 60
 
@@ -55,10 +56,10 @@ extension SyncUtilizationSeries {
             entries: Array(self.entries.suffix(Self.recentEntryLimit)))
     }
 
-    /// Keeps the newest samples as they are and, before them, only the samples that define each
-    /// window (first, peak, reset) plus recent daily peaks. Every kept entry is an original observation.
+    /// Keeps the newest samples and the comparison span as they are and, before them, only the
+    /// samples that define each window (first, peak, reset). Every kept entry is an original observation.
     /// `entries` must be in capture order.
-    public func thinnedForSync(calendar: Calendar = .current) -> SyncUtilizationSeries {
+    public func thinnedForSync() -> SyncUtilizationSeries {
         let recent = self.recentOnly.entries
         guard self.entries.count > recent.count, let newest = recent.last?.capturedAt else { return self }
 
@@ -69,17 +70,10 @@ extension SyncUtilizationSeries {
             kept.formUnion([run.firstScheduled, run.scheduled].compactMap { $0?.capturedAt })
         }
         let older = self.entries.dropLast(recent.count)
-        let dailyStart = newest.addingTimeInterval(-Double(Self.dailyPeakDays) * 86400)
-        var dailyPeaks: [Date: SyncUtilizationEntry] = [:]
-        for entry in older where entry.capturedAt >= dailyStart {
-            let day = calendar.startOfDay(for: entry.capturedAt)
-            if let peak = dailyPeaks[day], peak.usedPercent >= entry.usedPercent { continue }
-            dailyPeaks[day] = entry
-        }
-        kept.formUnion(dailyPeaks.values.map(\.capturedAt))
+        let comparisonStart = newest.addingTimeInterval(-Double(Self.comparisonDays) * 86400)
         return SyncUtilizationSeries(
             name: self.name, windowMinutes: self.windowMinutes,
-            entries: older.filter { kept.contains($0.capturedAt) } + recent)
+            entries: older.filter { $0.capturedAt >= comparisonStart || kept.contains($0.capturedAt) } + recent)
     }
 
     private func cycleRuns() -> [CycleRun] {

@@ -53,15 +53,15 @@ App 用预览数据启动，利用率历史临时替换为两台 Mac 合并后�
 
 ## 精简规则的随机测试
 
-用合成历史对比精简前后的周期，7 类场景各 4,000 组，覆盖提前重置、未使用时滑动、缺数据和缺重置时间。28,000 组中有 5 组多或少一根柱子，都出现在大段缺数据，或随机缺 10% 重置时间的场景。未使用的周期附近，边界时间也可能略有出入。保留每次重置变化可以减少这类差异，但一整年未使用的每周额度要发 4,778 条，现方案为 858 条，因此没有采用。
+用合成历史对比精简前后的周期，7 类场景各 4,000 组，覆盖提前重置、未使用时滑动、缺数据和缺重置时间。28,000 组中有 8 组多或少一根柱子，都出现在大段缺数据，或随机缺 10% 重置时间的场景。未使用的周期附近，边界时间也可能略有出入。保留每次重置变化可以减少这类差异，但一整年未使用的每周额度会多发数千条，因此没有采用。
 
 ## 自动化测试
 
-- iOS / iPhone 17e / 27.3：Swift Testing 1,316 项、XCTest 75 项，0 失败（`ios-unit-r3.xcresult`）。
+- iOS / iPhone 17e / 27.3：Swift Testing 1,316 项、XCTest 75 项，0 失败（`ios-unit-r4.xcresult`）。
 - UI 回归 / iPhone 17e：账号与分享草稿旋转 1 项、Summary 9 项，9 项通过，1 项失败（`ios-ui.xcresult`）。失败的 `testSummaryExpandedLandscapeViewport` 要求事先把 Duo 摆成横屏，竖屏的 17e 不满足前提，不是产品失败；本轮没有在 Duo 横屏重跑它。
-- Mac 定向：`SyncUtilizationHistoryTests`、`SyncCoordinator`、`PlanUtilization`、`MockProviderInjector` 共 371 项通过（`mac-focused-r3.log`）。
-- `Scripts/lint.sh lint`：0 违规，四语完整，parser-version 审计通过（`lint-r3.log`）。
+- Mac 定向：`SyncUtilizationHistoryTests`、`SyncCoordinator`、`PlanUtilization`、`MockProviderInjector` 共 371 项通过（`mac-focused-r4.log`）。
+- `Scripts/lint.sh lint`：0 违规，四语完整，parser-version 审计通过（`lint-r4.log`）。
 
 ## 本地独立审查
 
-共三轮，由独立审查 agent 检查 `83d532c48..HEAD` 完整差异。第一轮 7 项、第二轮 2 项发现均已修复或如实记录，第三轮在 `792fbd352` 结论为 CLEAN；之后只改了本文件。未测量：SwiftData 写入更多历史行的耗时、同时绘制 366 根柱子的耗时。
+共三轮，由独立审查 agent 检查 `83d532c48..HEAD` 完整差异。第一轮 7 项、第二轮 2 项发现均已修复或如实记录，第三轮在 `792fbd352` 结论为 CLEAN；之后先只改了本文件。PR 审查指出按 Mac 日历挑日峰值在跨时区时会让 30 天对比偏差，现改为原样发送最近 62 天，并加了回归测试。未测量：SwiftData 写入更多历史行的耗时、同时绘制 366 根柱子的耗时。

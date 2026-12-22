@@ -52,15 +52,23 @@ struct SyncUtilizationHistoryTests {
             (7 * Self.day, 61, false),
             (7 * Self.day, 44, false),
             (7 * Self.day, 72, false),
+            (7 * Self.day, 35, false),
+            (7 * Self.day, 80, false),
+            (7 * Self.day, 52, false),
+            (7 * Self.day, 91, false),
+            (7 * Self.day, 26, false),
             (3 * Self.day, 13, false),
         ])
         let full = Self.series(fixture.entries)
         let thinned = full.thinnedForSync()
 
-        #expect(full.cycles.map(\.usedPercent) == [87, 95, 30, 100, 20, 61, 44, 72, 13])
+        #expect(full.cycles.map(\.usedPercent) == [87, 95, 30, 100, 20, 61, 44, 72, 35, 80, 52, 91, 26, 13])
         #expect(thinned.cycles == full.cycles)
         #expect(thinned.entries.count < full.entries.count)
-        #expect(thinned.entries.suffix(730) == full.entries.suffix(730))
+        // The iPhone's 30-day comparison uses its own day boundaries, so any sample there may be a daily peak.
+        let comparisonStart = Self.origin.addingTimeInterval((82 - 61) * Self.day)
+        #expect(thinned.entries.filter { $0.capturedAt >= comparisonStart }
+            == full.entries.filter { $0.capturedAt >= comparisonStart })
         #expect(thinned.entries.allSatisfy(full.entries.contains))
     }
 
@@ -81,8 +89,8 @@ struct SyncUtilizationHistoryTests {
 
     @Test
     func `Thinning keeps one bar when an unused window starts without a reset`() {
-        // Unknown reset at first, then sliding until first use at hour 80; enough newer samples to thin it.
-        let samples = (0..<1100).map { hour -> SyncUtilizationEntry in
+        // Unknown reset at first, then sliding until first use at hour 80; enough newer days to thin it.
+        let samples = (0..<2000).map { hour -> SyncUtilizationEntry in
             let captured = Self.origin.addingTimeInterval(Double(hour) * Self.hour)
             let inFirst = hour < 248
             let windowStart = inFirst ? min(hour, 80) : 248 + (hour - 248) / 168 * 168
