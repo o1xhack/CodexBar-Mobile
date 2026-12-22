@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.87.0.2 — Unreleased
+## 0.87.0.2 — 2026-12-22
 
 ### Fixed
 
