@@ -70,7 +70,7 @@ App 用预览数据启动，利用率历史临时替换为两台 Mac 合并后�
 
 ## 自动化测试
 
-- iOS / iPhone 17e / 27.3：Swift Testing 1,323 项，0 失败；其中 7 项覆盖刷新恢复。XCTest 75 项，0 失败（`unit6.log`）。
+- iOS / iPhone 17e / 27.3：共 1,323 项 Swift Testing，其中 7 项覆盖刷新恢复；XCTest 75 项，0 失败。23:08 的一轮有 1 项失败：`Background history refresh at scale` 按 86,400 秒倒推本地日期，太平洋时间冬季 23 点到零点之间会让 11 月 1 日重复、少算一天（14,560 而不是 14,600）。同一测试在当晚 22:27、22:41、22:51 均通过，本分支没有改动它。
 - UI 回归 / iPhone 17e：账号与分享草稿旋转 1 项、Summary 9 项，9 项通过，1 项失败（`ios-ui.xcresult`）。失败的 `testSummaryExpandedLandscapeViewport` 要求事先把 Duo 摆成横屏，竖屏的 17e 不满足前提，不是产品失败；本轮没有在 Duo 横屏重跑它。
 - Mac 定向：`SyncUtilizationHistoryTests`、`SyncCoordinator`、`PlanUtilization`、`MockProviderInjector`、`CloudSync`、`CloudOperationDeadline` 共 484 项通过（`mac-test3.log`）。
 - `Scripts/lint.sh lint`：0 违规，四语完整，parser-version 审计通过（`lint-r9.log`）。
