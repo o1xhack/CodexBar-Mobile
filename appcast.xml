@@ -3,6 +3,22 @@
     <channel>
         <title>CodexBar</title>
         <item>
+            <title>0.87.0.2</title>
+            <pubDate>Tue, 22 Dec 2026 00:54:49 -0800</pubDate>
+            <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
+            <sparkle:version>180.2.3.7.0</sparkle:version>
+            <sparkle:shortVersionString>0.87.0.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h2>CodexBar 0.87.0.2-Mobile 3.7.0</h2>
+<h3>Fixed</h3>
+<ul>
+<li>Send CodexBar Mobile the full subscription utilization history kept on this Mac, up to 366 quota windows per limit, instead of only the newest 730 samples (about 30 days). Older samples are reduced to those that define each window.</li>
+</ul>
+<p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
+]]></description>
+            <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.87.0.2-mobile.3.7.0/CodexBar-0.87.0.2-mobile.3.7.0.zip" length="95920231" type="application/octet-stream" sparkle:edSignature="MZCYvcqoGiIW0uyNJp0+In+q6QKxmvlfhj6n4toRo51Wcm4cBlrAw3cEbuv0uJRzD3AUIG8X0Zvee9yg6Dr4CA=="/>
+        </item>
+        <item>
             <title>0.87.0.1</title>
             <pubDate>Mon, 21 Dec 2026 13:49:27 -0800</pubDate>
             <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
@@ -48,22 +64,6 @@
 <p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
 ]]></description>
             <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.85.0.3-mobile.3.6.0/CodexBar-0.85.0.3-mobile.3.6.0.zip" length="96875070" type="application/octet-stream" sparkle:edSignature="C216K29lqN8kUtU9ALEJGhbdjC9Pva7Vf4dJdxKbC6W9OgnK6ByI0vcZH0qU3H+JIL3LgfzIloGb7zSWjytpDA=="/>
-        </item>
-        <item>
-            <title>0.85.0.2</title>
-            <pubDate>Mon, 30 Nov 2026 15:47:20 -0800</pubDate>
-            <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
-            <sparkle:version>178.2.3.6.0</sparkle:version>
-            <sparkle:shortVersionString>0.85.0.2</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<h2>CodexBar 0.85.0.2-Mobile 3.6.0</h2>
-<h3>Fixed</h3>
-<ul>
-<li>Codex weekly usage can refresh after an early reset even if a reset credit expires during confirmation.</li>
-</ul>
-<p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
-]]></description>
-            <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.85.0.2-mobile.3.6.0/CodexBar-0.85.0.2-mobile.3.6.0.zip" length="95558829" type="application/octet-stream" sparkle:edSignature="IkmgjUF8H6uCIXJMoL9NfB7TyZboe1cebwx/mXfNc7TA0XCbxfqPN4f/rF1Pgn1ZnppQRQ/iDlEvCkyXL2IaCA=="/>
         </item>
         <item>
             <title>0.14.0</title>
