@@ -17,6 +17,7 @@ This directory contains research documents for features being considered for Cod
 
 | # | Feature | Status | Blocker | File | Date |
 |---|---------|--------|---------|------|------|
+| 097 | 订阅利用率：同步完整历史，按真实重置周期显示 | `in-progress` | 待 PR 审查、合并与发布授权；老历史需 Mac 0.87.0.2 | [097-utilization-history-sync/00-overview.md](097-utilization-history-sync/00-overview.md) | 2026-12-21 |
 | 095 | Memory Trail：Mac 可选生产力用量发布端 | `in-progress` | 专用容器、签名与端到端读取须独立验收 | [095-memory-trail-publisher.md](095-memory-trail-publisher.md) | 2026-12-01 |
 | 092 | v0.83 上游同步候选 | `done` | Mac draft/iOS Archive已备；PR/合并/发布以关联PR为准 | [092-v083-upstream-sync/00-overview.md](092-v083-upstream-sync/00-overview.md) | 2026-11-06 |
 | 091 | Overview widget 每槽额度窗口（#223）与 Grok 额度历史 | `done` | iOS 3.5.0；远端 CR/合并/TF 以 PR 为准 | [091-overview-windows-grok-history/00-goal.md](091-overview-windows-grok-history/00-goal.md) | 2026-10-30 |

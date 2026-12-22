@@ -561,9 +561,72 @@ struct V070ConsumerDataTests {
             .init(capturedAt: self.captured, usedPercent: 20, resetsAt: nil),
         ])
         let points = UtilizationHistoryView.buildPeriodPoints(from: series)
-        #expect(points.count == 90)
+        #expect(points.count == SyncUtilizationSeries.maxCycles)
         #expect(points.last?.usedPercent == 20)
         #expect(points.last?.isObserved == true)
+    }
+
+    @Test @MainActor
+    func `Utilization bars follow actual resets and mark missing weeks`() {
+        let day: TimeInterval = 86400
+        let start = Date(timeIntervalSince1970: 1_780_000_000)
+        func entry(_ offset: Double, _ used: Double, reset: Double) -> SyncUtilizationEntry {
+            .init(
+                capturedAt: start.addingTimeInterval(offset * day), usedPercent: used,
+                resetsAt: start.addingTimeInterval(reset * day))
+        }
+        let points = UtilizationHistoryView.buildPeriodPoints(from: .init(
+            name: "weekly", windowMinutes: 10080, entries: [
+                entry(0, 5, reset: 7), entry(3, 87, reset: 7),
+                // Reset early on day 4; the provider moved the schedule.
+                entry(4, 1, reset: 11), entry(10, 60, reset: 11),
+                // Nothing recorded for the two weeks after day 11.
+                entry(25, 2, reset: 32), entry(26, 9, reset: 32),
+            ]))
+        #expect(points.map(\.usedPercent) == [87, 60, 0, 0, 9])
+        #expect(points.map(\.isObserved) == [true, true, false, false, true])
+        #expect(points.first?.date == start.addingTimeInterval(4 * day))
+        #expect(points.last?.date == start.addingTimeInterval(32 * day))
+    }
+
+    @Test @MainActor
+    func `Lanes a provider stopped reporting are hidden`() {
+        func series(_ name: String, last: Date) -> SyncUtilizationSeries {
+            .init(name: name, windowMinutes: 300, entries: [
+                .init(capturedAt: last, usedPercent: 40, resetsAt: nil),
+            ])
+        }
+        let stopped = series("session", last: self.captured.addingTimeInterval(-25 * 3600))
+        let weekly = series("weekly", last: self.captured)
+        let slightlyBehind = series("session", last: self.captured.addingTimeInterval(-3 * 3600))
+        #expect(UtilizationHistoryView.liveSeries([stopped, weekly]).map(\.name) == ["weekly"])
+        #expect(UtilizationHistoryView.liveSeries([slightlyBehind, weekly]).map(\.name) == ["session", "weekly"])
+        // A Mac that is offline stops every lane together; nothing disappears.
+        #expect(UtilizationHistoryView.liveSeries([stopped]).map(\.name) == ["session"])
+    }
+
+    @Test @MainActor
+    func `Thinned history keeps the Cost tab 30-day comparison`() throws {
+        let now = Date()
+        let entries = (0..<(70 * 24)).reversed().map { hoursAgo -> SyncUtilizationEntry in
+            // Usage differs between the two 30-day halves so a skewed sample changes the delta.
+            let base: Double = hoursAgo > 30 * 24 ? 50 : 0
+            let used = base + Double((hoursAgo * 7) % 40)
+            let captured = now.addingTimeInterval(-Double(hoursAgo) * 3600)
+            return SyncUtilizationEntry(capturedAt: captured, usedPercent: used, resetsAt: nil)
+        }
+        let full = SyncUtilizationSeries(name: "weekly", windowMinutes: 10080, entries: entries)
+        func model(_ series: SyncUtilizationSeries) throws -> UtilizationAggregateView.AggregateModel {
+            try #require(UtilizationAggregateView.buildModel(from: [ProviderUsageSnapshot(
+                providerID: "codex", providerName: "Codex", primary: nil, secondary: nil, accountEmail: nil,
+                loginMethod: nil, statusMessage: nil, isError: false, lastUpdated: now,
+                utilizationHistory: [series])], windowSize: 30))
+        }
+        let expected = try model(full)
+        let thinned = try model(full.thinnedForSync())
+        #expect(expected.last30Delta != nil)
+        #expect(thinned.last30Avg == expected.last30Avg)
+        #expect(thinned.last30Delta == expected.last30Delta)
     }
 
     @Test @MainActor

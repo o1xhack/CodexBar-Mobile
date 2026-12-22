@@ -1,5 +1,17 @@
 # Changelog — CodexBar Mobile (iOS)
 
+## 3.7.1 (266) — Unreleased
+
+### Fixed
+- Subscription Utilization shows up to 366 quota windows per limit from the paired Mac instead of about the last 30 days. Requires Mac 0.87.0.2 or later.
+- Draw one bar per actual quota window. Fixed 7-day buckets merged windows that reset early and could show last week's peak as this week's usage.
+- Hide windows a provider stopped reporting, so Codex and Claude no longer open on a session chart that ended months ago.
+- Leave windows without samples blank instead of drawing them like 0% usage.
+- Read iCloud key-value storage off the main thread. The first launch after a reinstall could block for about 20 seconds and be killed by the launch watchdog.
+- Limit every iCloud read and save progress through the change history. Without a saved position, one background refresh replayed the zone's whole history, never finished, and blocked all later refreshes.
+- Let a manual refresh replace a background refresh instead of waiting for it, and keep synced providers when a history replay stops early.
+- Read all pages of provider and device records during a full refresh.
+
 ## 3.7.0 (265) — Unreleased
 
 ### Added

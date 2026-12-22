@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.87.0.2 — 2026-12-22
+
+### Fixed
+
+- Send CodexBar Mobile the full subscription utilization history kept on this Mac, up to 366 quota windows per limit, instead of only the newest 730 samples (about 30 days). Older samples are reduced to those that define each window.
+
 ## 0.87.0.1 — 2026-12-21
 
 ### Added

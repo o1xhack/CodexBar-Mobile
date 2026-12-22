@@ -452,7 +452,7 @@ enum SwiftDataBridge {
         into provider: ProviderSnapshotModel,
         context: ModelContext) throws
     {
-        // Upstream utilization history is a rolling window on Mac (session cap 730 entries).
+        // Upstream utilization history is a rolling window on Mac (`SyncUtilizationSeries.thinnedForSync`).
         // Entries that age out upstream must also be pruned locally, otherwise the mirror
         // grows forever and P2b @Query charts would show stale buckets. If the incoming
         // history is empty we clear everything on this provider. Flagged in Codex review (P2).

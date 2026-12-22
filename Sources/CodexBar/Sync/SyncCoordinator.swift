@@ -447,7 +447,16 @@ final class SyncCoordinator {
             mobileVersion: mobileVersion)
 
         self.syncPhase = .legacyUpload
-        let legacyResult = await self.syncManager.pushSnapshot(synced)
+        let legacyResult = await self.syncManager.pushSnapshot(SyncedUsageSnapshot(
+            // This record is uncompressed; only the per-provider records carry older history.
+            providers: providerSnapshots.map { provider in
+                provider.with(utilizationHistory: provider.utilizationHistory?.map(\.recentOnly))
+            },
+            syncTimestamp: synced.syncTimestamp,
+            deviceName: synced.deviceName,
+            deviceID: synced.deviceID,
+            appVersion: synced.appVersion,
+            mobileVersion: synced.mobileVersion))
 
         // P4: additive per-provider write to DeviceProvidersZone. Diff against
         // the in-memory hash cache so unchanged providers are skipped. Failure
@@ -3129,21 +3138,16 @@ final class SyncCoordinator {
             return nil
         }
 
-        // Cap entries per series to keep CloudKit payload within CKRecord limits.
-        // 730 hourly samples ≈ 1 month of data, ~70KB per series.
-        let maxEntriesPerSeries = 730
-
         return histories.map { series in
-            let capped = series.entries.suffix(maxEntriesPerSeries)
-            return SyncUtilizationSeries(
+            SyncUtilizationSeries(
                 name: series.name.rawValue,
                 windowMinutes: series.windowMinutes,
-                entries: capped.map { entry in
+                entries: series.entries.map { entry in
                     SyncUtilizationEntry(
                         capturedAt: entry.capturedAt,
                         usedPercent: entry.usedPercent,
                         resetsAt: entry.resetsAt)
-                })
+                }).thinnedForSync()
         }
     }
 

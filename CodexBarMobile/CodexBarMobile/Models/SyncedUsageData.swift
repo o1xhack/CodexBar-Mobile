@@ -77,6 +77,7 @@ final class SyncedUsageData {
     // MARK: - Private state
 
     private let reader: CloudSyncReader
+    private let worker: CostHistoryWorker
     private var isObservingKVS = false
     private var isObservingSilentPush = false
 
@@ -100,7 +101,13 @@ final class SyncedUsageData {
     /// this, a silent-push storm can race against a concurrent full fetch
     /// and an older delta can land on top of newer state. Hardening fix
     /// from Build 68 review.
-    private var inFlightRefresh: Task<Void, Never>?
+    private var inFlightRefresh: (kind: RefreshKind, task: Task<Void, Never>)?
+
+    enum RefreshKind { case full, incremental }
+
+    /// Last snapshot the KVS observer delivered. The store itself is only read
+    /// off the main thread, so refresh paths use this copy.
+    private var latestKVSSnapshot: SyncedUsageSnapshot?
 
     /// NotificationCenter token for the silent-push observer; held so the
     /// observer can be removed if `stopObserving()` is added later. Today
@@ -114,8 +121,13 @@ final class SyncedUsageData {
 
     // MARK: - Lifecycle
 
-    init(reader: CloudSyncReader = CloudSyncReader(), hydrateFromPersistence: Bool = true) {
+    init(
+        reader: CloudSyncReader = CloudSyncReader(),
+        worker: CostHistoryWorker = .shared,
+        hydrateFromPersistence: Bool = true)
+    {
         self.reader = reader
+        self.worker = worker
         // Preview fixtures must not scan the real store or import account/KVS state.
         guard hydrateFromPersistence else { return }
 
@@ -137,14 +149,8 @@ final class SyncedUsageData {
         if let hydrated = Self.hydrateFromSwiftData(context: context) {
             self.cache.seedFromColdStart(hydrated.devices)
             self.republishFromCache()
-            return
         }
-
-        // KVS fallback for legacy Mac apps.
-        if let kvsSnapshot = reader.latestKVSSnapshot() {
-            self.cache.seedFromColdStart([kvsSnapshot])
-            self.republishFromCache()
-        }
+        // The KVS fallback for legacy Mac apps arrives through `startObserving`.
     }
 
     // MARK: - Linkage cache (UserDefaults)
@@ -219,25 +225,7 @@ final class SyncedUsageData {
         if !self.isObservingKVS {
             self.isObservingKVS = true
             self.reader.startKVSObserving { [weak self] result in
-                guard let self else { return }
-                // KVS is a last-resort fallback; only use it if we have no
-                // CloudKit data at all.
-                if self.cache.legacyByDevice.isEmpty, self.cache.perProviderByDevice.isEmpty {
-                    switch result {
-                    case let .success(kvsSnapshot):
-                        self.cache.seedFromColdStart([kvsSnapshot])
-                        self.republishFromCache()
-                    case .empty, .initialSync:
-                        break
-                    case .quotaExceeded:
-                        self.syncStatus = .error(message: String(localized: "iCloud storage quota exceeded"))
-                    case .accountChanged:
-                        if let kvsSnapshot = self.reader.latestKVSSnapshot() {
-                            self.cache.seedFromColdStart([kvsSnapshot])
-                            self.republishFromCache()
-                        }
-                    }
-                }
+                self?.applyKVSResult(result)
             }
         }
 
@@ -264,25 +252,56 @@ final class SyncedUsageData {
         }
     }
 
+    /// KVS is a last-resort fallback; only use it if we have no CloudKit data
+    /// at all.
+    func applyKVSResult(_ result: SyncResult) {
+        switch result {
+        case let .success(kvsSnapshot): self.latestKVSSnapshot = kvsSnapshot
+        case .accountChanged: self.latestKVSSnapshot = nil
+        case .empty, .initialSync, .quotaExceeded: break
+        }
+        guard self.cache.legacyByDevice.isEmpty, self.cache.perProviderByDevice.isEmpty else { return }
+        switch result {
+        case let .success(kvsSnapshot):
+            self.cache.seedFromColdStart([kvsSnapshot])
+            self.usingKVSFallback = true
+            self.republishFromCache()
+        case .quotaExceeded:
+            self.syncStatus = .error(message: String(localized: "iCloud storage quota exceeded"))
+        case .empty, .initialSync, .accountChanged:
+            break
+        }
+    }
+
     // MARK: - Refresh coalescer
 
     /// Funnel for the two refresh entry points (full fetch + incremental).
     /// If a refresh is already in flight, just await it instead of starting
     /// a parallel one — prevents an older delta or fetch from landing on
     /// top of newer cache state under a silent-push storm.
-    private func coalesceRefresh(_ work: @escaping @MainActor () async -> Void) async {
-        if let inFlight = self.inFlightRefresh {
-            await inFlight.value
-            return
+    ///
+    /// Exception: a full fetch replaces an in-flight incremental one. The
+    /// incremental refresh shows no progress, so joining it would make the
+    /// user's own refresh look dead. The full fetch still starts only after the
+    /// cancelled one has ended.
+    func coalesceRefresh(_ kind: RefreshKind, _ work: @escaping @MainActor () async -> Void) async {
+        let previous = self.inFlightRefresh
+        if let previous {
+            guard kind == .full, previous.kind == .incremental else {
+                await previous.task.value
+                return
+            }
+            previous.task.cancel()
         }
         let task = Task { @MainActor in
+            await previous?.task.value
             await work()
         }
-        self.inFlightRefresh = task
+        self.inFlightRefresh = (kind, task)
         await task.value
         // Clear ONLY if the task we just awaited is still the registered
         // one — a new refresh might have started after ours finished.
-        if self.inFlightRefresh == task {
+        if self.inFlightRefresh?.task == task {
             self.inFlightRefresh = nil
         }
     }
@@ -293,12 +312,16 @@ final class SyncedUsageData {
     /// result, and republishes. Called on app launch, pull-to-refresh, and
     /// as a fallback when the incremental path errors out.
     func fetchFromCloudKit() async {
-        await self.coalesceRefresh {
-            await self.performFullFetch()
+        await self.coalesceRefresh(.full) {
+            _ = await self.performFullFetch()
         }
     }
 
-    private func performFullFetch() async {
+    /// Returns `true` when the provider zone was read and saved together with
+    /// everything the `unfinishedPass` of the change-token path returned.
+    private func performFullFetch(
+        unfinishedPass: CloudSyncManager.PerProviderZoneChanges? = nil) async -> Bool
+    {
         self.syncStatus = .syncing
 
         // Fire zone queries in parallel (independent network I/O).
@@ -405,19 +428,39 @@ final class SyncedUsageData {
             } else {
                 self.syncStatus = .noData
             }
-            return
+            return false
+        }
+
+        // The query can still return a record that the pass saw deleted.
+        var confirmedDeletions: Set<String> = []
+        var deletionsChecked = true
+        if let unfinishedPass, let perArg {
+            var queried = SnapshotCache()
+            queried.replaceFromFullFetch(perProviderSnapshots: perArg, legacySnapshots: nil)
+            let suspects = unfinishedPass.deletedRecordNames.filter(queried.containsProviderRecord(named:))
+            if !suspects.isEmpty {
+                do {
+                    confirmedDeletions = try await self.reader.missingProviderRecords(among: suspects)
+                } catch {
+                    deletionsChecked = false
+                }
+            }
         }
 
         var nextCache = self.cache
         nextCache.replaceFromFullFetch(perProviderSnapshots: perArg, legacySnapshots: legacyArg)
+        // Without a provider read, a partial pass alone would hide the legacy data.
+        if perArg != nil, let unfinishedPass {
+            nextCache.applyNewer(unfinishedPass.upserted, confirmedDeletions: confirmedDeletions)
+        }
         let rawDeviceSnapshots = nextCache.buildDeviceSnapshots()
         if rawDeviceSnapshots.isEmpty {
-            if let kvsSnapshot = reader.latestKVSSnapshot() {
+            if let kvsSnapshot = self.latestKVSSnapshot {
                 nextCache.seedFromColdStart([kvsSnapshot])
                 self.cache = nextCache
                 self.usingKVSFallback = true
                 self.republishFromCache()
-                return
+                return false
             }
             self.cache = nextCache
             self.rawDeviceSnapshots = []
@@ -425,12 +468,12 @@ final class SyncedUsageData {
             self.deviceManagementItems = []
             self.snapshot = nil
             self.syncStatus = firstError.map { .error(message: $0.description) } ?? .noData
-            return
+            return false
         }
         do {
             while true {
                 let revision = self.publicationRevision
-                try await CostHistoryWorker.shared.persistFull(nextCache.buildDeviceSnapshots())
+                try await self.worker.persistFull(nextCache.buildDeviceSnapshots())
                 var rebasedCache = self.cache
                 let changedDuringSave = revision != self.publicationRevision
                 // Publish each successful durable commit before attempting any
@@ -440,11 +483,16 @@ final class SyncedUsageData {
                 self.republishFromCache()
                 guard changedDuringSave else { break }
                 rebasedCache.replaceFromFullFetch(perProviderSnapshots: perArg, legacySnapshots: legacyArg)
+                if perArg != nil, let unfinishedPass {
+                    rebasedCache.applyNewer(unfinishedPass.upserted, confirmedDeletions: confirmedDeletions)
+                }
                 nextCache = rebasedCache
             }
+            return perArg != nil && deletionsChecked
         } catch {
             self.syncStatus = .error(message: String(localized:
                 "Could not save synced data. Your previous data has been kept. Pull to refresh and try again."))
+            return false
         }
     }
 
@@ -566,7 +614,7 @@ final class SyncedUsageData {
     /// then republish. Fired from the silent-push observer. Legacy bucket
     /// is NEVER touched by this path.
     func refreshIncremental() async {
-        await self.coalesceRefresh {
+        await self.coalesceRefresh(.incremental) {
             await self.performIncrementalRefresh()
         }
     }
@@ -577,7 +625,7 @@ final class SyncedUsageData {
         // 1. Load persisted token.
         let storedToken: CKServerChangeToken?
         do {
-            if let data = try await CostHistoryWorker.shared.loadToken(zoneName: zoneName) {
+            if let data = try await self.worker.loadToken(zoneName: zoneName) {
                 storedToken = try NSKeyedUnarchiver.unarchivedObject(
                     ofClass: CKServerChangeToken.self, from: data)
             } else {
@@ -597,9 +645,9 @@ final class SyncedUsageData {
         //    (equivalent to a full fetch of the new zone).
         var didReplayProviderZoneReplacement = false
         if delta.tokenExpired {
-            try? await CostHistoryWorker.shared.resetToken(zoneName: zoneName)
+            try? await self.worker.saveToken(nil, zoneName: zoneName)
             delta = await self.reader.fetchPerProviderZoneChanges(since: nil)
-            if !delta.tokenExpired, !delta.zoneMissing {
+            if !delta.tokenExpired, !delta.zoneMissing, !delta.isIncomplete {
                 didReplayProviderZoneReplacement = true
             }
         } else if delta.zoneMissing {
@@ -608,16 +656,35 @@ final class SyncedUsageData {
             // has upgraded to P4.
         }
 
+        guard !Task.isCancelled else { return }
+        if delta.isIncomplete {
+            // Read current data directly and keep the checkpoint for the next
+            // pass. It must not advance unless that read and the records this
+            // pass returned are saved. From here on this refresh is a full
+            // fetch, so a manual refresh joins it.
+            self.inFlightRefresh?.kind = .full
+            if await self.performFullFetch(unfinishedPass: delta), let token = delta.newToken {
+                try? await self.worker.saveToken(
+                    NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: true),
+                    zoneName: zoneName)
+            }
+            return
+        }
+
         async let linkagesResult = self.reader.fetchProviderAccountLinkages()
         async let lifecycleResult = self.reader.fetchDeviceLifecycleEvents()
-        let mergedLinkages = await Self.mergeCloudWithLocalPending(
-            cloud: linkagesResult,
+        let (cloudLinkages, cloudLifecycleEvents) = await (linkagesResult, lifecycleResult)
+        // Replaced by a full fetch. Its cancelled reads look empty, so stop
+        // before they are treated as cloud state; the token was not advanced.
+        guard !Task.isCancelled else { return }
+        let mergedLinkages = Self.mergeCloudWithLocalPending(
+            cloud: cloudLinkages,
             local: self.providerLinkages,
             recordID: \.recordID)
         self.providerLinkages = mergedLinkages.records
         Self.saveCachedLinkages(self.providerLinkages)
-        let mergedLifecycleEvents = await Self.mergeCloudWithLocalPending(
-            cloud: lifecycleResult,
+        let mergedLifecycleEvents = Self.mergeCloudWithLocalPending(
+            cloud: cloudLifecycleEvents,
             local: self.deviceLifecycleEvents,
             recordID: \.recordID)
         self.deviceLifecycleEvents = mergedLifecycleEvents.records
@@ -653,7 +720,7 @@ final class SyncedUsageData {
                     ? rawSnapshots
                     : Self.snapshotsFilteringDeletedProvidersForIncrementalPersistence(
                         rawSnapshots, deletedRecordNames: delta.deletedRecordNames)
-                try await CostHistoryWorker.shared.persistIncremental(
+                try await self.worker.persistIncremental(
                     snapshots: snapshots,
                     deletedRecordNames: delta.deletedRecordNames,
                     replacingAllDevices: didReplayProviderZoneReplacement,
@@ -662,9 +729,12 @@ final class SyncedUsageData {
                 let changedDuringSave = revision != self.publicationRevision
                 baseCache = self.cache
                 self.cache = nextCache
+                if !nextCache.perProviderByDevice.isEmpty { self.usingKVSFallback = false }
                 self.republishFromCache()
                 guard changedDuringSave else { break }
             }
+        } catch is CancellationError {
+            // The full fetch that replaced this refresh publishes instead.
         } catch {
             self.syncStatus = .error(message: String(localized:
                 "Could not save synced data. Your previous data has been kept. Pull to refresh and try again."))
