@@ -1806,6 +1806,47 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
         return .success(merged)
     }
 
+    /// Returns which provider records no longer exist. Reads by record ID, which
+    /// unlike a query does not lag behind recent deletions.
+    public func missingProviderRecords(among recordNames: [String]) async throws -> Set<String> {
+        guard self.cloudKitAvailable, let db = self._privateDatabase else {
+            throw CKError(.serviceUnavailable)
+        }
+        let operation = CKFetchRecordsOperation(recordIDs: recordNames.map {
+            CKRecord.ID(recordName: $0, zoneID: self.providerZone.zoneID)
+        })
+        operation.desiredKeys = []
+        let missing = LockedArrayBox<String>()
+        let answered = LockedArrayBox<String>()
+        operation.perRecordResultBlock = { recordID, result in
+            switch result {
+            case .success:
+                answered.append(recordID.recordName)
+            case let .failure(error):
+                guard (error as? CKError)?.code == .unknownItem else { return }
+                missing.append(recordID.recordName)
+                answered.append(recordID.recordName)
+            }
+        }
+        Self.configureOperation(operation, deadline: Self.readDeadlineSeconds)
+        try await CloudOperationDeadline.run(
+            stage: "deleted record check",
+            timeout: Self.readDeadlineSeconds,
+            cancel: { operation.cancel() })
+        { finish in
+            operation.fetchRecordsResultBlock = { result in
+                // Missing records can also surface as a partial failure here.
+                if Set(answered.snapshot()).isSuperset(of: recordNames) {
+                    finish(.success(()))
+                } else {
+                    finish(result.flatMap { .failure(CKError(.internalError)) })
+                }
+            }
+            db.add(operation)
+        }
+        return Set(missing.snapshot())
+    }
+
     /// Reads every page of a query, each page under `readDeadlineSeconds`.
     private func queryRecords(
         _ query: CKQuery,

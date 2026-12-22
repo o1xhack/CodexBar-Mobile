@@ -39,6 +39,11 @@ class CloudSyncReader: @unchecked Sendable {
         await syncManager.fetchPerProviderZoneChanges(since: token)
     }
 
+    /// Which of these provider records no longer exist in iCloud.
+    func missingProviderRecords(among recordNames: [String]) async throws -> Set<String> {
+        try await syncManager.missingProviderRecords(among: recordNames)
+    }
+
     // MARK: - Account linkage (Research/019 §7)
 
     /// Fetch all `ProviderAccountLinkage` records from CloudKit. Returns

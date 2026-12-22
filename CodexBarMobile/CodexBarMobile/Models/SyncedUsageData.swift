@@ -317,9 +317,11 @@ final class SyncedUsageData {
         }
     }
 
-    /// Returns `true` when the provider zone was read and saved. `partialChanges`
-    /// are records from an unfinished change-token pass.
-    private func performFullFetch(partialChanges: [ProviderUsageEnvelope] = []) async -> Bool {
+    /// Returns `true` when the provider zone was read and saved together with
+    /// everything the `unfinishedPass` of the change-token path returned.
+    private func performFullFetch(
+        unfinishedPass: CloudSyncManager.PerProviderZoneChanges? = nil) async -> Bool
+    {
         self.syncStatus = .syncing
 
         // Fire zone queries in parallel (independent network I/O).
@@ -429,10 +431,28 @@ final class SyncedUsageData {
             return false
         }
 
+        // The query can still return a record that the pass saw deleted.
+        var confirmedDeletions: Set<String> = []
+        var deletionsChecked = true
+        if let unfinishedPass, let perArg {
+            var queried = SnapshotCache()
+            queried.replaceFromFullFetch(perProviderSnapshots: perArg, legacySnapshots: nil)
+            let suspects = unfinishedPass.deletedRecordNames.filter(queried.containsProviderRecord(named:))
+            if !suspects.isEmpty {
+                do {
+                    confirmedDeletions = try await self.reader.missingProviderRecords(among: suspects)
+                } catch {
+                    deletionsChecked = false
+                }
+            }
+        }
+
         var nextCache = self.cache
         nextCache.replaceFromFullFetch(perProviderSnapshots: perArg, legacySnapshots: legacyArg)
         // Without a provider read, a partial pass alone would hide the legacy data.
-        if perArg != nil { nextCache.applyNewer(partialChanges) }
+        if perArg != nil, let unfinishedPass {
+            nextCache.applyNewer(unfinishedPass.upserted, confirmedDeletions: confirmedDeletions)
+        }
         let rawDeviceSnapshots = nextCache.buildDeviceSnapshots()
         if rawDeviceSnapshots.isEmpty {
             if let kvsSnapshot = self.latestKVSSnapshot {
@@ -463,10 +483,12 @@ final class SyncedUsageData {
                 self.republishFromCache()
                 guard changedDuringSave else { break }
                 rebasedCache.replaceFromFullFetch(perProviderSnapshots: perArg, legacySnapshots: legacyArg)
-                if perArg != nil { rebasedCache.applyNewer(partialChanges) }
+                if perArg != nil, let unfinishedPass {
+                    rebasedCache.applyNewer(unfinishedPass.upserted, confirmedDeletions: confirmedDeletions)
+                }
                 nextCache = rebasedCache
             }
-            return perArg != nil
+            return perArg != nil && deletionsChecked
         } catch {
             self.syncStatus = .error(message: String(localized:
                 "Could not save synced data. Your previous data has been kept. Pull to refresh and try again."))
@@ -641,7 +663,7 @@ final class SyncedUsageData {
             // pass returned are saved. From here on this refresh is a full
             // fetch, so a manual refresh joins it.
             self.inFlightRefresh?.kind = .full
-            if await self.performFullFetch(partialChanges: delta.upserted), let token = delta.newToken {
+            if await self.performFullFetch(unfinishedPass: delta), let token = delta.newToken {
                 try? await self.worker.saveToken(
                     NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: true),
                     zoneName: zoneName)

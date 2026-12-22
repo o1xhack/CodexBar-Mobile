@@ -190,18 +190,23 @@ struct SnapshotCache: Sendable {
         }
     }
 
+    func containsProviderRecord(named recordName: String) -> Bool {
+        guard let (deviceID, composite) = Self.splitRecordName(recordName) else { return false }
+        return self.perProviderByDevice[deviceID]?[composite] != nil
+    }
+
     /// Add records from an unfinished change-token pass to a full fetch. The
     /// query behind a full fetch can lag the change feed, and the checkpoint is
-    /// already past these records. Deletions are left to the full fetch, because
-    /// the record may have been written again since.
-    mutating func applyNewer(_ envelopes: [ProviderUsageEnvelope]) {
+    /// already past these records. `confirmedDeletions` must be verified first,
+    /// because a deleted record may have been written again since.
+    mutating func applyNewer(_ envelopes: [ProviderUsageEnvelope], confirmedDeletions: Set<String>) {
         self.applyDelta(
             upserted: envelopes.filter { envelope in
                 let current = self.perProviderPublicationTimestampsByDevice[envelope.deviceID]?[
                     Self.compositeKey(for: envelope.provider)]
                 return current.map { envelope.syncTimestamp > $0 } ?? true
             },
-            deletedRecordNames: [])
+            deletedRecordNames: Array(confirmedDeletions))
     }
 
     /// Replace per-provider bucket entirely — called after a token-expired

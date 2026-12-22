@@ -66,6 +66,8 @@ struct RefreshRecoveryTests {
     private final class UnfinishedHistoryReader: CloudSyncReader, @unchecked Sendable {
         let tokenExpiresFirst: Bool
         let partialChanges: [ProviderUsageEnvelope]
+        let partialDeletions: [String]
+        let missing: Set<String>
         let provider: MultiDeviceSyncResult
         let legacy: MultiDeviceSyncResult
         private let lock = NSLock()
@@ -75,8 +77,12 @@ struct RefreshRecoveryTests {
             provider: MultiDeviceSyncResult,
             legacy: MultiDeviceSyncResult = .empty,
             tokenExpiresFirst: Bool = false,
-            partialChanges: [ProviderUsageEnvelope] = [])
+            partialChanges: [ProviderUsageEnvelope] = [],
+            partialDeletions: [String] = [],
+            missing: Set<String> = [])
         {
+            self.partialDeletions = partialDeletions
+            self.missing = missing
             self.partialChanges = partialChanges
             self.provider = provider
             self.legacy = legacy
@@ -90,11 +96,16 @@ struct RefreshRecoveryTests {
             let pass = self.lock.withLock { self.passes += 1; return self.passes }
             let expired = self.tokenExpiresFirst && pass == 1
             return .init(
-                upserted: expired ? [] : self.partialChanges, deletedRecordNames: [], newToken: nil,
+                upserted: expired ? [] : self.partialChanges,
+                deletedRecordNames: expired ? [] : self.partialDeletions, newToken: nil,
                 tokenExpired: expired, zoneMissing: false, isIncomplete: !expired)
         }
 
         override func fetchPerProviderDeviceSnapshots() async -> MultiDeviceSyncResult { self.provider }
+        override func missingProviderRecords(among recordNames: [String]) async throws -> Set<String> {
+            self.missing.intersection(recordNames)
+        }
+
         override func fetchLegacyDeviceSnapshots() async -> MultiDeviceSyncResult { self.legacy }
         override func fetchProviderAccountLinkages() async -> [ProviderAccountLinkage] { [] }
         override func fetchDeviceLifecycleEvents() async -> [DeviceLifecycleEvent] { [] }
@@ -158,6 +169,34 @@ struct RefreshRecoveryTests {
         await data.refreshIncremental()
 
         #expect(data.snapshot?.providers.map(\.providerID) == ["codex"])
+    }
+
+    /// The query can lag a deletion, and a deleted record can be written again.
+    @Test(arguments: [true, false])
+    func `Unfinished history pass removes a deleted provider only when it is really gone`(
+        stillMissing: Bool) async throws
+    {
+        let container = try ModelContainer(
+            for: Schema(CodexBarSwiftDataSchema.models),
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        let studio = self.snapshot("Studio")
+        let claude = self.change("claude", usedPercent: 19, age: 0).provider
+        let data = SyncedUsageData(
+            reader: UnfinishedHistoryReader(
+                provider: .success([SyncedUsageSnapshot(
+                    providers: studio.providers + [claude],
+                    syncTimestamp: studio.syncTimestamp,
+                    deviceName: studio.deviceName,
+                    deviceID: studio.deviceID)]),
+                partialDeletions: ["Studio|claude|_"],
+                missing: stillMissing ? ["Studio|claude|_"] : []),
+            worker: CostHistoryWorker(container: container),
+            hydrateFromPersistence: false)
+
+        await data.refreshIncremental()
+
+        let shown = Set(data.snapshot?.providers.map(\.providerID) ?? [])
+        #expect(shown == (stillMissing ? ["codex"] : ["codex", "claude"]))
     }
 
     private func change(_ providerID: String, usedPercent: Double, age: TimeInterval) -> ProviderUsageEnvelope {

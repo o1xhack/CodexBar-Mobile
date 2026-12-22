@@ -70,7 +70,7 @@ App 用预览数据启动，利用率历史临时替换为两台 Mac 合并后�
 
 ## 自动化测试
 
-- iOS / iPhone 17e / 27.3：Swift Testing 1,322 项，0 失败；其中 6 项覆盖刷新恢复。XCTest 75 项，0 失败（`unit6.log`）。
+- iOS / iPhone 17e / 27.3：Swift Testing 1,323 项，0 失败；其中 7 项覆盖刷新恢复。XCTest 75 项，0 失败（`unit6.log`）。
 - UI 回归 / iPhone 17e：账号与分享草稿旋转 1 项、Summary 9 项，9 项通过，1 项失败（`ios-ui.xcresult`）。失败的 `testSummaryExpandedLandscapeViewport` 要求事先把 Duo 摆成横屏，竖屏的 17e 不满足前提，不是产品失败；本轮没有在 Duo 横屏重跑它。
 - Mac 定向：`SyncUtilizationHistoryTests`、`SyncCoordinator`、`PlanUtilization`、`MockProviderInjector`、`CloudSync`、`CloudOperationDeadline` 共 484 项通过（`mac-test3.log`）。
 - `Scripts/lint.sh lint`：0 违规，四语完整，parser-version 审计通过（`lint-r9.log`）。
@@ -79,4 +79,4 @@ App 用预览数据启动，利用率历史临时替换为两台 Mac 合并后�
 
 共三轮，由独立审查 agent 检查 `83d532c48..HEAD` 完整差异。第一轮 7 项、第二轮 2 项发现均已修复或如实记录，第三轮在 `792fbd352` 结论为 CLEAN；之后先只改了本文件。PR 审查指出按 Mac 日历挑日峰值在跨时区时会让 30 天对比偏差，现改为原样发送最近 62 天，并加了回归测试。未测量：SwiftData 写入更多历史行的耗时、同时绘制 366 根柱子的耗时。
 
-启动与刷新修复另审三轮。前两轮指出未走完的回放可能漏记录、provider 查询失败时会隐藏其他服务、同一轮里先写后删的记录会复活，均已修复并加测试。第三轮在 `213686768` 确认产品代码无遗留问题，只要求调整一个测试的排版和本文件的记录。
+启动与刷新修复另审三轮。前两轮指出未走完的回放可能漏记录、provider 查询失败时会隐藏其他服务、同一轮里先写后删的记录会复活，均已修复并加测试。第三轮在 `213686768` 确认产品代码无遗留问题，只要求调整一个测试的排版和本文件的记录。PR 审查随后指出查询滞后时已删除的服务会留在手机上，已修复并加测试。
