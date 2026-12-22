@@ -62,13 +62,24 @@ struct CloudOperationDeadlineTests {
     func `change pass keeps only the final state of each record`() {
         func written(_ name: String, at seconds: TimeInterval) -> CloudSyncManager.ZoneRecordEvent {
             let time = Date(timeIntervalSince1970: seconds)
+            let provider = ProviderUsageSnapshot(
+                providerID: name,
+                providerName: name,
+                primary: nil,
+                secondary: nil,
+                accountEmail: nil,
+                loginMethod: nil,
+                statusMessage: nil,
+                isError: false,
+                lastUpdated: time)
             return .init(recordName: name, envelope: ProviderUsageEnvelope(
-                deviceID: "mac", deviceName: "Mac", appVersion: nil, mobileVersion: nil,
-                syncTimestamp: time, notificationPushEnabled: nil,
-                provider: ProviderUsageSnapshot(
-                    providerID: name, providerName: name, primary: nil, secondary: nil,
-                    accountEmail: nil, loginMethod: nil, statusMessage: nil,
-                    isError: false, lastUpdated: time)))
+                deviceID: "mac",
+                deviceName: "Mac",
+                appVersion: nil,
+                mobileVersion: nil,
+                syncTimestamp: time,
+                notificationPushEnabled: nil,
+                provider: provider))
         }
         func deleted(_ name: String) -> CloudSyncManager.ZoneRecordEvent {
             .init(recordName: name, envelope: nil)
