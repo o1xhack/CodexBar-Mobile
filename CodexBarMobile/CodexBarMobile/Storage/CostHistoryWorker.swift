@@ -39,10 +39,10 @@ actor CostHistoryWorker {
             from: self.makeContext())
     }
 
-    func resetToken(zoneName: String) throws {
+    func saveToken(_ tokenData: Data?, zoneName: String) throws {
         try SwiftDataBridge.saveChangeToken(
             forZone: zoneName,
-            tokenData: nil,
+            tokenData: tokenData,
             context: self.makeContext())
     }
 

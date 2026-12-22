@@ -5,7 +5,7 @@ import SwiftData
 
 /// iOS-side reader that fetches usage snapshots from CloudKit (all devices)
 /// and falls back to legacy KVS for older Mac app versions.
-final class CloudSyncReader: @unchecked Sendable {
+class CloudSyncReader: @unchecked Sendable {
     private let configuredSyncManager: CloudSyncManager?
     private var syncManager: CloudSyncManager { self.configuredSyncManager ?? .shared }
 
@@ -78,12 +78,8 @@ final class CloudSyncReader: @unchecked Sendable {
 
     // MARK: - Legacy KVS (backward compatibility)
 
-    /// Returns the most recently synced snapshot from KVS (fallback).
-    func latestKVSSnapshot() -> SyncedUsageSnapshot? {
-        syncManager.fetchKVSSnapshot()
-    }
-
-    /// Starts observing KVS changes (backward compat with older Mac apps).
+    /// Delivers the stored KVS snapshot, then observes changes (backward compat
+    /// with older Mac apps). Never blocks the caller on the store.
     func startKVSObserving(handler: @escaping @MainActor (SyncResult) -> Void) {
         syncManager.startKVSObserving(handler: handler)
     }

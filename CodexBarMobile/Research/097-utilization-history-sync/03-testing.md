@@ -30,9 +30,20 @@
 - 旧 iPhone 能读新 Mac 的记录，也会显示更多历史，但仍用旧的固定 7 天分格。
 - 新 iPhone 配旧 Mac 时，周期正确（Claude 本周 13%，旧版显示 95%），历史仍约 30 天。
 - 首轮矩阵发现两台新 Mac 同时上报会让 Codex 多出 4 根柱子，原因是另一台 Mac 在重置后迟到的旧周期读数。修复后错开 1、7、25 分钟均为 83 根，并加了回归测试。独立复审按历史截止日期重放，又发现另一种上报顺序会在约一个月内多出 1 根（Codex 5 月 17 日），同样已修复并加测试。
-- 未覆盖：真实 CloudKit 写入与推送、前后台收敛、手机持久缓存升级。残余风险是这些路径上的问题只会在装上新版后出现。记录格式、字段和写入路径没有改动。
+- 真机补充：iPhone Air 和 Mac Studio 走真实 iCloud。两端都新时，Codex 83 个周期、Claude 40 个周期，历史回到 4 月，数值与 Mac 一致。Mac 0.87.0.2 配商店版 iOS 3.7.0、Mac 0.87.0.1 配 iOS 3.7.1 均正常。从 3.5.0 起的覆盖升级保留手机持久缓存。
+- 未覆盖：两台 iPhone 同时在线的收敛。
 
-CloudKit 审计：对照 `v0.87.0.1-mobile.3.6.0`，schema 关键字无新增，`Shared/iCloud` 无改动，`NO_DEPLOY`。
+CloudKit 审计：对照 `v0.87.0.1-mobile.3.6.0`，schema 关键字无新增。`Shared/iCloud` 只改了读取时限、分页和键值存储的线程，没有新字段、record type、索引或订阅，`NO_DEPLOY`。
+
+## 首次启动与刷新：iPhone Air 真机前后对照
+
+两版都先卸载再安装，再让 Mac Studio 上传新数据。旧版是 `4ca76cd3d` 加日志，逻辑与 3.7.0 相同。
+
+| 场景 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 重装后首次启动 | 主线程阻塞 19.7 秒；3.7.0 另有一次被系统结束 | 约 2 秒读到 CloudKit 数据 |
+| Mac 上传后的后台刷新 | 4 分钟未结束，期间约 20 次刷新请求全部排队 | 约 16 秒内拿到新数据，连续多次成功 |
+| 历史回放进度 | 不保存，每次从头 | 每次推进并保存 |
 
 ## 界面：真实历史渲染
 
@@ -57,7 +68,7 @@ App 用预览数据启动，利用率历史临时替换为两台 Mac 合并后�
 
 ## 自动化测试
 
-- iOS / iPhone 17e / 27.3：Swift Testing 1,316 项、XCTest 75 项，0 失败（`ios-unit-r4.xcresult`）。
+- iOS / iPhone 17e / 27.3：Swift Testing 1,320 项，0 失败；其中 4 项覆盖刷新恢复。XCTest 75 项，0 失败（`unit3.log`）。
 - UI 回归 / iPhone 17e：账号与分享草稿旋转 1 项、Summary 9 项，9 项通过，1 项失败（`ios-ui.xcresult`）。失败的 `testSummaryExpandedLandscapeViewport` 要求事先把 Duo 摆成横屏，竖屏的 17e 不满足前提，不是产品失败；本轮没有在 Duo 横屏重跑它。
 - Mac 定向：`SyncUtilizationHistoryTests`、`SyncCoordinator`、`PlanUtilization`、`MockProviderInjector` 共 371 项通过（`mac-focused-r4.log`）。
 - `Scripts/lint.sh lint`：0 违规，四语完整，parser-version 审计通过（`lint-r4.log`）。

@@ -5105,6 +5105,11 @@ enum MobileReleaseNotesCatalog {
                     title: String(localized: "See months of quota history"),
                     detail: String(
                         localized: "Subscription Utilization now shows months of history from your Mac, with one bar for each actual reset. Limits a service no longer reports are hidden, and periods without data stay blank. Update CodexBar on your Mac to 0.87.0.2 to see older history.")),
+                .init(
+                    id: "refresh-recovery", symbol: "arrow.clockwise",
+                    title: String(localized: "More reliable updates from your Mac"),
+                    detail: String(
+                        localized: "Fixed a crash that could happen the first time you open CodexBar after installing it, and refreshes that could stop working until you reopened the app.")),
             ],
             sections: []),
         ReleaseNotesVersion(

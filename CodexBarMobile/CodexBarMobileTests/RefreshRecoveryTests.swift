@@ -1,0 +1,142 @@
+import CloudKit
+import CodexBarSync
+import Foundation
+import SwiftData
+import Testing
+@testable import CodexBarMobile
+
+@MainActor
+@Suite("Refresh recovery")
+struct RefreshRecoveryTests {
+    @Test(.timeLimit(.minutes(1)))
+    func `Manual refresh replaces a stalled background refresh`() async {
+        let data = SyncedUsageData(hydrateFromPersistence: false)
+        var events: [String] = []
+        let started = AsyncStream<Void>.makeStream()
+
+        let stalled = Task {
+            await data.coalesceRefresh(.incremental) {
+                started.continuation.yield()
+                try? await Task.sleep(for: .seconds(3600))
+                events.append("background ended")
+            }
+        }
+        for await _ in started.stream {
+            break
+        }
+
+        await data.coalesceRefresh(.full) { events.append("manual ran") }
+        await stalled.value
+
+        // The order matters: an old delta must never land after newer data.
+        #expect(events == ["background ended", "manual ran"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Background refresh joins a running manual refresh`() async {
+        let data = SyncedUsageData(hydrateFromPersistence: false)
+        var events: [String] = []
+        let started = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+
+        let manual = Task {
+            await data.coalesceRefresh(.full) {
+                started.continuation.yield()
+                for await _ in release.stream {
+                    break
+                }
+                events.append(Task.isCancelled ? "manual cancelled" : "manual finished")
+            }
+        }
+        for await _ in started.stream {
+            break
+        }
+        let background = Task {
+            await data.coalesceRefresh(.incremental) { events.append("background ran") }
+        }
+        await Task.yield()
+        release.continuation.yield()
+        await manual.value
+        await background.value
+
+        #expect(events == ["manual finished"])
+    }
+
+    /// The change-token path never reaches the end of the zone's history.
+    private final class UnfinishedHistoryReader: CloudSyncReader, @unchecked Sendable {
+        let current: SyncedUsageSnapshot
+        let tokenExpiresFirst: Bool
+        private let lock = NSLock()
+        private var passes = 0
+
+        init(current: SyncedUsageSnapshot, tokenExpiresFirst: Bool) {
+            self.current = current
+            self.tokenExpiresFirst = tokenExpiresFirst
+            super.init()
+        }
+
+        override func fetchPerProviderZoneChanges(
+            since _: CKServerChangeToken?) async -> CloudSyncManager.PerProviderZoneChanges
+        {
+            let pass = self.lock.withLock { self.passes += 1; return self.passes }
+            let expired = self.tokenExpiresFirst && pass == 1
+            return .init(
+                upserted: [], deletedRecordNames: [], newToken: nil,
+                tokenExpired: expired, zoneMissing: false, isIncomplete: !expired)
+        }
+
+        override func fetchPerProviderDeviceSnapshots() async -> MultiDeviceSyncResult { .success([self.current]) }
+        override func fetchLegacyDeviceSnapshots() async -> MultiDeviceSyncResult { .empty }
+        override func fetchProviderAccountLinkages() async -> [ProviderAccountLinkage] { [] }
+        override func fetchDeviceLifecycleEvents() async -> [DeviceLifecycleEvent] { [] }
+    }
+
+    @Test(arguments: [false, true])
+    func `Push shows current data while the change history is still being replayed`(
+        tokenExpiresFirst: Bool) async throws
+    {
+        let container = try ModelContainer(
+            for: Schema(CodexBarSwiftDataSchema.models),
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        let data = SyncedUsageData(
+            reader: UnfinishedHistoryReader(
+                current: self.snapshot("Studio"), tokenExpiresFirst: tokenExpiresFirst),
+            worker: CostHistoryWorker(container: container),
+            hydrateFromPersistence: false)
+
+        await data.refreshIncremental()
+
+        #expect(data.deviceSnapshots.map(\.deviceName) == ["Studio"])
+        #expect(data.snapshot?.providers.map(\.providerID) == ["codex"])
+    }
+
+    private func snapshot(_ name: String) -> SyncedUsageSnapshot {
+        SyncedUsageSnapshot(
+            providers: [ProviderUsageSnapshot(
+                providerID: "codex",
+                providerName: "Codex",
+                primary: SyncRateWindow(
+                    usedPercent: 42, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+                secondary: nil,
+                accountEmail: nil,
+                loginMethod: nil,
+                statusMessage: nil,
+                isError: false,
+                lastUpdated: Date(timeIntervalSince1970: 1_700_000_000))],
+            syncTimestamp: Date(timeIntervalSince1970: 1_700_000_000),
+            deviceName: name,
+            deviceID: name)
+    }
+
+    @Test
+    func `KVS snapshot from an older Mac shows only while CloudKit has no data`() {
+        let data = SyncedUsageData(hydrateFromPersistence: false)
+
+        data.applyKVSResult(.success(self.snapshot("Old Mac")))
+        #expect(data.usingKVSFallback)
+        #expect(data.deviceSnapshots.map(\.deviceName) == ["Old Mac"])
+
+        data.applyKVSResult(.success(self.snapshot("Other Mac")))
+        #expect(data.deviceSnapshots.map(\.deviceName) == ["Old Mac"])
+    }
+}

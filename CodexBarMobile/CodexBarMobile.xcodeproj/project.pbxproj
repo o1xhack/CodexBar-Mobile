@@ -238,6 +238,7 @@
 		A925E0A6BF1C1AD4179ADB52 /* ProviderSourceStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 731ECB211729DE961CC82954 /* ProviderSourceStatus.swift */; };
 		A9305459F82B07AAE8ADC1A2 /* ProviderUsageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CAFBA243E25814E22BAAA6B /* ProviderUsageView.swift */; };
 		AAD38B49F341E26428134603 /* WidgetActivityProjectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1BB1B7D889AC7E25520F356 /* WidgetActivityProjectionTests.swift */; };
+		AB3724F6C950422C2CE9E8B9 /* RefreshRecoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34CF7D7BD471EED5F17801A6 /* RefreshRecoveryTests.swift */; };
 		ACA7EB9D06944B5EA0FD9E84 /* CostFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 947901EA2B0C4A99FF204533 /* CostFormatting.swift */; };
 		AE12A24886CE229E23CE0913 /* UsageQuotaProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10FD8C6FFD7E9E740892253 /* UsageQuotaProjection.swift */; };
 		AF756D8CEBEC328EF8827EA6 /* ClaudeExtraUsageCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36903C779CD4AE98147A83BB /* ClaudeExtraUsageCard.swift */; };
@@ -500,6 +501,7 @@
 		337A25A7DE28D4EF46B329D9 /* UsageQuotaOverviewStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageQuotaOverviewStore.swift; sourceTree = "<group>"; };
 		33F82F1127C024B177B420DE /* OpenCodeGoZenBalanceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenCodeGoZenBalanceCard.swift; sourceTree = "<group>"; };
 		342E84EEC0EB349DE2BEB11B /* SyncQuotaWarningConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncQuotaWarningConfig.swift; sourceTree = "<group>"; };
+		34CF7D7BD471EED5F17801A6 /* RefreshRecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefreshRecoveryTests.swift; sourceTree = "<group>"; };
 		36903C779CD4AE98147A83BB /* ClaudeExtraUsageCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeExtraUsageCard.swift; sourceTree = "<group>"; };
 		36BE920A5E08CEB9BAA514AD /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/WidgetActivity.strings; sourceTree = "<group>"; };
 		3786C6898A111474E86E69D7 /* CostFormattingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CostFormattingTests.swift; sourceTree = "<group>"; };
@@ -851,6 +853,7 @@
 				C3D273F51CDB63F11D2E772A /* QuotaProviderListTests.swift */,
 				4DDEAEEF583AFDE3D29A18C3 /* QuotaTransitionSubscriptionsTests.swift */,
 				2C98FA5E42A83275CBD79FDB /* QuotaZoneNotificationParserTests.swift */,
+				34CF7D7BD471EED5F17801A6 /* RefreshRecoveryTests.swift */,
 				E9DC3CE82556AD6551ADD35B /* ReportPanePlanTests.swift */,
 				D8D199B5847E20BD3B4211B6 /* ResetAndPacePresentationTests.swift */,
 				11E7C1D372FC60DBC88221B1 /* SameMacMultiAccountMergeTests.swift */,
@@ -1558,6 +1561,7 @@
 				6C1FECC502FD2DD3FF666618 /* QuotaProviderListTests.swift in Sources */,
 				77CF9F560A2873DDC19B0A3D /* QuotaTransitionSubscriptionsTests.swift in Sources */,
 				05A1216E90C95AAE2D36B013 /* QuotaZoneNotificationParserTests.swift in Sources */,
+				AB3724F6C950422C2CE9E8B9 /* RefreshRecoveryTests.swift in Sources */,
 				1ADE5C48A5759C351666A57F /* ReportPanePlanTests.swift in Sources */,
 				CB41FEAD9E14F214D01F47CF /* ResetAndPacePresentationTests.swift in Sources */,
 				04CEC012F4FB828C422D6AE0 /* SameMacMultiAccountMergeTests.swift in Sources */,

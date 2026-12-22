@@ -211,6 +211,14 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
     public static let shared = CloudSyncManager()
     private static let writeDeadlineSeconds: TimeInterval = 45
     private static let diagnosticDeadlineSeconds: TimeInterval = 12
+    /// Limit for one read operation (one query page or one change-token fetch).
+    /// CloudKit's own resource timeout defaults to 7 days, long enough for one
+    /// stalled read to hold up every later refresh on the iPhone.
+    private static let readDeadlineSeconds: TimeInterval = 60
+    /// Limit for one change-token pass. A zone's change history grows with every
+    /// Mac push, and replaying it from the start takes minutes of empty pages, so
+    /// a pass stops here and returns the token it reached.
+    private static let zoneChangesDeadlineSeconds: TimeInterval = 15
 
     /// CloudKit container and database — optional because CKContainer(identifier:) will
     /// hard-crash (_os_crash / SIGTRAP) if the CloudKit entitlement is missing or misconfigured.
@@ -234,7 +242,10 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
     private let providerZone = CKRecordZone(zoneName: CloudSyncConstants.providerZoneName)
 
     // Legacy KVS
-    private let kvsStore = NSUbiquitousKeyValueStore.default
+    /// Resolved on use, because reading or synchronizing the store can wait on
+    /// the iCloud daemon and must never happen on the main thread at launch.
+    private var kvsStore: NSUbiquitousKeyValueStore { .default }
+    private static let kvsQueue = DispatchQueue(label: "com.o1xhack.codexbar.kvs", qos: .userInitiated)
     private var kvsObserverToken: NSObjectProtocol?
 
     #if canImport(OSLog)
@@ -1060,14 +1071,20 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
         /// `true` when the zone doesn't exist on the server (no P4 Mac has
         /// written yet, or account reset). Treat as empty.
         public let zoneMissing: Bool
+        /// `true` when the pass stopped before the end of the zone's history.
+        /// `newToken` is then only a checkpoint to resume from: the pass carries
+        /// no records, and the caller needs a full fetch for current data.
+        public let isIncomplete: Bool
 
         public init(
             upserted: [ProviderUsageEnvelope],
             deletedRecordNames: [String],
             newToken: CKServerChangeToken?,
             tokenExpired: Bool,
-            zoneMissing: Bool)
+            zoneMissing: Bool,
+            isIncomplete: Bool = false)
         {
+            self.isIncomplete = isIncomplete
             self.upserted = upserted
             self.deletedRecordNames = deletedRecordNames
             self.newToken = newToken
@@ -1094,46 +1111,43 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
             recordZoneIDs: [zoneID],
             configurationsByRecordZoneID: [zoneID: config])
         op.fetchAllChanges = true
-        op.qualityOfService = .utility
+        Self.configureOperation(op, deadline: Self.zoneChangesDeadlineSeconds)
 
-        // Accumulators — CloudKit serialises these per op, so
-        // `nonisolated(unsafe)` keeps Swift 6 strict concurrency happy.
-        nonisolated(unsafe) var upserted: [ProviderUsageEnvelope] = []
-        nonisolated(unsafe) var deleted: [String] = []
-        nonisolated(unsafe) var capturedToken: CKServerChangeToken? = token
+        // Accumulators. A timed-out operation can still deliver callbacks, so the
+        // boxes are locked.
+        let upsertedBox = LockedArrayBox<ProviderUsageEnvelope>()
+        let deletedBox = LockedArrayBox<String>()
+        let tokenBox = LockedArrayBox<CKServerChangeToken>()
 
         op.recordWasChangedBlock = { _, result in
             switch result {
             case let .success(record):
                 if let envelope = Self.decodeEnvelopeStatic(from: record) {
-                    upserted.append(envelope)
+                    upsertedBox.append(envelope)
                 }
             case .failure:
                 break
             }
         }
         op.recordWithIDWasDeletedBlock = { recordID, _ in
-            deleted.append(recordID.recordName)
+            deletedBox.append(recordID.recordName)
         }
         op.recordZoneChangeTokensUpdatedBlock = { _, newToken, _ in
-            if let newToken { capturedToken = newToken }
+            if let newToken { tokenBox.append(newToken) }
         }
         op.recordZoneFetchResultBlock = { _, result in
             if case let .success(fetchResult) = result {
-                capturedToken = fetchResult.serverChangeToken
+                tokenBox.append(fetchResult.serverChangeToken)
             }
         }
 
         do {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                op.fetchRecordZoneChangesResultBlock = { result in
-                    switch result {
-                    case .success:
-                        continuation.resume()
-                    case let .failure(error):
-                        continuation.resume(throwing: error)
-                    }
-                }
+            try await CloudOperationDeadline.run(
+                stage: "provider zone changes",
+                timeout: Self.zoneChangesDeadlineSeconds,
+                cancel: { op.cancel() })
+            { finish in
+                op.fetchRecordZoneChangesResultBlock = { finish($0) }
                 db.add(op)
             }
         } catch let error as CKError where error.code == .changeTokenExpired {
@@ -1155,9 +1169,13 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
             self.logError("Change-token fetch failed: \(error.localizedDescription)")
             return .init(
                 upserted: [], deletedRecordNames: [],
-                newToken: token, tokenExpired: false, zoneMissing: false)
+                newToken: tokenBox.snapshot().last ?? token,
+                tokenExpired: false, zoneMissing: false, isIncomplete: true)
         }
 
+        let upserted = upsertedBox.snapshot()
+        let deleted = deletedBox.snapshot()
+        let capturedToken = tokenBox.snapshot().last ?? token
         self.logInfo("Per-provider zone changes fetched", metadata: [
             "upserted": "\(upserted.count)",
             "deleted": "\(deleted.count)",
@@ -1492,19 +1510,10 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
             recordType: CloudSyncConstants.providerAccountLinkageRecordType,
             predicate: NSPredicate(value: true))
 
-        var matchResults: [(CKRecord.ID, Result<CKRecord, Error>)] = []
+        let matchResults: [(CKRecord.ID, Result<CKRecord, Error>)]
         do {
-            let (results, queryCursor) = try await self._privateDatabase!.records(
-                matching: query, inZoneWith: self.providerZone.zoneID)
-            matchResults.append(contentsOf: results)
-
-            var cursor = queryCursor
-            while let currentCursor = cursor {
-                let (nextResults, nextCursor) = try await self._privateDatabase!.records(
-                    continuingMatchFrom: currentCursor)
-                matchResults.append(contentsOf: nextResults)
-                cursor = nextCursor
-            }
+            matchResults = try await self.queryRecords(
+                query, in: self.providerZone.zoneID, stage: "account linkage fetch")
         } catch let error as CKError where error.code == .zoneNotFound || error.code == .unknownItem {
             return []
         } catch {
@@ -1635,19 +1644,10 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
             recordType: CloudSyncConstants.deviceLifecycleEventRecordType,
             predicate: NSPredicate(value: true))
 
-        var matchResults: [(CKRecord.ID, Result<CKRecord, Error>)] = []
+        let matchResults: [(CKRecord.ID, Result<CKRecord, Error>)]
         do {
-            let (results, queryCursor) = try await self._privateDatabase!.records(
-                matching: query, inZoneWith: self.providerZone.zoneID)
-            matchResults.append(contentsOf: results)
-
-            var cursor = queryCursor
-            while let currentCursor = cursor {
-                let (nextResults, nextCursor) = try await self._privateDatabase!.records(
-                    continuingMatchFrom: currentCursor)
-                matchResults.append(contentsOf: nextResults)
-                cursor = nextCursor
-            }
+            matchResults = try await self.queryRecords(
+                query, in: self.providerZone.zoneID, stage: "device lifecycle fetch")
         } catch let error as CKError where error.code == .zoneNotFound || error.code == .unknownItem {
             return []
         } catch {
@@ -1788,6 +1788,33 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
         return .success(merged)
     }
 
+    /// Reads every page of a query, each page under `readDeadlineSeconds`.
+    private func queryRecords(
+        _ query: CKQuery,
+        in zoneID: CKRecordZone.ID? = nil,
+        stage: String) async throws -> [(CKRecord.ID, Result<CKRecord, Error>)]
+    {
+        let matches = LockedArrayBox<(CKRecord.ID, Result<CKRecord, Error>)>()
+        var cursor: CKQueryOperation.Cursor?
+        repeat {
+            let operation = cursor.map { CKQueryOperation(cursor: $0) } ?? CKQueryOperation(query: query)
+            operation.zoneID = zoneID
+            operation.recordMatchedBlock = { recordID, result in
+                matches.append((recordID, result))
+            }
+            Self.configureOperation(operation, deadline: Self.readDeadlineSeconds)
+            cursor = try await CloudOperationDeadline.run(
+                stage: stage,
+                timeout: Self.readDeadlineSeconds,
+                cancel: { operation.cancel() })
+            { finish in
+                operation.queryResultBlock = { finish($0) }
+                self._privateDatabase!.add(operation)
+            }
+        } while cursor != nil
+        return matches.snapshot()
+    }
+
     /// Reads legacy `DeviceSnapshot` records from both the custom zone (Build
     /// 48+ Macs) and the default zone (pre-42 Macs). Used as fallback when the
     /// new per-provider zone has no data for a given device. This is the
@@ -1809,8 +1836,8 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
         // Read from custom zone (primary, where new builds write).
         // .zoneNotFound is an expected first-run condition — treat it as empty, not error.
         do {
-            let (matchResults, _) = try await _privateDatabase!.records(
-                matching: query, inZoneWith: self.customZone.zoneID)
+            let matchResults = try await self.queryRecords(
+                query, in: self.customZone.zoneID, stage: "legacy snapshot fetch")
             snapshots.append(contentsOf: self.decodeSnapshots(matchResults, source: "custom"))
         } catch let error as CKError where error.code == .zoneNotFound {
             self.logInfo("Custom zone does not exist yet (first run on this device)")
@@ -1826,7 +1853,7 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
         // This is the migration safety net — once all Macs are on the new build, the
         // default zone is empty and this query returns nothing.
         do {
-            let (matchResults, _) = try await _privateDatabase!.records(matching: query)
+            let matchResults = try await self.queryRecords(query, stage: "default zone snapshot fetch")
             snapshots.append(contentsOf: self.decodeSnapshots(matchResults, source: "default"))
         } catch let error as CKError {
             // Only surface this error if the custom-zone read also failed.
@@ -1899,9 +1926,8 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
 
         let matchResults: [(CKRecord.ID, Result<CKRecord, Error>)]
         do {
-            let (results, _) = try await _privateDatabase!.records(
-                matching: query, inZoneWith: self.providerZone.zoneID)
-            matchResults = results
+            matchResults = try await self.queryRecords(
+                query, in: self.providerZone.zoneID, stage: "provider snapshot fetch")
         } catch let error as CKError where error.code == .zoneNotFound {
             self.logInfo("Provider zone does not exist yet (no P4 Mac has uploaded)")
             return .empty
@@ -2085,20 +2111,33 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
         return result
     }
 
-    /// Starts observing KVS changes (backward compat with older Mac apps that only write KVS).
+    /// Delivers the stored KVS snapshot, if any, then observes changes (backward
+    /// compat with older Mac apps that only write KVS). All store access runs on
+    /// `kvsQueue`: right after a reinstall `synchronize()` can block for more than
+    /// 20 seconds, and iOS kills an app whose launch is held up that long.
     public func startKVSObserving(handler: @escaping @MainActor (SyncResult) -> Void) {
         self.stopKVSObserving()
         self.kvsObserverToken = NotificationCenter.default.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
-            object: self.kvsStore,
-            queue: .main)
+            object: nil,
+            queue: nil)
         { [weak self] notification in
-            let result = self?.parseKVSSyncResult(from: notification) ?? .empty
-            Task { @MainActor in
-                handler(result)
+            let reason = notification.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
+            Self.kvsQueue.async {
+                let result = self?.parseKVSSyncResult(reason: reason) ?? .empty
+                Task { @MainActor in
+                    handler(result)
+                }
             }
         }
-        _ = self.synchronizeKVSStore()
+        Self.kvsQueue.async {
+            if let snapshot = self.fetchKVSSnapshot() {
+                Task { @MainActor in
+                    handler(.success(snapshot))
+                }
+            }
+            self.synchronizeKVSStore()
+        }
     }
 
     /// Stops observing KVS changes.
@@ -2142,9 +2181,7 @@ public final class CloudSyncManager: SyncPushing, @unchecked Sendable {
         self.kvsStore.synchronize()
     }
 
-    private func parseKVSSyncResult(from notification: Notification) -> SyncResult {
-        let reason = notification.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
-
+    private func parseKVSSyncResult(reason: Int?) -> SyncResult {
         switch reason {
         case NSUbiquitousKeyValueStoreQuotaViolationChange:
             return .quotaExceeded
