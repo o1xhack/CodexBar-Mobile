@@ -221,6 +221,8 @@ final class UsageStore {
     @ObservationIgnored private(set) var versionDetectionTask: Task<Void, Never>?
     @ObservationIgnored var claudeVersionRefreshTask: Task<Void, Never>?
     var isRefreshing = false
+    /// Observed so iCloud sync can clean up records it kept while providers were still loading.
+    var hasCompletedInitialRefresh = false
     var hasForcedRefreshEnrichmentInFlight = false
     var refreshingProviders: Set<ProviderInstanceID> = []
     var debugForceAnimation = false
@@ -503,7 +505,6 @@ final class UsageStore {
     @ObservationIgnored var planUtilizationHistoryLoaded: Bool = false
     @ObservationIgnored var sessionLimitResetDetectorStates: [String: LimitResetDetectorState] = [:]
     @ObservationIgnored var weeklyLimitResetDetectorStates: [String: LimitResetDetectorState] = [:]
-    @ObservationIgnored private var hasCompletedInitialRefresh: Bool = false
     @ObservationIgnored private let providerAvailabilityCacheTTL: TimeInterval = 1
     @ObservationIgnored let accountInfoCacheTTL: TimeInterval = 30
     /// Energy/WidgetKit floor for expensive local-history scans and their additional snapshot publications.
@@ -817,7 +818,7 @@ final class UsageStore {
             self.isRefreshing = true
             defer {
                 self.isRefreshing = false
-                self.hasCompletedInitialRefresh = true
+                if !self.hasCompletedInitialRefresh { self.hasCompletedInitialRefresh = true }
                 self.startupConnectivityRetryRefreshActive = false
             }
 

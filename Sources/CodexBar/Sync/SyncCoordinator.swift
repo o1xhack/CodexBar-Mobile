@@ -139,6 +139,11 @@ final class SyncCoordinator {
     /// R3 P1: see `Research/020-multi-account-comprehensive.md` H6.
     private var consecutiveMissingCount: [String: Int] = [:]
 
+    /// Providers whose usage has loaded at least once in this process. An enabled provider
+    /// outside this set is still starting up, so its records from the previous process stay
+    /// in CloudKit instead of vanishing from the iPhone until the first refresh finishes.
+    private var loadedProviderIDs: Set<String> = []
+
     /// Per-account snapshot cache for multi-account providers. Captures the
     /// active account's snapshot on every push so previously-active accounts
     /// remain visible on iOS as the user switches between them. Solves the
@@ -267,6 +272,7 @@ final class SyncCoordinator {
             _ = self.settings.claudeSwapEnabled
             _ = self.settings.claudeSwapShowSingleAccount
             _ = self.store.credits
+            _ = self.store.hasCompletedInitialRefresh
             _ = self.settings.iCloudSyncEnabled
             // Multi-account: re-push when the active Codex managed account
             // changes (user switches accounts in menu) so the new active
@@ -464,8 +470,12 @@ final class SyncCoordinator {
         // legacy-zone write is still authoritative while iOS readers haven't
         // migrated yet (see Research/010). A failure is now surfaced as the
         // overall attempt result so Settings cannot show a false green state.
+        if !self.cloudRecordNamesReconciled {
+            await self.reconcileLastPushedRecordNamesWithCloudKit()
+        }
+        let publishedSnapshots = self.excludingStartupPlaceholders(providerSnapshots)
         let (envelopes, hashUpdates) = self.buildPerProviderDelta(
-            from: providerSnapshots, synced: synced)
+            from: publishedSnapshots, synced: synced)
         self.syncPhase = .providerUpload
         if !envelopes.isEmpty {
             let perProviderResult =
@@ -502,14 +512,13 @@ final class SyncCoordinator {
         // sees from previous Mac sessions, since we don't yet know what
         // composites are truly current.
         let currentRecordNames = self.computeCurrentRecordNames(
-            from: providerSnapshots)
-        if !self.cloudRecordNamesReconciled {
-            await self.reconcileLastPushedRecordNamesWithCloudKit()
-        }
+            from: publishedSnapshots)
+        let retainedRecordNames = self.startupRetainedRecordNames(
+            currentRecordNames: currentRecordNames)
         self.syncPhase = .cleanup
         if self.pushHistorySeeded {
             let staleRecordNames = self.computeStaleRecordNames(
-                currentRecordNames: currentRecordNames)
+                currentRecordNames: currentRecordNames.union(retainedRecordNames))
             if !staleRecordNames.isEmpty {
                 let deleteResult = await self.syncManager
                     .deletePerProviderRecords(recordNames: Array(staleRecordNames))
@@ -530,7 +539,7 @@ final class SyncCoordinator {
                 }
             }
         }
-        self.lastPushedRecordNames = currentRecordNames
+        self.lastPushedRecordNames = currentRecordNames.union(retainedRecordNames)
         self.pushHistorySeeded = true
         self.finishSyncAttempt(
             succeeded: legacyResult.succeeded,
@@ -588,6 +597,52 @@ final class SyncCoordinator {
         Recent events:
         \(events)
         """
+    }
+
+    /// Before an account's first refresh, local cost or history alone builds a card without an
+    /// account key. Publishing it would replace the previous process's full record, so wait.
+    private func excludingStartupPlaceholders(
+        _ providerSnapshots: [ProviderUsageSnapshot]) -> [ProviderUsageSnapshot]
+    {
+        for (instanceID, _) in self.store.snapshots {
+            self.loadedProviderIDs.insert(instanceID.rawValue)
+        }
+        guard !self.store.hasCompletedInitialRefresh else { return providerSnapshots }
+        let recordedProviderIDs = Set(self.lastPushedRecordNames.compactMap(Self.extractProviderID))
+        return providerSnapshots.filter { provider in
+            guard !self.loadedProviderIDs.contains(provider.providerID),
+                  recordedProviderIDs.contains(provider.providerID)
+            else { return true }
+            return self.lastPushedRecordNames.contains(CloudSyncManager.perProviderRecordName(
+                deviceID: self.deviceID,
+                providerID: provider.providerID,
+                accountEmail: provider.accountEmail,
+                accountRecordKey: provider.accountRecordKey))
+        }
+    }
+
+    /// Known records that cleanup must not judge yet. Disabled providers are never retained.
+    /// - During the first refresh pass: every enabled provider that has not loaded, plus accounts
+    ///   missing from a loaded provider that currently reports fewer accounts than before.
+    /// - Afterwards: an enabled provider that has reported neither usage nor an error yet. An
+    ///   error publishes its own card, which replaces the old record as usual.
+    private func startupRetainedRecordNames(currentRecordNames: Set<String>) -> Set<String> {
+        let isStartingUp = !self.store.hasCompletedInitialRefresh
+        let enabledProviderIDs = Set((isStartingUp
+                ? self.store.enabledProvidersForDisplay()
+                : self.store.enabledProviders()).map(\.rawValue))
+        let currentCounts = Self.composeCountsByProvider(from: currentRecordNames)
+        let previousCounts = Self.composeCountsByProvider(from: self.lastPushedRecordNames)
+        return self.lastPushedRecordNames.subtracting(currentRecordNames).filter { record in
+            guard let providerID = Self.extractProviderID(from: record),
+                  enabledProviderIDs.contains(providerID)
+            else { return false }
+            let currentCount = currentCounts[providerID] ?? 0
+            if !self.loadedProviderIDs.contains(providerID) {
+                return isStartingUp || currentCount == 0
+            }
+            return isStartingUp && currentCount > 0 && currentCount < previousCounts[providerID] ?? 0
+        }
     }
 
     /// Determine which records must be deleted from CloudKit this cycle.

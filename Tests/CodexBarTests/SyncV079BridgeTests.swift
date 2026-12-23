@@ -313,6 +313,7 @@ struct SyncV079BridgeTests {
         #expect(providers.filter { $0.costSummary != nil }.count == 1)
         #expect(providers.filter(\.isProviderLevelCostEnvelope).count == 1)
         #expect(providers.filter { $0.primary != nil }.allSatisfy { $0.costSummary == nil })
+        store.hasCompletedInitialRefresh = true
         store.claudeSwapAccountSnapshots.removeLast()
         await sync.pushCurrentSnapshot()
         #expect(pusher.lastSnapshot?.providers.filter { $0.providerID == "claude" }.count == 2)
