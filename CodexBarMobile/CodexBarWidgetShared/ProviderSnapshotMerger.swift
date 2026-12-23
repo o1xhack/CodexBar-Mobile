@@ -14,7 +14,7 @@ enum ProviderSnapshotMerger {
     /// Cost data from these providers must be SUMMED across devices, not deduplicated.
     /// All other providers read cost from account-level web APIs, so the latest
     /// non-nil account-level value is the safe merge.
-    private static let localCostProviders: Set<String> = ["claude", "codex", "grok", "opencodego", "vertexai"]
+    private static let localCostProviders: Set<String> = ["claude", "codex", "grok", "muse", "opencodego", "vertexai"]
 
     static func usesLocalCostMerge(providerID: String) -> Bool {
         self.localCostProviders.contains(providerID)

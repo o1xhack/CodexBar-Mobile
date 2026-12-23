@@ -148,7 +148,7 @@ enum SummaryCardResolver {
                     if let window {
                         let presentation = UsageWindowPresentation(window: window)
                         reset = presentation.resetDate
-                        if presentation.isBlocked { state = .blocked }
+                        if presentation.isBlocked || window.isBlockedByWeeklyLimit == true { state = .blocked }
                         else if !window.usageKnown || !window.usedPercent.isFinite || window.usedPercent < 0 {
                             state = .unknown
                         } else if presentation.hasExpiredObservation(at: now) { state = .resetPassed }

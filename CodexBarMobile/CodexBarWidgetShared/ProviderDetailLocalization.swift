@@ -246,7 +246,16 @@ enum ProviderDetailLocalization {
             guard sectionTitle?.hasPrefix("Models (last ") == true else { return value }
             return self.localizedOllamaActivity(value, locale: locale)
         case "vercel":
-            guard sectionTitle == "Token Pass", value == "Unavailable" else { return value }
+            guard sectionTitle == "Token Pass" else { return value }
+            if rowLabel == "Monthly reset" { return self.localizedMonthDay(value, locale: locale) ?? value }
+            guard value == "Unavailable" else { return value }
+            return MobileLocalizedString.value(value, defaultValue: value, locale: locale)
+        case "sakana":
+            // The API key source reports its billing mode as the plan.
+            guard rowLabel == nil, sectionTitle == nil,
+                  ["Subscription", "Subscription, then pay-as-you-go", "Pay-as-you-go", "Postpaid invoice"]
+                      .contains(value)
+            else { return value }
             return MobileLocalizedString.value(value, defaultValue: value, locale: locale)
         case "googledeveloper":
             if sectionTitle == "Cloud credits", rowLabel == "Status",
@@ -567,13 +576,19 @@ enum ProviderDetailLocalization {
         let suffix = " (UTC)"
         guard value.hasPrefix(prefix), value.hasSuffix(suffix) else { return nil }
         let dayText = String(value.dropFirst(prefix.count).dropLast(suffix.count))
-        guard let day = self.claudePlatformUTCDay(dayText) else { return nil }
+        guard let day = self.localizedMonthDay(dayText, locale: locale) else { return nil }
+        return self.localizedFormat("Expires %@ (UTC)", argument: day, locale: locale)
+    }
+
+    /// The Mac's `MMM d[, yyyy]` calendar day in the reader's format. The day itself never shifts.
+    private static func localizedMonthDay(_ text: String, locale: Locale) -> String? {
+        guard let day = self.claudePlatformUTCDay(text) else { return nil }
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = locale
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.setLocalizedDateFormatFromTemplate(day.includesYear ? "yMMMd" : "MMMd")
-        return self.localizedFormat("Expires %@ (UTC)", argument: formatter.string(from: day.date), locale: locale)
+        return formatter.string(from: day.date)
     }
 
     /// Parses the Mac's `MMM d` / `MMM d, yyyy` expiry (en-US month names, Gregorian, UTC). A date

@@ -68,7 +68,10 @@ struct SummaryCardTests {
 
     @Test
     func `Google Summary account titles localize the Mac browser session label`() {
-        let account = Self.account(provider: "googledeveloper", organization: "Example", loginMethod: "Session du navigateur")
+        let account = Self.account(
+            provider: "googledeveloper",
+            organization: "Example",
+            loginMethod: "Session du navigateur")
         let title = SummaryCardResolver.accountTitle(
             account, anchorID: "fictional-anchor", preferences: SummaryPreferences(),
             accounts: [account], locale: Locale(identifier: "en"))
@@ -331,6 +334,11 @@ struct SummaryCardTests {
             accounts: [Self.account(windows: [Self.window(blocked: true)])],
             now: Self.now)
         #expect(blocked.state == .blocked && blocked.usedPercent == nil)
+        let weeklyBlocked = SyncRateWindow(
+            id: "primary", label: "Session", usedPercent: 0, usageKnown: false, windowMinutes: 300,
+            resetsAt: nil, resetDescription: nil, isBlockedByWeeklyLimit: true)
+        #expect(store.resolve(
+            configuration, accounts: [Self.account(windows: [weeklyBlocked])], now: Self.now).state == .blocked)
         let expired = store.resolve(
             configuration,
             accounts: [Self.account(windows: [Self.window(resetIn: -1)])],

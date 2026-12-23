@@ -341,11 +341,11 @@ struct CloudKitMergeTests {
                 sessionIsKnown != false && summary.sessionCostUSD != nil && scanIsIncomplete)
         }
 
-        /// Frozen projection of the iOS 2.2 reader path. That build ignored
-        /// `reportingPeriodSummary`; its legacy total-known flag was true when
-        /// any provider row had a 30-day amount, while missing rows raised an
-        /// incomplete-data warning. Today resolution still used producer day,
-        /// session knownness, and scan coverage metadata.
+        // Frozen projection of the iOS 2.2 reader path. That build ignored
+        // `reportingPeriodSummary`; its legacy total-known flag was true when
+        // any provider row had a 30-day amount, while missing rows raised an
+        // incomplete-data warning. Today resolution still used producer day,
+        // session knownness, and scan coverage metadata.
         func readLegacyPhone() throws -> LegacyIOS22Projection {
             let snapshots = try records.map(readAsLegacyPhone)
             let providers = snapshots.flatMap(\.providers)
@@ -1686,9 +1686,11 @@ struct CloudKitMergeTests {
         // The push extension formats quota alerts through the same rule.
         #expect(ProviderUsageSnapshot.currentProviderName(providerID: "cursor", providerName: "Cursor") == "Grok Build")
         // Only the legacy alias is renamed; current names and other providers pass through.
-        #expect(ProviderUsageSnapshot.currentProviderName(providerID: "cursor", providerName: "Cursorial") == "Cursorial")
+        #expect(ProviderUsageSnapshot
+            .currentProviderName(providerID: "cursor", providerName: "Cursorial") == "Cursorial")
         #expect(ProviderUsageSnapshot.currentProviderName(
-            providerID: "cursor", providerName: "Cursor (Cookie expired · Mock)") == "Grok Build (Cookie expired · Mock)")
+            providerID: "cursor", providerName: "Cursor (Cookie expired · Mock)") ==
+            "Grok Build (Cookie expired · Mock)")
         #expect(ProviderUsageSnapshot.currentProviderName(
             providerID: "moonshot", providerName: "Moonshot / Kimi Open Platform") == "Moonshot / Kimi Open Platform")
         #expect(ProviderUsageSnapshot.currentProviderName(providerID: "plugin.acme", providerName: "Acme") == "Acme")
@@ -1697,7 +1699,7 @@ struct CloudKitMergeTests {
 
     @Test
     func `merging raw device records drops a retired Antigravity email record`() throws {
-        // The widget merges CloudKit records without SnapshotCache; it must apply the same rule.
+        /// The widget merges CloudKit records without SnapshotCache; it must apply the same rule.
         func antigravity(_ email: String?, _ date: Date) -> ProviderUsageSnapshot {
             ProviderUsageSnapshot(
                 providerID: "antigravity", providerName: "Antigravity",
@@ -1739,7 +1741,10 @@ struct CloudKitMergeTests {
             [antigravity("user@example.com", self.olderDate), offline]).count == 2)
 
         // A pre-v0.87 unkeyed anonymous record is retired by the newer device-keyed record.
-        let upgraded = ProviderSnapshotMerger.withoutRetiredAntigravityRecords([antigravity(nil, self.olderDate), keyed])
+        let upgraded = ProviderSnapshotMerger.withoutRetiredAntigravityRecords([
+            antigravity(nil, self.olderDate),
+            keyed,
+        ])
         #expect(upgraded.map(\.accountRecordKey) == ["device-uuid-a"])
 
         // Mac mock data is neither retired nor able to retire a real record.
@@ -1765,10 +1770,16 @@ struct CloudKitMergeTests {
             monthlyUsedPercent: 40, monthlySpendUSD: nil, monthlyLimitUSD: nil,
             billingPeriodEndDate: nil, planTier: nil, updatedAt: self.olderDate)
         let merged = try #require(CloudSyncReader.mergeSnapshots([
-            self.makeSnapshot(deviceName: "Old Mac", deviceID: "old",
-                              providers: [grok(40, billing: copied, date: self.olderDate)], timestamp: self.olderDate),
-            self.makeSnapshot(deviceName: "New Mac", deviceID: "new",
-                              providers: [grok(45, billing: nil, date: self.newerDate)], timestamp: self.newerDate),
+            self.makeSnapshot(
+                deviceName: "Old Mac",
+                deviceID: "old",
+                providers: [grok(40, billing: copied, date: self.olderDate)],
+                timestamp: self.olderDate),
+            self.makeSnapshot(
+                deviceName: "New Mac",
+                deviceID: "new",
+                providers: [grok(45, billing: nil, date: self.newerDate)],
+                timestamp: self.newerDate),
         ]))
         #expect(merged.providers.first?.grokBilling == nil)
 
@@ -1781,10 +1792,16 @@ struct CloudKitMergeTests {
             accountEmail: "user@example.com", loginMethod: nil, statusMessage: nil, isError: false,
             lastUpdated: self.olderDate, grokBilling: monthly)
         let kept = try #require(CloudSyncReader.mergeSnapshots([
-            self.makeSnapshot(deviceName: "Old Mac", deviceID: "old",
-                              providers: [monthlyOnly], timestamp: self.olderDate),
-            self.makeSnapshot(deviceName: "New Mac", deviceID: "new",
-                              providers: [grok(45, billing: nil, date: self.newerDate)], timestamp: self.newerDate),
+            self.makeSnapshot(
+                deviceName: "Old Mac",
+                deviceID: "old",
+                providers: [monthlyOnly],
+                timestamp: self.olderDate),
+            self.makeSnapshot(
+                deviceName: "New Mac",
+                deviceID: "new",
+                providers: [grok(45, billing: nil, date: self.newerDate)],
+                timestamp: self.newerDate),
         ]))
         #expect(kept.providers.first?.grokBilling?.monthlyUsedPercent == 45)
     }
@@ -2039,15 +2056,15 @@ struct CloudKitMergeTests {
         #expect(cost.daily.first?.costIsKnown == false)
     }
 
-    @Test
-    func `OpenCode Go local cost history sums across Macs`() throws {
+    @Test(arguments: ["opencodego", "muse"])
+    func `OpenCode Go and Muse Code local cost history sums across Macs`(providerID: String) throws {
         let dayKey = "2026-08-22"
 
         func snapshot(deviceID: String, costUSD: Double) -> SyncedUsageSnapshot {
             self.makeSnapshot(deviceName: deviceID, deviceID: deviceID, providers: [
                 ProviderUsageSnapshot(
-                    providerID: "opencodego",
-                    providerName: "OpenCode Go",
+                    providerID: providerID,
+                    providerName: providerID,
                     primary: nil,
                     secondary: nil,
                     accountEmail: "user@example.com",

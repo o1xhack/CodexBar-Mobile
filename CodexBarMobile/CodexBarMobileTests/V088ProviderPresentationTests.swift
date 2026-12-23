@@ -85,6 +85,18 @@ struct V088ProviderPresentationTests {
             "Monthly allowance", fallback: "", providerID: "googleaiultra", locale: locale) == "每月額度")
     }
 
+    @Test func `Sakana billing modes and the Vercel reset day use the reader's language`() {
+        let locale = Locale(identifier: "zh-Hans")
+        #expect(ProviderDetailLocalization.localizedValue(
+            "Subscription, then pay-as-you-go", providerID: "sakana", locale: locale) == "先用订阅额度，再按量付费")
+        #expect(ProviderDetailLocalization.localizedValue(
+            "Jan 5", providerID: "vercel", rowLabel: "Monthly reset", sectionTitle: "Token Pass",
+            locale: locale) == "1月5日")
+        #expect(ProviderDetailLocalization.localizedValue(
+            "Unavailable", providerID: "vercel", rowLabel: "Monthly reset", sectionTitle: "Token Pass",
+            locale: Locale(identifier: "en")) == "Unavailable")
+    }
+
     @Test func `An absent weekly block decodes as unblocked and a present one survives a round trip`() throws {
         let window = SyncRateWindow(
             id: "antigravity-quota-summary-3p-5h", label: "Claude 5-hour", usedPercent: 40, usageKnown: false,
