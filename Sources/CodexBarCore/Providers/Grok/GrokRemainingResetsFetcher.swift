@@ -33,7 +33,7 @@ public struct GrokRateLimitResetCreditsSnapshot: Sendable, Equatable {
     }
 
     public func availableExpirations(at date: Date) -> [Date] {
-        self.expirations.filter { $0 > date }.sorted()
+        self.expirations.filter { $0 > date }
     }
 }
 
@@ -49,40 +49,14 @@ struct GrokRemainingResetsLookupResult: Sendable {
     var observedAt: Date?
 
     static let empty = GrokRemainingResetsLookupResult(tokens: [], snapshotTask: nil)
-
-    var supplementalUsageTask: Task<ProviderSupplementalUsageUpdate, Never>? {
-        guard let snapshotTask else { return nil }
-        return Task {
-            await .grokResetCredits(snapshotTask.value)
-        }
-    }
-
-    func resolved(
-        at now: Date,
-        requiresCompleteness: Bool) async -> GrokRemainingResetsResolution
-    {
-        if requiresCompleteness, let snapshotTask {
-            return await GrokRemainingResetsResolution(
-                snapshot: snapshotTask.value,
-                supplementalUsageTask: nil)
-        }
-        return GrokRemainingResetsResolution(
-            snapshot: GrokRemainingResetsFetcher.snapshot(tokens: self.tokens, now: now, observedAt: self.observedAt),
-            supplementalUsageTask: self.supplementalUsageTask)
-    }
-}
-
-struct GrokRemainingResetsResolution: Sendable {
-    let snapshot: GrokRateLimitResetCreditsSnapshot?
-    let supplementalUsageTask: Task<ProviderSupplementalUsageUpdate, Never>?
 }
 
 private final class GrokRemainingResetsCache: @unchecked Sendable {
     private struct Entry {
-        var tokens: [GrokRemainingReset]
-        var lastAttemptAt: Date?
+        let tokens: [GrokRemainingReset]
+        let lastAttemptAt: Date
         /// Fork (Research 077): time of the last successful lookup that produced `tokens`.
-        var observedAt: Date?
+        let observedAt: Date?
     }
 
     private let lock = NSLock()
@@ -94,25 +68,22 @@ private final class GrokRemainingResetsCache: @unchecked Sendable {
         now: Date,
         refreshInterval: TimeInterval,
         startRefresh: @Sendable ([GrokRemainingReset], Date?) -> Task<GrokRateLimitResetCreditsSnapshot?, Never>)
-        -> (
-            tokens: [GrokRemainingReset],
-            observedAt: Date?,
-            snapshotTask: Task<GrokRateLimitResetCreditsSnapshot?, Never>?)
+        -> GrokRemainingResetsLookupResult
     {
         self.lock.lock()
         defer { self.lock.unlock() }
 
-        let entry = self.entries[key] ?? Entry(tokens: [], lastAttemptAt: nil)
+        let entry = self.entries[key]
+        let tokens = entry?.tokens ?? []
         if let task = self.inFlight[key] {
-            return (entry.tokens, entry.observedAt, task)
+            return .init(tokens: tokens, snapshotTask: task, observedAt: entry?.observedAt)
         }
-        let isFresh = entry.lastAttemptAt.map { now.timeIntervalSince($0) < refreshInterval } ?? false
-        guard !isFresh else {
-            return (entry.tokens, entry.observedAt, nil)
+        if let entry, now.timeIntervalSince(entry.lastAttemptAt) < refreshInterval {
+            return .init(tokens: tokens, snapshotTask: nil, observedAt: entry.observedAt)
         }
-        let task = startRefresh(entry.tokens, entry.observedAt)
+        let task = startRefresh(tokens, entry?.observedAt)
         self.inFlight[key] = task
-        return (entry.tokens, entry.observedAt, task)
+        return .init(tokens: tokens, snapshotTask: task, observedAt: entry?.observedAt)
     }
 
     func finishRefresh(key: String, tokens: [GrokRemainingReset]?, attemptedAt: Date) {
@@ -154,30 +125,15 @@ enum GrokRemainingResetsFetcher {
     static func cachedLookupAndRefresh(
         credentials: GrokCredentials?,
         cookieHeader: String?,
-        now: Date = .init()) -> GrokRemainingResetsLookupResult
-    {
-        self.cachedLookupAndRefresh(
-            credentials: credentials,
-            cookieHeader: cookieHeader,
-            now: now,
-            refresh: { credentials, cookieHeader, now in
-                await Self.fetchResult(
-                    credentials: credentials,
-                    cookieHeader: cookieHeader,
-                    now: now)
-            })
-    }
-
-    static func cachedLookupAndRefresh(
-        credentials: GrokCredentials?,
-        cookieHeader: String?,
-        now: Date,
-        refresh: @escaping Refresh) -> GrokRemainingResetsLookupResult
+        now: Date = .init(),
+        refresh: @escaping Refresh = {
+            await Self.fetchResult(credentials: $0, cookieHeader: $1, now: $2)
+        }) -> GrokRemainingResetsLookupResult
     {
         guard let key = cacheKey(credentials: credentials, cookieHeader: cookieHeader) else {
             return .empty
         }
-        let state = Self.cache.lookup(
+        return Self.cache.lookup(
             key: key,
             now: now,
             refreshInterval: Self.cacheRefreshInterval,
@@ -192,15 +148,9 @@ enum GrokRemainingResetsFetcher {
                     }
                     // Fork (Research 077): a completed lookup is authoritative even when it lists no token, so the
                     // iPhone calendar can remove a reset that was used early. Presentations hide an empty inventory.
-                    return GrokRateLimitResetCreditsSnapshot(
-                        expirations: Self.availableTokens(tokens, now: now).map(\.expiresAt),
-                        updatedAt: now)
+                    return Self.snapshot(tokens: tokens, now: now, observedAt: now)
                 }
             })
-        return GrokRemainingResetsLookupResult(
-            tokens: state.tokens,
-            snapshotTask: state.snapshotTask,
-            observedAt: state.observedAt)
     }
 
     static func resetCacheForTesting() {
@@ -267,29 +217,20 @@ enum GrokRemainingResetsFetcher {
     }
 
     static func detailSections(tokens: [GrokRemainingReset], now: Date) -> [ProviderDetailSection] {
-        self.detailSections(
-            expirations: self.availableTokens(tokens, now: now).map(\.expiresAt),
-            now: now)
+        self.detailSections(snapshot: self.snapshot(tokens: tokens, now: now), now: now)
     }
 
     static func detailSections(
         snapshot: GrokRateLimitResetCreditsSnapshot?,
         now: Date) -> [ProviderDetailSection]
     {
-        self.detailSections(
-            expirations: snapshot?.availableExpirations(at: now) ?? [],
-            now: now)
-    }
-
-    private static func detailSections(expirations: [Date], now: Date) -> [ProviderDetailSection] {
-        guard let next = expirations.first else { return [] }
-        let value = expirations.count == 1 ? "1 available" : "\(expirations.count) available"
+        guard let expirations = snapshot?.availableExpirations(at: now), let next = expirations.first else { return [] }
         return [
             .makeSection(
                 rows: [
                     .makeRow(
                         label: GrokRateLimitResetCreditsSnapshot.detailLabel,
-                        value: value,
+                        value: "\(expirations.count) available",
                         secondaryValue: "Expires \(UsageFormatter.resetDescription(from: next, now: now))"),
                 ]),
         ]
@@ -303,42 +244,29 @@ enum GrokRemainingResetsFetcher {
         now: Date,
         observedAt: Date? = nil) -> GrokRateLimitResetCreditsSnapshot?
     {
-        let available = self.availableTokens(tokens, now: now)
-        // A cached successful read stays a confirmed inventory even when it lists nothing.
+        let available = tokens.compactMap { !$0.tokenID.isEmpty && $0.expiresAt > now ? $0.expiresAt : nil }
+        // A successful read stays a confirmed inventory even when it lists nothing.
         guard !available.isEmpty || observedAt != nil else { return nil }
-        return GrokRateLimitResetCreditsSnapshot(
-            expirations: available.map(\.expiresAt),
-            updatedAt: min(observedAt ?? now, now))
+        return GrokRateLimitResetCreditsSnapshot(expirations: available, updatedAt: min(observedAt ?? now, now))
     }
 
     static func parseTokens(_ data: Data, now: Date = .init()) throws -> [GrokRemainingReset] {
-        var payloads = GrokWebBillingFetcher.grpcWebDataFrames(from: data)
-        if payloads.isEmpty, GrokWebBillingFetcher.looksLikeProtobufPayload(data) {
-            payloads = [data]
-        }
+        let payloads = GrokWebBillingFetcher.protobufPayloads(from: data)
         guard !payloads.isEmpty else { throw GrokWebBillingError.parseFailed }
         try GrokWebBillingFetcher.validateGRPCWebTrailers(data)
 
         var tokens: [GrokRemainingReset] = []
-        for payload in payloads {
-            guard !payload.isEmpty else { continue }
-            guard let parsed = Self.parseMessage(payload, now: now), parsed.containsTokenRecord else {
-                throw GrokWebBillingError.parseFailed
+        for payload in payloads where !payload.isEmpty {
+            guard let fields = GrokProtobufField.fields(in: Array(payload))
+            else { throw GrokWebBillingError.parseFailed }
+            let records = fields.compactMap { $0.number == 10 ? $0.message : nil }
+            guard !records.isEmpty else { throw GrokWebBillingError.parseFailed }
+            for record in records {
+                guard let token = Self.parseToken(record) else { throw GrokWebBillingError.parseFailed }
+                if token.expiresAt > now { tokens.append(token) }
             }
-            tokens.append(contentsOf: parsed.tokens)
         }
-        return tokens
-            .filter { $0.expiresAt > now && !$0.tokenID.isEmpty }
-            .sorted { $0.expiresAt < $1.expiresAt }
-    }
-
-    private static func availableTokens(
-        _ tokens: [GrokRemainingReset],
-        now: Date) -> [GrokRemainingReset]
-    {
-        tokens
-            .filter { $0.expiresAt > now && !$0.tokenID.isEmpty }
-            .sorted { $0.expiresAt < $1.expiresAt }
+        return tokens.sorted { $0.expiresAt < $1.expiresAt }
     }
 
     private static func fetchOnce(
@@ -348,10 +276,8 @@ enum GrokRemainingResetsFetcher {
         transport: any ProviderHTTPTransport,
         endpoint: URL) async throws -> [GrokRemainingReset]
     {
-        var request = URLRequest(url: endpoint)
+        var request = GrokWebBillingFetcher.grpcRequest(endpoint: endpoint, timeout: Self.requestTimeoutSeconds)
         request.httpShouldHandleCookies = false
-        request.httpMethod = "POST"
-        request.timeoutInterval = Self.requestTimeoutSeconds
         request.httpBody = Data([0x00, 0x00, 0x00, 0x00, 0x00])
         if let authorizationHeader {
             request.setValue(authorizationHeader, forHTTPHeaderField: "Authorization")
@@ -359,73 +285,30 @@ enum GrokRemainingResetsFetcher {
         if let cookieHeader, !cookieHeader.isEmpty {
             request.setValue(cookieHeader, forHTTPHeaderField: "Cookie")
         }
-        request.setValue("https://grok.com", forHTTPHeaderField: "Origin")
-        request.setValue("https://grok.com/?_s=usage", forHTTPHeaderField: "Referer")
-        request.setValue("*/*", forHTTPHeaderField: "Accept")
-        request.setValue("application/grpc-web+proto", forHTTPHeaderField: "Content-Type")
-        request.setValue("1", forHTTPHeaderField: "x-grpc-web")
-        request.setValue("connect-es/2.1.1", forHTTPHeaderField: "x-user-agent")
-        request.setValue("CodexBar", forHTTPHeaderField: "User-Agent")
-
-        let response: ProviderHTTPResponse
-        do {
-            response = try await transport.response(for: request)
-        } catch let error as URLError where error.code == .badServerResponse {
-            throw GrokWebBillingError.invalidResponse
-        }
-        guard response.statusCode == 200 else {
-            let body = String(data: response.data.prefix(400), encoding: .utf8) ?? ""
-            throw GrokWebBillingError.requestFailed(response.statusCode, body)
-        }
-        try GrokWebBillingFetcher.validateGRPCStatusFields(
-            GrokWebBillingFetcher.grpcHeaderFields(from: response.response.allHeaderFields))
-        return try Self.parseTokens(response.data, now: now)
+        let data = try await GrokWebBillingFetcher.grpcResponse(for: request, transport: transport)
+        return try Self.parseTokens(data, now: now)
     }
 
-    private struct ParsedMessage {
-        let tokens: [GrokRemainingReset]
-        let containsTokenRecord: Bool
-    }
-
-    private struct ParsedToken {
-        let token: GrokRemainingReset?
-    }
-
-    private static func parseMessage(_ data: Data, now: Date) -> ParsedMessage? {
-        guard let fields = GrokProtobufField.fields(in: Array(data)) else { return nil }
-        var tokens: [GrokRemainingReset] = []
-        var containsTokenRecord = false
-        for field in fields where field.number == 10 {
-            guard let message = field.message else { continue }
-            containsTokenRecord = true
-            guard let parsed = Self.parseToken(Data(message), now: now) else { return nil }
-            if let token = parsed.token { tokens.append(token) }
-        }
-        return ParsedMessage(tokens: tokens, containsTokenRecord: containsTokenRecord)
-    }
-
-    private static func parseToken(_ data: Data, now: Date) -> ParsedToken? {
-        guard let fields = GrokProtobufField.fields(in: Array(data)) else { return nil }
+    private static func parseToken(_ bytes: [UInt8]) -> GrokRemainingReset? {
+        guard let fields = GrokProtobufField.fields(in: bytes) else { return nil }
         var tokenID = ""
         var grantedAt: Date?
         var expiresAt: Date?
         for field in fields {
             guard let message = field.message else { continue }
-            let payload = Data(message)
             switch field.number {
-            case 10: tokenID = String(data: payload, encoding: .utf8) ?? ""
-            case 20: grantedAt = Self.timestamp(from: payload)
-            case 30: expiresAt = Self.timestamp(from: payload)
+            case 10: tokenID = String(bytes: message, encoding: .utf8) ?? ""
+            case 20: grantedAt = Self.timestamp(from: message)
+            case 30: expiresAt = Self.timestamp(from: message)
             default: break
             }
         }
         guard !tokenID.isEmpty, let expiresAt else { return nil }
-        guard expiresAt > now else { return ParsedToken(token: nil) }
-        return ParsedToken(token: GrokRemainingReset(tokenID: tokenID, grantedAt: grantedAt, expiresAt: expiresAt))
+        return GrokRemainingReset(tokenID: tokenID, grantedAt: grantedAt, expiresAt: expiresAt)
     }
 
-    private static func timestamp(from data: Data) -> Date? {
-        guard let fields = GrokProtobufField.fields(in: Array(data)),
+    private static func timestamp(from bytes: [UInt8]) -> Date? {
+        guard let fields = GrokProtobufField.fields(in: bytes),
               let seconds = fields.first(where: {
                   $0.number == 1 && $0.varint.map { (1_700_000_000...2_100_000_000).contains($0) } == true
               })?.varint else { return nil }

@@ -2,26 +2,6 @@ import CodexBarCore
 import Foundation
 
 extension SettingsStore {
-    var macFleetSyncEnabled: Bool {
-        get { self.defaultsState.macFleetSyncEnabled }
-        set { self.setDefault(\.macFleetSyncEnabled, newValue, key: "macFleetSyncEnabled") }
-    }
-
-    var macFleetSyncIncludeSecrets: Bool {
-        get { self.defaultsState.macFleetSyncIncludeSecrets }
-        set { self.setDefault(\.macFleetSyncIncludeSecrets, newValue, key: "macFleetSyncIncludeSecrets") }
-    }
-
-    var macFleetSyncSnapshotsEnabled: Bool {
-        get { self.defaultsState.macFleetSyncSnapshotsEnabled }
-        set { self.setDefault(\.macFleetSyncSnapshotsEnabled, newValue, key: "macFleetSyncSnapshotsEnabled") }
-    }
-
-    var macFleetSyncShowFleetAccounts: Bool {
-        get { self.defaultsState.macFleetSyncShowFleetAccounts }
-        set { self.setDefault(\.macFleetSyncShowFleetAccounts, newValue, key: "macFleetSyncShowFleetAccounts") }
-    }
-
     var macFleetSyncDeviceID: String {
         get { self.defaultsState.macFleetSyncDeviceID }
         set { self.setDefault(\.macFleetSyncDeviceID, newValue, key: "com.codexbar.sync.deviceID") }

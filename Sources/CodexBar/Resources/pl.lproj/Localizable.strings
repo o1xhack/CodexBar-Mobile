@@ -161,6 +161,11 @@
 "Gateway region" = "Region bramy";
 "Gemini CLI not found" = "Nie znaleziono Gemini CLI";
 "General" = "Ogólne";
+
+"Network proxy" = "Serwer proxy sieci";
+"Proxy (optional)" = "Proxy (opcjonalnie)";
+"Leave empty to use the system proxy. Restart CodexBar to apply changes." = "Pozostaw puste, aby używać systemowego proxy. Uruchom ponownie CodexBar, aby zastosować zmiany.";
+"HTTP, HTTPS or SOCKS5 host:port. No proxy authentication. Remote requests fail if the proxy is unavailable. Localhost, loopback, link-local and .local destinations connect directly." = "HTTP, HTTPS lub SOCKS5 host:port. Bez uwierzytelniania proxy. Żądania zdalne kończą się błędem, gdy proxy jest niedostępne. Adresy localhost, loopback, link-local i .local łączą się bezpośrednio.";
 "GitHub" = "GitHub";
 "GitHub Copilot Login" = "Logowanie GitHub Copilot";
 "GitHub Login" = "Logowanie GitHub";
@@ -278,6 +283,9 @@
 "Updates unavailable in this build." = "Aktualizacje niedostępne w tej wersji.";
 "Usage" = "Zużycie";
 "Usage breakdown" = "Podział użycia";
+"Muse CLI" = "Muse CLI";
+"OAuth" = "OAuth";
+"To request direct access, choose OAuth and click Refresh." = "Aby poprosić o bezpośredni dostęp, wybierz OAuth i kliknij Odśwież.";
 "Usage source" = "Źródło użycia";
 "Use Account" = "Użyj konta";
 "Use international or China mainland console gateways for quota fetches." = "Używaj międzynarodowych lub chińskich bram konsoli do pobierania limitów.";
@@ -364,6 +372,7 @@
 "cost_comparison_periods_title" = "Pokaż krótsze okresy porównawcze";
 "cost_comparison_periods_subtitle" = "Dodaj sumy z 7, 30 i 90 dni, gdy mieszczą się w wybranym zakresie historii. Sumy te wykorzystują to samo skanowanie lokalne.";
 "cost_auto_refresh_info" = "Auto-odświeżanie: interwał globalny (minimum 5 min) · Limit czasu: 10 min";
+"claude_cli_refresh_caption" = "Odświeżanie w tle może korzystać z poprzednich odczytów CLI przez maksymalnie 15 minut, nawet przy krótszym interwale. Kliknij Odśwież, aby sprawdzić teraz.";
 "refresh_interval_title" = "Częstotliwość odświeżania";
 "manual_refresh_hint" = "Auto-odświeżanie jest wyłączone; użyj polecenia Odśwież w menu.";
 "refresh_on_open_title" = "Odśwież po otwarciu menu";
@@ -619,9 +628,11 @@
 "openai_cookies_caption" = "Logi importu ciasteczek + zrzutu WebKit z ostatniej próby odczytu ciasteczek OpenAI.";
 "no_log_yet" = "Brak logu. Zaktualizuj ciasteczka OpenAI w Dostawcy → Codex, aby uruchomić import.";
 "section_caches" = "Pamięci podręczne";
-"caches_caption" = "Wyczyść zapisane wyniki skanowania kosztów lub pamięci podręczne plików cookie przeglądarki.";
+"caches_caption" = "Wyczyść lokalną historię kosztów lub pliki cookie przeglądarki zapisane w pamięci podręcznej.";
 "clear_cookie_cache" = "Wyczyść pamięć podręczną cookie";
-"clear_cost_cache" = "Wyczyść pamięć podręczną kosztów";
+"clear_cost_cache" = "Wyczyść historię kosztów";
+"clear_cost_cache_confirmation" = "Wyczyścić historię kosztów wszystkich kont?";
+"clear_cost_cache_warning" = "Nie będzie można odzyskać danych o kosztach skompresowanych sesji Codex.";
 "section_notifications" = "Powiadomienia";
 "notifications_caption" = "Wyzwala testowe powiadomienia dla 5-godzinnego okna sesji (wyczerpanie/przywrócenie).";
 "post_depleted" = "Wyślij wyczerpanie";
@@ -717,7 +728,7 @@
 "Image Generation" = "Generowanie obrazów";
 "No local data found" = "Nie znaleziono danych lokalnych";
 "Credits unavailable; keep Codex running to refresh." = "Kredyty są niedostępne; pozostaw Codex uruchomiony, aby je odświeżyć.";
-"No available fetch strategy for minimax." = "Brak dostępnej strategii pobierania dla minimax.";
+"Check the usage source and sign-in details for %@." = "Sprawdź źródło danych o użyciu i dane logowania do %@.";
 "No OpenCode session cookies found in browsers." = "Nie znaleziono w przeglądarkach plików cookie sesji OpenCode.";
 "Today" = "Dziś";
 "Today tokens" = "Dzisiejsze tokeny";
@@ -942,6 +953,9 @@
 "Access key ID" = "Identyfikator klucza dostępu";
 "Add Account" = "Dodaj konto";
 "Adding Account…" = "Dodawanie konta…";
+"Weekly limit reached" = "Osiągnięto limit tygodniowy";
+"antigravity_cli_install" = "Zainstaluj lub zaktualizuj CLI Antigravity do wersji agy v1.5.22 lub nowszej.";
+"antigravity_cli_run_command" = "Uruchom %@ w terminalu, a następnie odśwież dane w CodexBar.";
 "Antigravity login failed" = "Logowanie do Antigravity nie powiodło się";
 "Antigravity login timed out" = "Przekroczono limit czasu logowania do Antigravity";
 "Auth source" = "Źródło uwierzytelniania";
@@ -2071,6 +2085,7 @@
 "Current" = "Aktualny";
 "Refill" = "Uzupełnij";
 "Monthly credits" = "Miesięcznie Kredyty";
+"No cap" = "Bez limitu";
 "Nous Portal cost summary is not available." = "Podsumowanie kosztów portalu Nous nie jest dostępne.";
 "Rolling" = "Toczenie";
 "Voices" = "Głosy";
@@ -2118,6 +2133,7 @@
 "Five-hour quota" = "Pięciogodzinny Limit";
 "Weekly tokens" = "Co tydzień tokeny";
 "Synthetic cost summary is not supported." = "Podsumowanie kosztów Synthetic nie jest obsługiwane.";
+"Unlimited" = "Bez limitu";
 "Add-on credits" = "Dodatek Kredyty";
 "Store multiple Replicate Cookie headers." = "Przechowuj wiele nagłówków Replicate Cookie.";
 "Fuel Pack" = "Pakiet paliwowy";
@@ -2242,7 +2258,7 @@
 
 "Add folder…" = "Dodaj folder…";
 "Additional Gemini profile homes" = "Dodatkowe katalogi domowe profili Gemini";
-"Optional. Select each profile's .gemini folder to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "Opcjonalnie. Wybierz folder .gemini dla każdego profilu, aby połączyć lokalną historię tokenów i kosztów. Główny katalog domowy jest zawsze uwzględniony. Nie ma to wpływu na logowanie ani limity.";
+"Optional. Select each profile's Gemini folder (usually .gemini; for T3 Code, the profile folder containing antigravity-acp) to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "Opcjonalnie. Wybierz folder Gemini dla każdego profilu (zwykle .gemini; w przypadku T3 Code folder profilu zawierający antigravity-acp), aby połączyć lokalną historię tokenów i kosztów. Główny katalog domowy jest zawsze uwzględniony. Nie ma to wpływu na logowanie ani limity.";
 
 /* Selected browser profile */
 "Browser profile" = "Profil przeglądarki";
@@ -2668,6 +2684,11 @@
 "Tripo is rate limiting requests. Try again later." = "Tripo ogranicza częstotliwość żądań. Spróbuj ponownie później.";
 "Tripo request failed. Try refreshing later." = "Żądanie Tripo nie powiodło się. Spróbuj odświeżyć później.";
 "Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo zwrócił nierozpoznaną odpowiedź. Zaktualizuj CodexBar i spróbuj ponownie.";
+"Meshy" = "Meshy";
+"Show Meshy usage" = "Pokaż użycie Meshy";
+"Meshy is rate limiting requests. Try again later." = "Meshy ogranicza częstotliwość żądań. Spróbuj ponownie później.";
+"Meshy request failed. Try refreshing later." = "Żądanie Meshy nie powiodło się. Spróbuj odświeżyć później.";
+"Meshy returned an unrecognized response. Update CodexBar and try again." = "Meshy zwrócił nierozpoznaną odpowiedź. Zaktualizuj CodexBar i spróbuj ponownie.";
 
 /* Provider setup guidance. */
 "Authorize GitHub's device code to save a Copilot token account." = "Zatwierdź kod urządzenia GitHub, aby zapisać konto z tokenem Copilot.";
@@ -2713,6 +2734,7 @@
 "TrustedRouter request failed. Try refreshing later." = "Żądanie TrustedRouter nie powiodło się. Spróbuj odświeżyć później.";
 "TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter zwrócił nierozpoznaną odpowiedź. Zaktualizuj CodexBar i spróbuj ponownie.";
 "MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo zwrócił nierozpoznaną odpowiedź. Zaktualizuj CodexBar i spróbuj ponownie.";
+"International" = "Międzynarodowy";
 "China mainland" = "Chiny kontynentalne";
 "Singapore" = "Singapur";
 "MiMo is rate limiting requests. Try again later." = "MiMo ogranicza częstotliwość żądań. Spróbuj ponownie później.";
@@ -2746,6 +2768,16 @@
 "Morse is rate limiting requests. Try again later." = "Morse ogranicza częstotliwość żądań. Spróbuj ponownie później.";
 "Morse request failed. Try refreshing later." = "Żądanie Morse nie powiodło się. Spróbuj odświeżyć później.";
 "Morse returned an unrecognized response. Update CodexBar and try again." = "Morse zwrócił nierozpoznaną odpowiedź. Zaktualizuj CodexBar i spróbuj ponownie.";
+"Higgsfield" = "Higgsfield";
+"Show Higgsfield usage" = "Pokaż użycie Higgsfield";
+"Run higgsfield auth login and select a workspace with higgsfield workspace set <id>." = "Uruchom higgsfield auth login i wybierz obszar roboczy za pomocą polecenia higgsfield workspace set <id>.";
+"Higgsfield is rate limiting requests. Try again later." = "Higgsfield ogranicza częstotliwość żądań. Spróbuj ponownie później.";
+"Higgsfield request failed. Try refreshing later." = "Żądanie Higgsfield nie powiodło się. Spróbuj odświeżyć później.";
+"Higgsfield returned an unrecognized response. Update CodexBar and try again." = "Higgsfield zwrócił nierozpoznaną odpowiedź. Zaktualizuj CodexBar i spróbuj ponownie.";
+"Google AI Ultra" = "Google AI Ultra";
+"Show Google AI Ultra usage" = "Pokaż użycie Google AI Ultra";
+"Monthly allowance" = "Limit miesięczny";
+"Google AI Ultra cost summary is not available." = "Podsumowanie kosztów Google AI Ultra jest niedostępne.";
 "cache_savings_title" = "Oszczędność pamięci podręcznej według cennika API";
 "cache_savings_help" = "Szacunek dla tych samych promptów rozliczanych jako zwykłe wejście według cennika API, niezależnie od abonamentu. Nieznany czas zapisu oznacza stawkę godzinną. Żądania bez ceny lub bez ceny API są pomijane.";
 "cache_savings_ratio" = "Oszczędność / koszt API tych samych żądań: %@×.";
@@ -2760,6 +2792,8 @@
 "Weekly reset" = "Reset tygodniowy";
 "G W" = "G T";
 "C/G W" = "C/G T";
+"G 5h" = "G 5godz";
+"C/G 5h" = "C/G 5godz";
 "Gemini weekly" = "Gemini tygodniowo";
 "Claude/GPT weekly" = "Claude/GPT tygodniowo";
 "Gemini 5-hour" = "Gemini — 5 godzin";

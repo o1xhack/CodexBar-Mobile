@@ -7,7 +7,7 @@ read_when:
 
 # Provider plugin conversion matrix
 
-This matrix evaluates 69 providers in the current capability audit against the prototype documented in
+This matrix evaluates 70 providers in the current capability audit against the prototype documented in
 [`plugin-prototype.md`](plugin-prototype.md). Each provider has one primary blocker. This pass re-audits the remaining convertible and cookie rows;
 other legacy classifications still need their own parity audit.
 
@@ -17,8 +17,8 @@ script. Settings-derived origins include the private-network HTTP policy for LLM
 
 `converted` means the bundled conversion is present behind `CODEXBAR_JS_PROVIDERS=1`. `cut-over` means the script is
 authoritative on its supported engines; each row states whether a Linux native core remains. Totals count only the
-69 audit rows below, excluding the separately listed plugin-first additions. The registry now contains 116 providers:
-69 audit rows, 38 additional plugin-first rows, and 9 providers not yet classified in this matrix (CodeRabbit,
+70 audit rows below, excluding the separately listed plugin-first additions. The registry now contains 119 providers:
+70 audit rows, 40 additional plugin-first rows, and 9 providers not yet classified in this matrix (CodeRabbit,
 Hugging Face, IBM Bob, Muse, Nous, Pi, Replicate, TypeSafe, and v0).
 
 `needs-cookie-import` now means **additional cookie/session capability**, not absence of cookie import. The current
@@ -54,12 +54,12 @@ Abacus, Muse, LongCat, Replicate, and TypeSafe unchanged.
 | `convertible-now` | 0 |
 | `needs-cookie-import` | 4 |
 | `needs-files/subprocess/oauth-broker` | 20 |
-| `needs-pty/webview/native` | 8 |
+| `needs-pty/webview/native` | 9 |
 | `needs-host-extension` | 4 |
-| **Audit total** | **69** |
-| Additional plugin-first providers | 38 |
+| **Audit total** | **70** |
+| Additional plugin-first providers | 40 |
 | Registered providers not yet classified here | 9 |
-| **Registry total** | **116** |
+| **Registry total** | **119** |
 
 ## Matrix
 
@@ -79,6 +79,7 @@ Abacus, Muse, LongCat, Replicate, and TypeSafe unchanged.
 | qwencloud | `needs-host-extension` | Team only | `qwencloud-team.ts` fetches Team credits with form POST and an opaque dashboard session supplied by native cookie selection. Individual remains native: its cookie-derived CSRF/cna payload and paired-host auth parity still need a separate conversion audit. |
 | factory | `needs-files/subprocess/oauth-broker` | No | The canonical fallback recovers WorkOS tokens from browser localStorage and persists sessions; cookie headers cover only part of auth. |
 | gemini | `needs-files/subprocess/oauth-broker` | Web only | The opt-in Gemini app source uses `gemini-web` on both engines with opaque, nonpersistent cookie sessions. CLI credentials, Google OAuth refresh, and its curl fallback remain native. |
+| googleaiultra | `needs-pty/webview/native` | No | The signed-in Hermes Agent CLI supplies the monthly allowance through its usage subprocess. |
 | antigravity | `needs-pty/webview/native` | No | Documented agy usage subprocess, local statusLine/offline files, and native SQLite cost history remain native; OAuth, internal RPC, and persistent PTY transports are retired. |
 | copilot | `needs-files/subprocess/oauth-broker` | No | Full parity includes stored token discovery and interactive device authorization with form-encoded POST; billing cookies alone are insufficient. |
 | devin | `needs-files/subprocess/oauth-broker` | No | Full auth discovery reads Chromium localStorage and organization state; manual bearer alone is partial. |
@@ -104,7 +105,7 @@ Abacus, Muse, LongCat, Replicate, and TypeSafe unchanged.
 | perplexity | `cut-over` | Yes | Both engines use the bundled script for candidate retries, bare-token cookie names, chunk assembly, environment fallback, and recurring/bonus/purchased credit windows. Native fetching and projection are deleted. |
 | mimo | `needs-files/subprocess/oauth-broker` | No | The Token Plan API source is bundled `mimo.ts` on both engines. The console/local pipeline still includes browser sessions and a file-based fallback; cookies alone cannot preserve that path. |
 | doubao | `needs-files/subprocess/oauth-broker` | No | Full parity needs a CLI subprocess or Volcengine HMAC signing and POST-based plan calls. |
-| sakana | `cut-over` | Yes | Both engines use the bundled billing/PAYG parser and generic details. The host runs concurrent GETs with a shared 200 ms collection budget, a five-second optional request limit, and cancellation of unfinished work. The native fetcher and snapshot twin are deleted. |
+| sakana | `cut-over` | Yes | Both engines use `sakana-api.js` for Sakana Code quotas with a configured API key and `sakana.js` for Web billing/PAYG. The host runs concurrent GETs with a shared 200 ms collection budget, a five-second optional request limit, and cancellation of unfinished work. The native fetcher and snapshot twin are deleted. |
 | abacus | `cut-over` | Yes | Both engines use the bundled plugin for required credits GET plus optional billing POST, calendar-month pacing, and Chrome-first session fallback. Each credits request uses the configured timeout; at most five candidates share a refresh budget of timeout × 5 plus the billing budget, capped at 90 seconds. Native fetching and snapshot projection are deleted; the session-validating importer remains. |
 | mistral | `needs-cookie-import` | No | CSRF extraction and dependent GETs fit scripts, but auth rejection iterates alternate browser profiles and preserves session selection. |
 | deepseek | `needs-files/subprocess/oauth-broker` | No | Platform auth/profile selection reads Chromium localStorage, and the result has a bespoke history model. |
@@ -181,5 +182,7 @@ Abacus, Muse, LongCat, Replicate, and TypeSafe unchanged.
 | googledeveloper | `cut-over` | QuickJS + JavaScriptCore | Opaque Google session cookies, a benefits-page token, and one batchexecute form POST per signed-in account for the current monthly grant on both engines. |
 | trustedrouter | `cut-over` | QuickJS + JavaScriptCore | Fixed-origin bearer GET of the current key's microdollar limit and spend, without inferred quotas or reset dates, on both engines. |
 | morse | `cut-over` | QuickJS + JavaScriptCore | Fixed-origin bearer GET of the current key's micro-dollar balance or spend limit, without inferred quotas, on both engines. |
+| meshy | `cut-over` | QuickJS + JavaScriptCore | Fixed-origin bearer GET for spendable credits, without inferred quotas or dollar conversions, on both engines. |
+| higgsfield | `cut-over` | QuickJS + JavaScriptCore | One bearer GET for the selected workspace on both engines. Swift reads the existing CLI session and leaves renewal to Higgsfield. |
 
 <!-- End generated provider additions -->

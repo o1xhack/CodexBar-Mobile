@@ -87,9 +87,13 @@ public enum GrokProviderDescriptor {
             tokenCost: ProviderTokenCostConfig(
                 supportsTokenCost: true,
                 noDataMessage: {
-                    "Grok token totals come from local ~/.grok/sessions logs. "
-                        + "Subscription credits are not converted to dollars."
-                }),
+                    "No readable usage found in local Grok CLI sessions."
+                },
+                menuHintLines: [.estimate],
+                supportsTokenSnapshot: true,
+                estimateDisclaimer: "API-equivalent estimate · billing may differ",
+                chartEstimateDisclaimer: .estimate,
+                presentation: .costWhenAvailable),
             pace: ProviderPaceCapability(
                 resetWindowPace: .custom { window, now in
                     guard Self.primaryLabel(window: window, now: now) == "Weekly",
@@ -110,7 +114,8 @@ public enum GrokProviderDescriptor {
                         showsTertiary: metadata.supportsOpus)
                 },
                 iconDecorations: [.grok],
-                menuBarBalanceUsesPrepaidCost: true),
+                menuBarBalanceUsesPrepaidCost: true,
+                menuCard: ProviderMenuCardPresentation(supportsInlineTokenCostDashboard: true)),
             fetchPlan: ProviderFetchPlan(
                 sourceModes: [.auto, .cli, .oauth, .web],
                 pipeline: ProviderFetchPipeline(
@@ -119,12 +124,18 @@ public enum GrokProviderDescriptor {
             cli: ProviderCLIConfig(
                 name: "grok",
                 versionDetector: { _ in GrokStatusProbe.detectVersion() },
+                supportsCostCommand: true,
                 browserSupportExemption: { _, _, _ in true }))
     }
 
     static func resolveFallbackError(_ previous: Error?, _ error: Error) -> Error {
-        // A last-resort CLI retry must not replace the existing sign-in or billing diagnostic.
-        error is GrokRPCError ? previous ?? error : error
+        // The CLI can explain a missing login, but must not hide a more specific billing failure.
+        if case GrokRPCError.modelEndpoint = error, let previous,
+           case GrokWebBillingError.missingCredentials = previous
+        {
+            return error
+        }
+        return error is GrokRPCError ? previous ?? error : error
     }
 
     private static func resolveStrategies(context: ProviderFetchContext) async
@@ -189,6 +200,35 @@ public enum GrokProviderDescriptor {
     }
 }
 
+extension GrokRemainingResetsLookupResult {
+    fileprivate func makeResult(
+        for strategy: some ProviderFetchStrategy,
+        snapshot: GrokUsageSnapshot,
+        sourceLabel: String,
+        context: ProviderFetchContext) async -> ProviderFetchResult
+    {
+        let usage = snapshot.toUsageSnapshot()
+        let credits: GrokRateLimitResetCreditsSnapshot?
+        let supplemental: Task<ProviderSupplementalUsageUpdate, Never>?
+        if context.requiresOptionalUsageCompleteness, let snapshotTask {
+            credits = await snapshotTask.value
+            supplemental = nil
+        } else {
+            credits = GrokRemainingResetsFetcher.snapshot(
+                tokens: self.tokens, now: snapshot.updatedAt, observedAt: self.observedAt)
+            supplemental = self.snapshotTask.map { task in
+                Task { await .grokResetCredits(task.value) }
+            }
+        }
+        return strategy.makeResult(
+            usage: GrokProviderDescriptor.withResetCreditDetails(
+                usage: usage, resetCredits: credits, now: snapshot.updatedAt),
+            sourceLabel: sourceLabel,
+            supplementalUsageTask: supplemental,
+            diagnostic: snapshot.diagnostic)
+    }
+}
+
 struct GrokCLIFetchStrategy: ProviderFetchStrategy {
     let isRecovery: Bool
     var id: String {
@@ -224,29 +264,14 @@ struct GrokCLIFetchStrategy: ProviderFetchStrategy {
         context: ProviderFetchContext,
         resetLookup: GrokRemainingResetsLookupResult) async -> ProviderFetchResult
     {
-        let usage = snapshot.toUsageSnapshot()
-        let resetResolution = await resetLookup.resolved(
-            at: snapshot.updatedAt,
-            requiresCompleteness: context.requiresOptionalUsageCompleteness)
-        return self.makeResult(
-            usage: GrokProviderDescriptor.withResetCreditDetails(
-                usage: usage,
-                resetCredits: resetResolution.snapshot,
-                now: snapshot.updatedAt),
-            sourceLabel: "grok-cli",
-            supplementalUsageTask: resetResolution.supplementalUsageTask,
-            diagnostic: snapshot.diagnostic)
+        await resetLookup.makeResult(for: self, snapshot: snapshot, sourceLabel: "grok-cli", context: context)
     }
 
     static func remainingResetLookup(
         snapshot: GrokUsageSnapshot,
         includeOptionalUsage: Bool,
-        lookup: GrokRemainingResetsLookup = { credentials, cookieHeader, now in
-            GrokRemainingResetsFetcher.cachedLookupAndRefresh(
-                credentials: credentials,
-                cookieHeader: cookieHeader,
-                now: now)
-        }) -> GrokRemainingResetsLookupResult
+        lookup: GrokRemainingResetsLookup = GrokWebFetchStrategy.defaultRemainingResetsLookup)
+        -> GrokRemainingResetsLookupResult
     {
         guard includeOptionalUsage else { return .empty }
         return lookup(snapshot.credentials, nil, snapshot.updatedAt)
@@ -324,23 +349,12 @@ struct GrokOAuthFetchStrategy: ProviderFetchStrategy {
     }
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
-        try await self.webStrategy.fetch(context) { capturedCredentials in
+        let fetchBilling: GrokWebFetchStrategy.WebBillingFetch = { capturedCredentials in
             let credentials = try capturedCredentials.get()
             guard !credentials.isExpired else {
                 throw GrokWebBillingError.missingCredentials
             }
-            switch self.mode {
-            case .grpc:
-                let snapshot = try await self.grpcBilling(credentials)
-                return GrokWebBillingResult(
-                    snapshot: snapshot,
-                    sourceLabel: "grok-web",
-                    authContext: .oauth(credentials))
-            case .proxy:
-                let snapshot = try await self.proxyBilling(credentials)
-                return try await Self.resolvingUnknownUsage(
-                    snapshot, credentials: credentials, grpcBilling: self.grpcBilling)
-            case .proxyThenGrpc:
+            if self.mode != .grpc {
                 do {
                     let snapshot = try await self.proxyBilling(credentials)
                     return try await Self.resolvingUnknownUsage(
@@ -350,19 +364,15 @@ struct GrokOAuthFetchStrategy: ProviderFetchStrategy {
                 } catch let error as URLError where error.code == .cancelled {
                     throw error
                 } catch {
-                    let snapshot = try await self.grpcBilling(credentials)
-                    return GrokWebBillingResult(
-                        snapshot: snapshot,
-                        sourceLabel: "grok-web",
-                        authContext: .oauth(credentials))
+                    guard self.mode == .proxyThenGrpc else { throw error }
                 }
             }
-        } settingsTier: { credentials in
-            if let settingsTier = self.settingsTier {
-                return try await settingsTier(credentials)
-            }
-            return try await GrokStatusProbe.loadSettingsTier(credentials: credentials)
+            return try await GrokWebBillingResult(
+                snapshot: self.grpcBilling(credentials),
+                sourceLabel: "grok-web",
+                authContext: .oauth(credentials))
         }
+        return try await self.webStrategy.fetch(context, webBilling: fetchBilling, settingsTier: self.settingsTier)
     }
 
     /// A credits payload that carries a billing period but no usage value is a successful
@@ -526,35 +536,22 @@ struct GrokWebFetchStrategy: ProviderFetchStrategy {
             } else {
                 nil
             }
-        let enrichedBilling = webBilling.applying(subscriptionTier: subscriptionTier)
         let snapshot = try await GrokUsageSnapshot(
             billing: nil,
-            webBilling: enrichedBilling,
-            credentials: GrokStatusProbe.credentialsForSnapshot(
-                credentials: credentials,
-                billing: nil,
-                webBilling: enrichedBilling),
+            webBilling: webBilling,
+            credentials: credentials,
             localSummary: self.localSummary(context.env),
             updatedAt: Date(),
-            subscriptionTier: subscriptionTier ?? enrichedBilling.subscriptionTier)
-        let usage = snapshot.toUsageSnapshot()
+            diagnostic: webBilling.usedPercent == nil ? GrokStatusProbe.usageUnavailableMessage : nil,
+            subscriptionTier: subscriptionTier)
         let resetLookup = context.includeOptionalUsage
             ? (lookupRemainingResets ?? self.remainingResetsLookup)(
                 billingResult.authContext.credentials,
                 billingResult.authContext.cookieHeader,
                 snapshot.updatedAt)
             : .empty
-        let resetResolution = await resetLookup.resolved(
-            at: snapshot.updatedAt,
-            requiresCompleteness: context.requiresOptionalUsageCompleteness)
-        return self.makeResult(
-            usage: GrokProviderDescriptor.withResetCreditDetails(
-                usage: usage,
-                resetCredits: resetResolution.snapshot,
-                now: snapshot.updatedAt),
-            sourceLabel: billingResult.sourceLabel,
-            supplementalUsageTask: resetResolution.supplementalUsageTask,
-            diagnostic: enrichedBilling.usedPercent == nil ? GrokStatusProbe.usageUnavailableMessage : nil)
+        return await resetLookup.makeResult(
+            for: self, snapshot: snapshot, sourceLabel: billingResult.sourceLabel, context: context)
     }
 
     func fetchWebBilling(context: ProviderFetchContext) async throws -> GrokWebBillingResult {
@@ -563,9 +560,7 @@ struct GrokWebFetchStrategy: ProviderFetchStrategy {
         let manualHeader = GrokCredentialRouting.normalizedWebCookie(cookieSettings?.manualCookieHeader)
         var lastCookieError: Error?
 
-        if cookieSource != .off,
-           let manualHeader, !manualHeader.isEmpty
-        {
+        if cookieSource != .off, let manualHeader {
             do {
                 let snapshot = try await GrokWebBillingFetcher.fetch(cookieHeader: manualHeader)
                 return GrokWebBillingResult(
@@ -601,20 +596,15 @@ struct GrokWebFetchStrategy: ProviderFetchStrategy {
         if cookieSource == .auto,
            Self.canImportBrowserCookies(runtime: context.runtime, env: context.env)
         {
-            do {
-                let sessions = try GrokCookieImporter.sessionCandidates(
-                    browserDetection: context.browserDetection)
-                let (snapshot, sourceLabel, cookieHeader) = try await Self.fetchFirstValidCookieSession(
-                    sessions,
-                    cacheObservation: cacheObservation)
-                return GrokWebBillingResult(
-                    snapshot: snapshot,
-                    sourceLabel: sourceLabel,
-                    authContext: .cookie(cookieHeader))
-            } catch {
-                lastCookieError = error
-            }
-            throw lastCookieError ?? GrokWebBillingError.missingCredentials
+            let sessions = try GrokCookieImporter.sessionCandidates(
+                browserDetection: context.browserDetection)
+            let (snapshot, sourceLabel, cookieHeader) = try await Self.fetchFirstValidCookieSession(
+                sessions,
+                cacheObservation: cacheObservation)
+            return GrokWebBillingResult(
+                snapshot: snapshot,
+                sourceLabel: sourceLabel,
+                authContext: .cookie(cookieHeader))
         }
         #endif
 

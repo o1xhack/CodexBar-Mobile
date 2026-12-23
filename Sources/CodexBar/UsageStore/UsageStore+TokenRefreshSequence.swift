@@ -2,28 +2,11 @@ import CodexBarCore
 import Foundation
 
 extension UsageStore {
-    private enum TokenRefreshSequenceScope: Sendable {
-        case all
-        case provider(ProviderInstanceID)
-        case providers([ProviderInstanceID])
-
-        var coversAllProviders: Bool {
-            if case .all = self {
-                return true
-            }
-            return false
-        }
-    }
-
     func scheduleTokenRefresh() {
         guard self.tokenRefreshSequenceTask == nil, !self.hasForcedRefreshEnrichmentInFlight else { return }
-        if self.startPendingForcedTokenRefreshIfPossible() {
-            return
-        }
-        if self.startPendingTokenRefreshRetryIfPossible() {
-            return
-        }
-        self.startTokenRefreshSequence(force: false, scope: .all)
+        guard !self.startPendingForcedTokenRefreshIfPossible(), !self.startPendingTokenRefreshRetryIfPossible()
+        else { return }
+        self.startTokenRefreshSequence(force: false)
     }
 
     /// Minimum spacing between forced all-provider cost scans. Menu open may bypass the fetch TTL,
@@ -52,16 +35,11 @@ extension UsageStore {
             }
             return
         }
-        self.startTokenRefreshSequence(force: true, scope: .all)
+        self.startTokenRefreshSequence(force: true)
     }
 
-    func refreshTokenUsageSequenceNow(force: Bool) async {
-        guard let task = await self.serializedTokenRefreshTask(force: force, scope: .all) else { return }
-        await self.awaitTokenRefreshSequence(task)
-    }
-
-    func refreshTokenUsageNow(for provider: UsageProvider, force: Bool) async {
-        if force,
+    func refreshTokenUsageNow(for provider: UsageProvider? = nil, force: Bool) async {
+        if let provider, force,
            self.tokenRefreshSequenceTask != nil,
            let activeProvider = self.tokenRefreshSequenceProvider,
            activeProvider != provider.instanceID
@@ -69,19 +47,19 @@ extension UsageStore {
             // A scoped user refresh can run beside unrelated scheduled work. The scheduled
             // sequence still owns the shared slot, so provider refreshes cannot introduce a third pass.
             await self.refreshTokenUsage(provider, force: true)
-            self.scheduleMemoryPressureRelief()
             return
         }
-        guard let task = await self.serializedTokenRefreshTask(force: force, scope: .provider(provider.instanceID))
-        else {
-            return
+        guard let task = await self.serializedTokenRefreshTask(force: force, provider: provider) else { return }
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
         }
-        await self.awaitTokenRefreshSequence(task)
     }
 
     private func serializedTokenRefreshTask(
         force: Bool,
-        scope: TokenRefreshSequenceScope) async -> Task<Void, Never>?
+        provider: UsageProvider?) async -> Task<Void, Never>?
     {
         if force {
             while let existing = self.tokenRefreshSequenceTask {
@@ -92,28 +70,21 @@ extension UsageStore {
         } else if let existing = self.tokenRefreshSequenceTask {
             return existing
         }
-        return self.startTokenRefreshSequence(force: force, scope: scope)
+        return self.startTokenRefreshSequence(force: force, only: provider.map { [$0.instanceID] })
     }
 
     @discardableResult
     private func startTokenRefreshSequence(
         force: Bool,
-        scope: TokenRefreshSequenceScope) -> Task<Void, Never>
+        only requestedProviders: [ProviderInstanceID]? = nil) -> Task<Void, Never>
     {
-        let providers: [ProviderInstanceID] = switch scope {
-        case .all:
-            self.enabledProvidersForBackgroundWork()
-        case let .provider(provider):
-            [provider]
-        case let .providers(providers):
-            providers
-        }
+        let providers = requestedProviders ?? self.enabledProvidersForBackgroundWork()
         let token = UUID()
         self.tokenRefreshSequenceToken = token
         // Publish the first owner before installing the task. A scoped forced refresh can arrive
         // before the task gets its first MainActor turn and must not mistake this slot for unknown work.
         self.tokenRefreshSequenceProvider = providers.first
-        self.tokenRefreshSequenceIsForcedAllPass = force && scope.coversAllProviders
+        self.tokenRefreshSequenceIsForcedAllPass = force && requestedProviders == nil
         if self.tokenRefreshSequenceIsForcedAllPass {
             // A forced all-provider pass delivers everything a coalesced menu-open request wants.
             self.pendingForcedTokenRefresh = false
@@ -129,23 +100,13 @@ extension UsageStore {
         return task
     }
 
-    private func awaitTokenRefreshSequence(_ task: Task<Void, Never>) async {
-        await withTaskCancellationHandler {
-            await task.value
-        } onCancel: {
-            task.cancel()
-        }
-    }
-
     private func completeTokenRefreshSequence(token: UUID) {
         guard self.tokenRefreshSequenceToken == token else { return }
         self.tokenRefreshSequenceTask = nil
         self.tokenRefreshSequenceToken = nil
         self.tokenRefreshSequenceProvider = nil
         self.tokenRefreshSequenceIsForcedAllPass = false
-        if self.startPendingForcedTokenRefreshIfPossible() {
-            return
-        }
+        guard !self.startPendingForcedTokenRefreshIfPossible() else { return }
         self.startPendingTokenRefreshRetryIfPossible()
     }
 
@@ -159,7 +120,7 @@ extension UsageStore {
         guard !self.hasForcedRefreshEnrichmentInFlight else { return false }
         // The forced all-provider pass rescans every enabled lane, so stale-retry lanes fold into it.
         self.tokenRefreshRetryProviders.subtract(self.enabledProvidersForBackgroundWork())
-        self.startTokenRefreshSequence(force: true, scope: .all)
+        self.startTokenRefreshSequence(force: true)
         return true
     }
 
@@ -184,12 +145,11 @@ extension UsageStore {
         self.tokenRefreshRetryProviders.subtract(providers)
         // Retry only lanes whose prior completion was rejected. Disabled lanes remain pending
         // until re-enabled, while unrelated providers keep their valid TTL and avoid a second scan.
-        self.startTokenRefreshSequence(force: true, scope: .providers(providers))
+        self.startTokenRefreshSequence(force: true, only: providers)
         return true
     }
 
     private func refreshTokenUsageSequence(providers: [ProviderInstanceID], force: Bool) async {
-        defer { self.tokenRefreshSequenceProvider = nil }
         for instanceID in providers {
             if Task.isCancelled {
                 break
@@ -199,12 +159,5 @@ extension UsageStore {
             await self.refreshTokenUsage(provider, force: force)
             self.tokenRefreshSequenceProvider = nil
         }
-        self.scheduleMemoryPressureRelief()
     }
-
-    #if DEBUG
-    func scheduleTokenRefreshForTesting() {
-        self.scheduleTokenRefresh()
-    }
-    #endif
 }

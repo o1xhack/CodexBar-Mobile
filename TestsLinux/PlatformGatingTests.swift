@@ -8,7 +8,7 @@ struct PlatformGatingTests {
     @Test
     func `shell probe requests a detached Linux session`() {
         #if os(Linux)
-        #expect(ShellCommandLocator.test_shellSpawnFlags == 0x80)
+        #expect(ShellCommandLocator.shellSpawnFlags == 0x80)
         #else
         #expect(Bool(true))
         #endif
@@ -42,6 +42,40 @@ struct PlatformGatingTests {
             #expect(await CodexBarCLI.sourceModeRequiresWebSupport(
                 source, provider: .perplexity, environment: [:], settings: automatic))
         }
+    }
+
+    @Test
+    func `explicit cookies allow direct web requests while Off and browser discovery stay gated`() async {
+        let header = "session=fixture"
+        let cases: [(UsageProvider, String, (ProviderCookieSource) -> ProviderSettingsSnapshot)] = [
+            (.longcat, LongCatSettingsReader.cookieHeaderKey, { .make(longcat: .init(
+                cookieSource: $0, manualCookieHeader: header)) }),
+            (.alibaba, AlibabaCodingPlanSettingsReader.cookieHeaderKey, { .make(alibaba: .init(
+                cookieSource: $0, manualCookieHeader: header)) }),
+            (.alibabatokenplan, AlibabaTokenPlanSettingsReader.cookieHeaderKey, { .make(alibabaTokenPlan: .init(
+                cookieSource: $0, manualCookieHeader: header)) }),
+        ]
+        for (provider, key, settings) in cases {
+            for mode in [ProviderSourceMode.auto, .web] {
+                let env = [key: header]
+                #expect(await !CodexBarCLI.sourceModeRequiresWebSupport(
+                    mode, provider: provider, settings: settings(.manual)))
+                #expect(await !CodexBarCLI.sourceModeRequiresWebSupport(
+                    mode, provider: provider, environment: env))
+                // Token Plan can still use the Bailian CLI in Auto, even with cookies disabled.
+                let needsBrowser = provider != .alibabatokenplan || mode == .web
+                #expect(await CodexBarCLI.sourceModeRequiresWebSupport(
+                    mode, provider: provider, settings: settings(.auto)) == needsBrowser)
+                #expect(await CodexBarCLI.sourceModeRequiresWebSupport(
+                    mode, provider: provider, environment: env, settings: settings(.off)) == needsBrowser)
+            }
+        }
+        #expect(await !CodexBarCLI.sourceModeRequiresWebSupport(.cli, provider: .alibabatokenplan))
+        #expect(await CodexBarCLI.sourceModeRequiresWebSupport(
+            .web,
+            provider: .alibabatokenplan,
+            environment: [AlibabaTokenPlanSettingsReader.cookieHeaderKey: header],
+            settings: .make(alibabaTokenPlan: .init(cookieSource: .manual, manualCookieHeader: nil))))
     }
 
     @Test

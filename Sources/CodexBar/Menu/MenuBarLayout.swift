@@ -96,36 +96,20 @@ enum MenuBarConditionalMetric: String, CaseIterable, Codable, Hashable, Sendable
     /// same window; balance exposes spend against remaining credit. Pace is already signed, and a reset
     /// countdown or a cost total has no complement.
     var supportsDirection: Bool {
-        switch self {
-        case .session, .weekly, .scopedWeekly, .automatic, .spend,
-             .primaryLane, .secondaryLane, .tertiaryLane, .balance, .spendAmount:
-            true
-        default:
-            false
-        }
+        self.kind == .percent || self == .balance || self == .spendAmount
     }
 
     /// Whether the metric is read straight off a `RateWindow`, so refresh gates know to sign that
     /// window's raw values. Pace, run-out and money metrics come from upstream-resolved numbers instead.
     var readsRateWindow: Bool {
-        switch self {
-        case .session, .weekly, .scopedWeekly, .automatic, .spend,
-             .primaryLane, .secondaryLane, .tertiaryLane,
-             .sessionResetsIn, .weeklyResetsIn, .scopedWeeklyResetsIn, .automaticResetsIn, .spendResetsIn:
-            true
-        default:
-            false
-        }
+        self.kind == .percent || (self.kind == .hours && self != .runsOutIn)
     }
 
     /// Whether the metric's value moves with the clock rather than only with new provider data, so
     /// refresh scheduling must tick it. Pace compares actual use against elapsed time, and the run-out
     /// estimate counts down; reset countdowns are handled by their own exact wake-up instead.
     var isClockDerivedRate: Bool {
-        switch self {
-        case .sessionPace, .weeklyPace, .automaticPace, .spendPace, .runsOutIn: true
-        default: false
-        }
+        self.kind == .signedPercent || self == .runsOutIn
     }
 
     /// The V5 schema (0.75.0) predates the Spend metrics, so older library projections omit rules that read them.
@@ -210,7 +194,7 @@ enum MenuBarLayoutLane: String, CaseIterable, Codable, Hashable, Sendable {
         }
     }
 
-    private var providerMetric: ProviderMenuBarMetric {
+    fileprivate var providerMetric: ProviderMenuBarMetric {
         switch self {
         case .primary: .primary
         case .secondary: .secondary
@@ -234,26 +218,12 @@ struct MenuBarConditionalPredicate: Codable, Hashable, Sendable {
     var metric: MenuBarConditionalMetric
     /// Which reading of `metric` to compare. Normalized back to `.used` when the metric has no
     /// complement, so a stored direction can never contradict the metric.
-    var direction: MenuBarConditionalDirection
+    var direction: MenuBarConditionalDirection = .used
     var comparison: MenuBarConditionalComparison
     var threshold: Double
+}
 
-    init(
-        metric: MenuBarConditionalMetric,
-        direction: MenuBarConditionalDirection = .used,
-        comparison: MenuBarConditionalComparison,
-        threshold: Double)
-    {
-        self.metric = metric
-        self.direction = direction
-        self.comparison = comparison
-        self.threshold = threshold
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case metric, direction, comparison, threshold
-    }
-
+extension MenuBarConditionalPredicate {
     /// Predicates persisted before `direction` existed compared used percentages, so a missing key
     /// decodes as `.used` and keeps its original meaning. The synthesized decoder would instead reject
     /// the whole predicate.
@@ -312,47 +282,35 @@ struct MenuBarLayoutConditional: Codable, Hashable, Sendable {
             return clause
         }
         if normalized.isEmpty {
-            normalized = [MenuBarConditionalClause(
-                combinator: nil,
-                predicate: MenuBarConditionalPredicate(metric: .session, comparison: .greaterThan, threshold: 0))]
+            normalized = [Self.clause(.session, .greaterThan, 0)]
         }
         normalized[0].combinator = nil
-        self.clauses = Array(normalized)
+        self.clauses = normalized
     }
 
-    /// Custom Codable so older persisted conditionals without `name` or `id` still decode.
-    private enum CodingKeys: String, CodingKey {
-        case id, name, clauses, thenToken, elseToken
-    }
-
+    /// Older conditionals may lack a name or identity.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
-        self.name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
-        self.clauses = try container.decode([MenuBarConditionalClause].self, forKey: .clauses)
-        self.thenToken = try container.decode(MenuBarLayoutToken.self, forKey: .thenToken)
-        self.elseToken = try container.decode(MenuBarLayoutToken.self, forKey: .elseToken)
-        self.normalize()
+        try self.init(
+            id: container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID(),
+            name: container.decodeIfPresent(String.self, forKey: .name) ?? "",
+            clauses: container.decode([MenuBarConditionalClause].self, forKey: .clauses),
+            thenToken: container.decode(MenuBarLayoutToken.self, forKey: .thenToken),
+            elseToken: container.decode(MenuBarLayoutToken.self, forKey: .elseToken))
+    }
+
+    static func byID(_ rules: [Self]) -> [UUID: Self] {
+        Dictionary(rules.lazy.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     static func makeDefault() -> MenuBarLayoutConditional {
         MenuBarLayoutConditional(
-            clauses: [MenuBarConditionalClause(
-                combinator: nil,
-                predicate: MenuBarConditionalPredicate(metric: .session, comparison: .greaterThan, threshold: 0))],
+            clauses: [],
             thenToken: .percent(window: .session),
             elseToken: .hidden)
     }
 
-    /// Conditionals seeded into the library on a fresh install so the palette ships with useful,
-    /// editable starting points instead of an empty list.
-    ///
-    /// Identities are fixed rather than generated: a layout that places a shipped conditional keeps
-    /// resolving across launches, and once the user edits or clears the library the stored array wins,
-    /// so a deleted entry is never reseeded.
-    ///
-    /// Percent thresholds compare the window's **used** percentage and countdown thresholds compare hours
-    /// until the window resets, both matching `evaluatesTrue`.
+    /// Seed only on fresh installs. Fixed IDs keep placed references valid across launches.
     static func shippedLibrary() -> [MenuBarLayoutConditional] {
         [
             MenuBarLayoutConditional(
@@ -405,57 +363,46 @@ struct MenuBarLayoutConditional: Codable, Hashable, Sendable {
         ]
     }
 
-    var v7Compatible: MenuBarLayoutConditional {
-        var projected = self
-        projected.thenToken = self.thenToken.v7Compatible
-        projected.elseToken = self.elseToken.v7Compatible
-        return projected
+    private func projected(_ transform: (MenuBarLayoutToken) -> MenuBarLayoutToken) -> Self {
+        var rule = self
+        rule.thenToken = transform(self.thenToken)
+        rule.elseToken = transform(self.elseToken)
+        return rule
     }
 
-    /// This conditional as a V6 build can read it: new separator glyphs in either branch become the dot.
-    var v6Compatible: MenuBarLayoutConditional {
-        var projected = self
-        projected.thenToken = self.thenToken.v6Compatible
-        projected.elseToken = self.elseToken.v6Compatible
-        return projected
+    var v7Compatible: Self {
+        self.projected(\.v7Compatible)
     }
 
-    /// Every older projection derives from this one, so it also starts from the V6 mapping.
-    var v4Compatible: MenuBarLayoutConditional {
-        var projected = self
-        projected.thenToken = self.thenToken.v6Compatible.v4Compatible
-        projected.elseToken = self.elseToken.v6Compatible.v4Compatible
-        return projected
+    var v6Compatible: Self {
+        self.projected(\.v6Compatible)
     }
 
-    /// This conditional as a 0.54.0-era release can read it, or nil when it cannot be represented.
-    ///
-    /// New window-selectable reset branches are also omitted because older token decoders reject them.
-    /// Two predicate properties make an entry unreadable there. A metric outside the original four throws on decode
-    /// and takes the whole array with it. A non-`.used` direction is worse than unreadable: the extra
-    /// key is silently ignored by that release's synthesized decoder, so `session remaining > 80` would
-    /// come back as `session used > 80` and render the opposite branch. Dropping the entry is the honest
-    /// projection in both cases — a missing rule is visibly missing, an inverted one is not.
+    var v4Compatible: Self {
+        self.projected(\.v6Compatible.v4Compatible)
+    }
+
+    /// The original decoder throws on unknown metrics and silently treats remaining as used.
+    /// Omit those rules so a downgrade cannot invert their meaning.
     var legacyCompatible: MenuBarLayoutConditional? {
         let readable = self.clauses.allSatisfy { clause in
             clause.predicate.metric.hasLegacyRepresentation && clause.predicate.direction == .used
         }
-        let readableBranches = self.releasedCompatible != nil
-        return readable && readableBranches ? self.v4Compatible : nil
+        return readable ? self.releasedCompatible : nil
     }
 
     /// v0.56.8 understands every predicate that predates Spend, but not explicit reset windows or named extras.
     var releasedCompatible: MenuBarLayoutConditional? {
-        self.hasV5Representation
-            && self.v4Compatible.thenToken.hasReleasedRepresentation
-            && self.v4Compatible.elseToken.hasReleasedRepresentation ? self.v4Compatible : nil
+        guard self.hasV5Representation else { return nil }
+        let rule = self.v4Compatible
+        return rule.thenToken.hasReleasedRepresentation && rule.elseToken.hasReleasedRepresentation ? rule : nil
     }
 
     /// The V3 schema predates named extra percentages but understands explicit reset windows.
     var v3Compatible: MenuBarLayoutConditional? {
-        self.hasV5Representation
-            && self.v4Compatible.thenToken.hasV3Representation
-            && self.v4Compatible.elseToken.hasV3Representation ? self.v4Compatible : nil
+        guard self.hasV5Representation else { return nil }
+        let rule = self.v4Compatible
+        return rule.thenToken.hasV3Representation && rule.elseToken.hasV3Representation ? rule : nil
     }
 
     var hasV5Representation: Bool {
@@ -585,6 +532,8 @@ enum MenuBarLayoutToken: Codable, Hashable, Sendable {
     /// Explicit reset windows keep separate discriminators so persisted automatic tokens stay unchanged.
     case windowResetCountdown(window: PercentWindow)
     case windowResetAbsolute(window: PercentWindow)
+    case extraResetCountdown(id: String)
+    case extraResetAbsolute(id: String)
     case runsOut
     case runsOutCompact
     case balance
@@ -610,6 +559,7 @@ enum MenuBarLayoutToken: Codable, Hashable, Sendable {
         case icon, providerName, accountLabel, percent, lanePercent, extraPercent, pace, extraPace, usageBar
         case progressBar
         case resetCountdown, resetAbsolute, windowResetCountdown, windowResetAbsolute
+        case extraResetCountdown, extraResetAbsolute
         case runsOut, runsOutCompact, balance, costToday, tokensPerMinute, tokensSparkline
         case costWindow = "cost30d"
         case spendAmount, spendBudget
@@ -625,9 +575,16 @@ enum MenuBarLayoutToken: Codable, Hashable, Sendable {
         }
     }
 
+    var extraResetID: String? {
+        switch self {
+        case let .extraResetCountdown(id), let .extraResetAbsolute(id): id
+        default: nil
+        }
+    }
+
     var resetIsAbsolute: Bool {
         switch self {
-        case .resetAbsolute, .windowResetAbsolute: true
+        case .resetAbsolute, .windowResetAbsolute, .extraResetAbsolute: true
         default: false
         }
     }
@@ -644,6 +601,10 @@ enum MenuBarLayoutToken: Codable, Hashable, Sendable {
         }
     }
 
+    var isSpacing: Bool {
+        self == .space || self.isVisibleSeparator
+    }
+
     /// V6 builds discard a layout holding an unknown token, so every new glyph reads as the original dot there.
     var v6Compatible: MenuBarLayoutToken {
         if case .separator = self { return .separatorDot }
@@ -651,6 +612,7 @@ enum MenuBarLayoutToken: Codable, Hashable, Sendable {
     }
 
     var v7Compatible: MenuBarLayoutToken {
+        if self.extraResetID != nil { return .hidden }
         if case let .extraPace(id) = self { return .extraPercent(id: id) }
         return self
     }
@@ -686,9 +648,8 @@ enum MenuBarLayoutToken: Codable, Hashable, Sendable {
     /// Tokens without an older representation are dropped after mapping graphical bars to percentages.
     var hasReleasedRepresentation: Bool {
         switch self {
-        case .extraPercent, .windowResetCountdown, .windowResetAbsolute, .progressBar, .tokensPerMinute,
-             .tokensSparkline: false
-        default: true
+        case .windowResetCountdown, .windowResetAbsolute: false
+        default: self.hasV3Representation
         }
     }
 
@@ -701,9 +662,8 @@ enum MenuBarLayoutToken: Codable, Hashable, Sendable {
 
     var hasLegacyRepresentation: Bool {
         switch self {
-        case .conditional, .extraPercent, .hidden, .windowResetCountdown, .windowResetAbsolute,
-             .progressBar, .tokensPerMinute, .tokensSparkline: false
-        default: true
+        case .conditional, .hidden: false
+        default: self.hasReleasedRepresentation
         }
     }
 
@@ -713,7 +673,7 @@ enum MenuBarLayoutToken: Codable, Hashable, Sendable {
     func legacyCompatible(for provider: UsageProvider? = nil) -> MenuBarLayoutToken {
         switch self {
         case let .lanePercent(lane):
-            .percent(window: MenuBarLayout.legacyPercentWindow(for: lane, provider: provider))
+            .percent(window: MenuBarLayout.percentWindow(for: lane.providerMetric, provider: provider))
         default:
             self
         }
@@ -721,8 +681,17 @@ enum MenuBarLayoutToken: Codable, Hashable, Sendable {
 }
 
 enum MenuBarLayoutNamedExtra {
-    static func title(id: String) -> String? {
-        ProviderDescriptorRegistry.all.lazy.compactMap { $0.menuBarMetrics.namedExtras[id] }.first
+    static func title(id: String, provider: UsageProvider? = nil, reportedTitle: String? = nil) -> String? {
+        guard let provider else {
+            return ProviderDescriptorRegistry.all.lazy.compactMap { $0.menuBarMetrics.namedExtras[id] }.first.map(L)
+        }
+        let catalog = ProviderDescriptorRegistry.descriptor(for: provider).menuBarMetrics.namedExtras[id]
+        if self.isDynamicAntigravityQuota(id: id, provider: provider) {
+            if let reportedTitle { return AntigravityQuotaFamilyVisibility.localizedTitle(reportedTitle) }
+            return catalog.map(L) ?? id.replacingOccurrences(of: "antigravity-quota-summary-", with: "")
+                .replacingOccurrences(of: "-", with: " ")
+        }
+        return catalog.map(L)
     }
 
     static func projectedWindows(provider: UsageProvider?, snapshot: UsageSnapshot?) -> [NamedRateWindow] {
@@ -752,13 +721,6 @@ enum MenuBarLayoutNamedExtra {
         provider == .antigravity && AntigravityStatusSnapshot.isQuotaSummaryWindowID(id)
     }
 
-    static func dynamicTitle(id: String, provider: UsageProvider?, snapshot: UsageSnapshot? = nil) -> String? {
-        guard self.isDynamicAntigravityQuota(id: id, provider: provider) else { return nil }
-        return snapshot?.extraRateWindows?.first { $0.id == id }?.title
-            ?? id.replacingOccurrences(of: "antigravity-quota-summary-", with: "")
-            .replacingOccurrences(of: "-", with: " ")
-    }
-
     static func availableTokens(provider: UsageProvider?, snapshot: UsageSnapshot?) -> [MenuBarLayoutToken] {
         self.windows(provider: provider, snapshot: snapshot).map { .extraPercent(id: $0.id) }
     }
@@ -767,6 +729,11 @@ enum MenuBarLayoutNamedExtra {
         self.windows(provider: provider, snapshot: snapshot)
             .filter { $0.window.windowMinutes != nil }
             .map { .extraPace(id: $0.id) }
+    }
+
+    static func availableResetTokens(provider: UsageProvider?, snapshot: UsageSnapshot?) -> [MenuBarLayoutToken] {
+        self.windows(provider: provider, snapshot: snapshot, includeDynamic: true)
+            .flatMap { [.extraResetCountdown(id: $0.id), .extraResetAbsolute(id: $0.id)] }
     }
 }
 
@@ -824,7 +791,7 @@ enum MenuBarLayoutBalanceResolver {
             return (balanceDetail.contains(" owed") ? "-" : "") + String(value)
         case .moonshot:
             return MenuBarDisplayText.prefixedValue(
-                from: snapshot?.loginMethod(for: provider), prefix: "Balance:", removingSuffix: "")?
+                from: snapshot?.loginMethod(for: provider), prefix: "Balance:")?
                 .split(separator: "·", maxSplits: 1).first?.trimmingCharacters(in: .whitespacesAndNewlines)
         case .mistral:
             return MenuBarDisplayText.prefixedValue(
@@ -858,7 +825,7 @@ enum MenuBarLayoutBalanceResolver {
             guard descriptor.presentation.menuBarBalanceDetailLabels == nil else { return nil }
             guard descriptor.presentation.planRow.stripsBalancePrefix else { return nil }
             return MenuBarDisplayText.prefixedValue(
-                from: snapshot?.loginMethod(for: provider), prefix: "Balance:", removingSuffix: "")
+                from: snapshot?.loginMethod(for: provider), prefix: "Balance:")
         }
     }
 
@@ -911,6 +878,43 @@ enum MenuBarLayoutBalanceResolver {
 }
 
 enum MenuBarLayoutCostResolver {
+    static func values(
+        snapshot: CostUsageTokenSnapshot?,
+        preferredCurrencyCode: String,
+        now: Date,
+        calendar: Calendar = .current) -> MenuBarLayoutCostValues
+    {
+        let sourceCurrencyCode = snapshot?.currencyCode ?? "USD"
+        let today = snapshot.flatMap {
+            CostUsageTokenSnapshot.entry(in: $0.daily, forLocalDayContaining: now, calendar: calendar)
+        }
+        let todayAmount = today?.costUSD
+        let last30DaysAmount = snapshot?.last30DaysCostUSD
+        let partialScan = snapshot?.historyScanIsPartial == true
+        let todayIsPartial = partialScan || (today?.unpricedRequestCount ?? 0) > 0
+        let historyIsPartial = partialScan || snapshot?.daily.contains { ($0.unpricedRequestCount ?? 0) > 0 } == true
+        let display = { (value: Double, partial: Bool) in
+            let formatted = UsageFormatter.convertedCostString(
+                value,
+                preferredCurrency: preferredCurrencyCode,
+                providerCurrency: sourceCurrencyCode)
+            guard snapshot?.costProvenance == .listPriceEstimate else { return formatted }
+            return L("Estimated: %@", partial ? "≥" + formatted : formatted)
+        }
+        let toUSD = { self.thresholdUSD($0, currency: sourceCurrencyCode) }
+        return MenuBarLayoutCostValues(
+            today: todayAmount.map { display($0, todayIsPartial) },
+            last30Days: last30DaysAmount.map { display($0, historyIsPartial) },
+            todayUSD: todayAmount.flatMap(toUSD),
+            last30DaysUSD: last30DaysAmount.flatMap(toUSD))
+    }
+
+    /// Missing exchange rates leave the source value untouched. Never compare it to a USD threshold.
+    static func thresholdUSD(_ value: Double, currency: String?) -> Double? {
+        let converted = UsageFormatter.convertedCost(value, preferredCurrency: "USD", providerCurrency: currency)
+        return converted.currencyCode == "USD" ? converted.value : nil
+    }
+
     static func todayCostUSD(
         snapshot: CostUsageTokenSnapshot?,
         now: Date,
@@ -931,11 +935,8 @@ struct MenuBarLayout: Codable, Hashable, Sendable {
     let lines: [[MenuBarLayoutToken]]
 
     init(lines: [[MenuBarLayoutToken]]) {
-        self.lines = Self.normalizedLines(lines)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case lines
+        let content = lines.drop(while: \.isEmpty)
+        self.lines = content.isEmpty ? Self.defaultLayout.lines : Array(content.prefix(2))
     }
 
     init(from decoder: Decoder) throws {
@@ -943,24 +944,13 @@ struct MenuBarLayout: Codable, Hashable, Sendable {
         try self.init(lines: container.decode([[MenuBarLayoutToken]].self, forKey: .lines))
     }
 
-    private static func normalizedLines(_ lines: [[MenuBarLayoutToken]]) -> [[MenuBarLayoutToken]] {
-        guard let firstContentLine = lines.firstIndex(where: { !$0.isEmpty }) else {
-            return self.defaultLayout.lines
-        }
-        return Array(lines[firstContentLine...].prefix(2))
-    }
-
-    var selectedLanes: Set<MenuBarLayoutLane> {
-        Set(self.lines.joined().compactMap(\.selectedLane))
-    }
-
     func v7Compatible() -> MenuBarLayout {
-        self.projected { $0.v7Compatible }
+        self.projected(\.v7Compatible)
     }
 
     /// Readable by V6 builds, which discard a layout with an unknown token: new separators become the dot.
     func v6Compatible() -> MenuBarLayout {
-        self.projected { $0.v6Compatible }
+        self.projected(\.v6Compatible)
     }
 
     func v5Compatible() -> MenuBarLayout {
@@ -990,17 +980,12 @@ struct MenuBarLayout: Codable, Hashable, Sendable {
     }
 
     private func projected(_ transform: (MenuBarLayoutToken) -> MenuBarLayoutToken?) -> MenuBarLayout {
-        let projected = self.lines.map { line in
+        MenuBarLayout(lines: self.lines.compactMap { line in
             let kept = line.compactMap(transform)
-            // A row reduced to spacing by dropped tokens would render blank or a lone dot in the older release.
-            return kept.count < line.count && kept.allSatisfy { $0.isVisibleSeparator || $0 == .space } ? [] : kept
-        }
-        // Keep a trailing empty line only when the layout was already stacked with an empty line,
-        // so an older release does not inherit a blank stacked row created purely by filtering.
-        let compacted = projected.enumerated().filter { index, line in
-            !line.isEmpty || self.lines[index].isEmpty
-        }.map(\.element)
-        return MenuBarLayout(lines: compacted)
+            // Preserve an existing empty second row, but drop rows reduced to spacing by filtering.
+            if kept.count < line.count, kept.allSatisfy(\.isSpacing) { return nil }
+            return kept
+        })
     }
 }
 
@@ -1047,16 +1032,11 @@ enum MenuBarLayoutPreset: String, CaseIterable, Identifiable, Sendable {
     var layout: MenuBarLayout? {
         switch self {
         case .iconAndPercent:
-            MenuBarLayout(lines: [[.icon, .percent(window: .automatic)]])
+            .defaultLayout
         case .iconOnly:
             MenuBarLayout(lines: [[.icon]])
         case .percentAndReset:
-            MenuBarLayout(lines: [[
-                .icon,
-                .percent(window: .automatic),
-                .separatorDot,
-                .resetCountdown,
-            ]])
+            MenuBarLayout(lines: [[.icon, .percent(window: .automatic), .separatorDot, .resetCountdown]])
         case .compactStacked:
             MenuBarLayout(lines: [
                 [.percent(window: .session)],
@@ -1129,61 +1109,35 @@ extension MenuBarLayout {
         provider: UsageProvider? = nil)
         -> MenuBarLayout
     {
-        let icon: MenuBarLayoutToken = .icon
         // Provider-specific by design: OpenRouter Automatic historically renders remaining credit balance.
         if provider == .openrouter, metricPreference == .automatic {
-            return MenuBarLayout(lines: [[icon, .balance]])
+            return MenuBarLayout(lines: [[.icon, .balance]])
         }
-        switch displayMode {
-        case .percent:
-            if metricPreference == .primaryAndSecondary {
-                return MenuBarLayout(lines: [[
-                    icon,
-                    .percent(window: Self.percentWindow(for: .primary, provider: provider)),
-                    .separatorDot,
-                    .percent(window: Self.percentWindow(for: .secondary, provider: provider)),
-                ]])
-            }
-            return MenuBarLayout(lines: [[
-                icon,
-                .percent(window: Self.percentWindow(for: metricPreference, provider: provider)),
-            ]])
-        case .pace:
-            return MenuBarLayout(lines: [[icon, .runsOut]])
-        case .both:
-            return MenuBarLayout(lines: [[
-                icon,
-                .percent(window: Self.percentWindow(for: metricPreference, provider: provider)),
-                .separatorDot,
-                .runsOut,
-            ]])
-        case .resetTime:
-            let resetItem = resetTimeDisplayStyle == .absolute
-                ? MenuBarLayoutToken.resetAbsolute
-                : MenuBarLayoutToken.resetCountdown
-            return MenuBarLayout(lines: [[icon, resetItem]])
+        func percent(_ preference: MenuBarMetricPreference) -> MenuBarLayoutToken {
+            .percent(window: Self.percentWindow(for: preference.providerMetric, provider: provider))
         }
+        let tokens: [MenuBarLayoutToken] = switch displayMode {
+        case .percent where metricPreference == .primaryAndSecondary:
+            [percent(.primary), .separatorDot, percent(.secondary)]
+        case .percent: [percent(metricPreference)]
+        case .pace: [.runsOut]
+        case .both: [percent(metricPreference), .separatorDot, .runsOut]
+        case .resetTime: [resetTimeDisplayStyle == .absolute ? .resetAbsolute : .resetCountdown]
+        }
+        return MenuBarLayout(lines: [[.icon] + tokens])
     }
 
-    private static func percentWindow(
-        for preference: MenuBarMetricPreference,
+    fileprivate static func percentWindow(
+        for preference: ProviderMenuBarMetric,
         provider: UsageProvider?)
         -> PercentWindow
     {
         guard preference == .primary || preference == .secondary else { return .automatic }
         let presentation = ProviderDescriptorRegistry.descriptor(for: provider ?? .codex).presentation
         return PercentWindow.forMetric(
-            preference.providerMetric,
+            preference,
             primarySemanticWindow: presentation.primarySemanticWindow,
             secondarySemanticWindow: presentation.secondarySemanticWindow)
-    }
-
-    static func legacyPercentWindow(for lane: MenuBarLayoutLane, provider: UsageProvider?) -> PercentWindow {
-        switch lane {
-        case .primary: self.percentWindow(for: .primary, provider: provider)
-        case .secondary: self.percentWindow(for: .secondary, provider: provider)
-        case .tertiary: .automatic
-        }
     }
 }
 
@@ -1199,6 +1153,24 @@ enum MenuBarLayoutPersistence {
         let legacy: Data
     }
 
+    /// Compare against the last generation actually present, even when intermediate keys are missing.
+    private enum Generation {
+        case legacy, released, v3, v4, v5, v6, v7, current
+
+        func project(_ layout: MenuBarLayout) -> MenuBarLayout {
+            switch self {
+            case .legacy: layout.legacyCompatible()
+            case .released: layout.releasedCompatible()
+            case .v3: layout.v3Compatible()
+            case .v4: layout.v4Compatible()
+            case .v5: layout.v5Compatible()
+            case .v6: layout.v6Compatible()
+            case .v7: layout.v7Compatible()
+            case .current: layout
+            }
+        }
+    }
+
     /// Reconcile V2 against V1, then V3 against that result, and so on up to V8 against V7.
     static func preferredLayout(
         current: MenuBarLayout?,
@@ -1210,50 +1182,19 @@ enum MenuBarLayoutPersistence {
         released: MenuBarLayout? = nil,
         legacy: MenuBarLayout?) -> MenuBarLayout?
     {
-        if let v7 {
-            let older = self.preferredLayout(
-                current: v7,
-                v6: v6,
-                v5: v5,
-                v4: v4,
-                v3: v3,
-                released: released,
-                legacy: legacy)
-            return current?.v7Compatible() == older ? current : older
-        }
-        if let v6 {
-            let older = self.preferredLayout(
-                current: v6,
-                v5: v5,
-                v4: v4,
-                v3: v3,
-                released: released,
-                legacy: legacy)
-            return current?.v6Compatible() == older ? current : older
-        }
-        if let v5 {
-            let older = self.preferredLayout(current: v5, v4: v4, v3: v3, released: released, legacy: legacy)
-            return current?.v5Compatible() == older ? current : older
-        }
-        if let v4 {
-            let older = self.preferredLayout(current: v4, v3: v3, released: released, legacy: legacy)
-            return current?.v4Compatible() == older ? current : older
-        }
-        if let v3 {
-            let older = self.preferredLayout(current: v3, released: released, legacy: legacy)
-            return current?.v3Compatible() == older ? current : older
-        }
-        if let released {
-            let older = self.preferredLayout(current: released, legacy: legacy)
-            return current?.releasedCompatible() == older ? current : older
-        }
-        if let current {
-            if let legacy, current.legacyCompatible() != legacy {
-                return legacy
+        let generations: [(Generation, MenuBarLayout?)] = [
+            (.released, released), (.v3, v3), (.v4, v4), (.v5, v5), (.v6, v6), (.v7, v7), (.current, current),
+        ]
+        var previous = Generation.legacy
+        var preferred = legacy
+        for (generation, candidate) in generations {
+            guard let candidate else { continue }
+            if preferred == nil || previous.project(candidate) == preferred {
+                preferred = candidate
             }
-            return current
+            previous = generation
         }
-        return legacy
+        return preferred
     }
 
     static func preferredOverrides(
@@ -1267,80 +1208,35 @@ enum MenuBarLayoutPersistence {
         legacy: [String: MenuBarLayout]?)
         -> [String: MenuBarLayout]
     {
-        if let v7 {
-            let older = self.preferredOverrides(
-                current: v7,
-                v6: v6,
-                v5: v5,
-                v4: v4,
-                v3: v3,
-                released: released,
-                legacy: legacy)
-            return Dictionary(uniqueKeysWithValues: older.map { key, layout in
-                let retained = current?[key].flatMap { $0.v7Compatible() == layout ? $0 : nil }
-                return (key, retained ?? layout)
-            })
+        let generations: [(Generation, [String: MenuBarLayout]?)] = [
+            (.released, released), (.v3, v3), (.v4, v4), (.v5, v5), (.v6, v6), (.v7, v7), (.current, current),
+        ]
+        var previous = Generation.legacy
+        var preferred = legacy
+        for (generation, candidate) in generations {
+            guard let candidate else { continue }
+            defer { previous = generation }
+            guard let older = preferred else {
+                preferred = candidate
+                continue
+            }
+            if previous == .legacy {
+                // V1 compares the entire dictionary, with provider-specific lane mappings.
+                if candidate.count == older.count, candidate.allSatisfy({ key, layout in
+                    layout.legacyCompatible(for: UsageProvider(rawValue: key)) == older[key]
+                }) {
+                    preferred = candidate
+                }
+                continue
+            }
+            // Older keys own additions and removals. Keep newer tokens for each untouched provider.
+            var resolved = older
+            for (key, layout) in candidate where older[key] == previous.project(layout) {
+                resolved[key] = layout
+            }
+            preferred = resolved
         }
-        if let v6 {
-            let older = self.preferredOverrides(
-                current: v6,
-                v5: v5,
-                v4: v4,
-                v3: v3,
-                released: released,
-                legacy: legacy)
-            return Dictionary(uniqueKeysWithValues: older.map { key, layout in
-                let retained = current?[key].flatMap { $0.v6Compatible() == layout ? $0 : nil }
-                return (key, retained ?? layout)
-            })
-        }
-        if let v5 {
-            let older = self.preferredOverrides(current: v5, v4: v4, v3: v3, released: released, legacy: legacy)
-            return Dictionary(uniqueKeysWithValues: older.map { key, layout in
-                let retained = current?[key].flatMap { $0.v5Compatible() == layout ? $0 : nil }
-                return (key, retained ?? layout)
-            })
-        }
-        if let v4 {
-            let older = self.preferredOverrides(current: v4, v3: v3, released: released, legacy: legacy)
-            return Dictionary(uniqueKeysWithValues: older.map { key, layout in
-                let retained = current?[key].flatMap { $0.v4Compatible() == layout ? $0 : nil }
-                return (key, retained ?? layout)
-            })
-        }
-        if let v3 {
-            let older = self.preferredOverrides(current: v3, released: released, legacy: legacy)
-            return Dictionary(uniqueKeysWithValues: older.map { key, layout in
-                let retained = current?[key].flatMap { $0.v3Compatible() == layout ? $0 : nil }
-                return (key, retained ?? layout)
-            })
-        }
-        if let released {
-            let older = self.preferredOverrides(current: released, legacy: legacy)
-            // Older keys own additions and removals. Reconcile each surviving provider separately,
-            // so editing one override on V2 does not discard V3-only tokens in an untouched override.
-            return Dictionary(uniqueKeysWithValues: older.map { key, layout in
-                let retained = current?[key].flatMap { $0.releasedCompatible() == layout ? $0 : nil }
-                return (key, retained ?? layout)
-            })
-        }
-        guard let current else { return legacy ?? [:] }
-        guard let legacy else { return current }
-        guard Self.overridesAgree(current: current, legacy: legacy) else {
-            return legacy
-        }
-        return current
-    }
-
-    static func overridesAgree(
-        current: [String: MenuBarLayout],
-        legacy: [String: MenuBarLayout])
-        -> Bool
-    {
-        guard Set(current.keys) == Set(legacy.keys) else { return false }
-        return current.allSatisfy { key, layout in
-            layout.legacyCompatible(for: UsageProvider(rawValue: key)) == legacy[key]
-        }
+        return preferred ?? [:]
     }
 
     static func encoded(
@@ -1349,23 +1245,20 @@ enum MenuBarLayoutPersistence {
         throws -> EncodedGenerations
     {
         let encoder = JSONEncoder()
-        let current = try encoder.encode(layout)
-        let legacy = try encoder.encode(layout.legacyCompatible(for: provider))
         return try EncodedGenerations(
-            current: current,
+            current: encoder.encode(layout),
             v7: encoder.encode(layout.v7Compatible()),
             v6: encoder.encode(layout.v6Compatible()),
             v5: encoder.encode(layout.v5Compatible()),
             v4: encoder.encode(layout.v4Compatible()),
             v3: encoder.encode(layout.v3Compatible()),
             released: encoder.encode(layout.releasedCompatible()),
-            legacy: legacy)
+            legacy: encoder.encode(layout.legacyCompatible(for: provider)))
     }
 
     static func encodedOverrides(_ overrides: [String: MenuBarLayout]) throws
     -> EncodedGenerations {
         let encoder = JSONEncoder()
-        let v3 = overrides.mapValues { $0.v3Compatible() }
         let released = overrides.mapValues { $0.releasedCompatible() }
         let legacyOverrides = Dictionary(uniqueKeysWithValues: released.map { key, layout in
             (key, layout.legacyCompatible(for: UsageProvider(rawValue: key)))
@@ -1376,7 +1269,7 @@ enum MenuBarLayoutPersistence {
             v6: encoder.encode(overrides.mapValues { $0.v6Compatible() }),
             v5: encoder.encode(overrides.mapValues { $0.v5Compatible() }),
             v4: encoder.encode(overrides.mapValues { $0.v4Compatible() }),
-            v3: encoder.encode(v3),
+            v3: encoder.encode(overrides.mapValues { $0.v3Compatible() }),
             released: encoder.encode(released),
             legacy: encoder.encode(legacyOverrides))
     }
@@ -1403,8 +1296,7 @@ enum MenuBarLayoutPersistence {
             released: released,
             legacy: legacy)
         if let preferred,
-           current == nil || v7 == nil || v6 == nil || v5 == nil || v4 == nil || v3 == nil || released == nil ||
-           legacy == nil,
+           [current, v7, v6, v5, v4, v3, released, legacy].contains(nil),
            let blobs = try? self.encoded(preferred)
         {
             userDefaults.set(blobs.current, forKey: MenuBarLayoutUserDefaultsKey.layoutCurrent)
@@ -1457,52 +1349,35 @@ enum MenuBarLayoutPersistence {
         return preferred
     }
 
-    static func releasedCompatibleLibrary(
-        _ conditionals: [MenuBarLayoutConditional]) -> [MenuBarLayoutConditional]
+    private static func reconcileRules(
+        _ current: [MenuBarLayoutConditional],
+        with older: [MenuBarLayoutConditional],
+        generation: Generation) -> [MenuBarLayoutConditional]
     {
-        conditionals.compactMap(\.releasedCompatible)
-    }
-
-    /// Maps rather than filters: a rule using a new separator stays visible to V6 builds with the dot.
-    static func v6CompatibleLibrary(
-        _ conditionals: [MenuBarLayoutConditional]) -> [MenuBarLayoutConditional]
-    {
-        conditionals.map(\.v6Compatible)
-    }
-
-    static func v5CompatibleLibrary(
-        _ conditionals: [MenuBarLayoutConditional]) -> [MenuBarLayoutConditional]
-    {
-        self.v6CompatibleLibrary(conditionals).filter(\.hasV5Representation)
-    }
-
-    static func v3CompatibleLibrary(
-        _ conditionals: [MenuBarLayoutConditional]) -> [MenuBarLayoutConditional]
-    {
-        conditionals.compactMap(\.v3Compatible)
-    }
-
-    /// Library projection an older conditional-capable release can read, dropping entries it would
-    /// misread or choke on.
-    static func legacyCompatibleLibrary(
-        _ conditionals: [MenuBarLayoutConditional])
-        -> [MenuBarLayoutConditional]
-    {
-        conditionals.compactMap(\.legacyCompatible)
-    }
-
-    /// For projections that map every rule, each older rule keeps the current rule it was projected from.
-    private static func keepingProjectedRules(
-        current: [MenuBarLayoutConditional]?,
-        older: [MenuBarLayoutConditional]?,
-        projection: (MenuBarLayoutConditional) -> MenuBarLayoutConditional)
-        -> [MenuBarLayoutConditional]?
-    {
-        guard let current, let older else { return older }
-        if current.map(projection) == older { return current }
-        return older.map { rule in
-            current.first { $0.id == rule.id && projection($0) == rule } ?? rule
+        typealias Rule = MenuBarLayoutConditional
+        let projection: (Rule) -> Rule?
+        switch generation {
+        case .legacy:
+            return current.compactMap(\.legacyCompatible) == older ? current : older
+        case .released: projection = \.releasedCompatible
+        case .v3: projection = \.v3Compatible
+        case .v5: projection = { $0.hasV5Representation ? $0.v6Compatible : nil }
+        case .v4, .v6, .v7:
+            let project: (Rule) -> Rule = switch generation {
+            case .v7: \.v7Compatible
+            case .v6: \.v6Compatible
+            default: \.v4Compatible
+            }
+            if generation != .v4, current.map(project) == older { return current }
+            return older.map { rule in
+                current.first { $0.id == rule.id && project($0) == rule } ?? rule
+            }
+        case .current: return current
         }
+        if current.compactMap(projection) == older { return current }
+        guard !older.isEmpty else { return older }
+        let olderIDs = Set(older.map(\.id))
+        return older + current.filter { !olderIDs.contains($0.id) && projection($0) == nil }
     }
 
     /// Preserve newer rules across unrelated edits in older releases. Older readable rules own their order,
@@ -1518,73 +1393,17 @@ enum MenuBarLayoutPersistence {
         legacy: [MenuBarLayoutConditional]?)
         -> [MenuBarLayoutConditional]?
     {
-        if let v7 {
-            return self.keepingProjectedRules(
-                current: current,
-                older: self.preferredLibrary(
-                    current: v7,
-                    v6: v6,
-                    v5: v5,
-                    v4: v4,
-                    v3: v3,
-                    released: released,
-                    legacy: legacy),
-                projection: \.v7Compatible)
+        let generations: [(Generation, [MenuBarLayoutConditional]?)] = [
+            (.released, released), (.v3, v3), (.v4, v4), (.v5, v5), (.v6, v6), (.v7, v7), (.current, current),
+        ]
+        var previous = Generation.legacy
+        var preferred = legacy
+        for (generation, candidate) in generations {
+            guard let candidate else { continue }
+            preferred = preferred.map { self.reconcileRules(candidate, with: $0, generation: previous) } ?? candidate
+            previous = generation
         }
-        if let v6 {
-            return self.keepingProjectedRules(
-                current: current,
-                older: self.preferredLibrary(
-                    current: v6,
-                    v5: v5,
-                    v4: v4,
-                    v3: v3,
-                    released: released,
-                    legacy: legacy),
-                projection: \.v6Compatible)
-        }
-        if let v5 {
-            let older = self.preferredLibrary(current: v5, v4: v4, v3: v3, released: released, legacy: legacy)
-            guard let current, let older else { return older }
-            if self.v5CompatibleLibrary(current) == older { return current }
-            guard !older.isEmpty else { return older }
-            let olderIDs = Set(older.map(\.id))
-            let invisible = current.filter { !$0.hasV5Representation && !olderIDs.contains($0.id) }
-            return older + invisible
-        }
-        if let v4 {
-            let older = self.preferredLibrary(current: v4, v3: v3, released: released, legacy: legacy)
-            return older?.map { rule in
-                current?.first { $0.id == rule.id && $0.v4Compatible == rule } ?? rule
-            }
-        }
-        if let v3 {
-            let older = self.preferredLibrary(current: v3, released: released, legacy: legacy)
-            guard let current, let older else { return older }
-            let projected = self.v3CompatibleLibrary(current)
-            if projected == older { return current }
-            guard !older.isEmpty else { return older }
-            let olderIDs = Set(older.map(\.id))
-            let invisible = current.filter { $0.v3Compatible == nil && !olderIDs.contains($0.id) }
-            return older + invisible
-        }
-        if let released {
-            let older = self.preferredLibrary(current: released, legacy: legacy)
-            guard let current, let older else { return older }
-            let projected = self.releasedCompatibleLibrary(current)
-            if projected == older { return current }
-            guard !older.isEmpty else { return older }
-            let olderIDs = Set(older.map(\.id))
-            let invisible = current.filter { $0.releasedCompatible == nil && !olderIDs.contains($0.id) }
-            return older + invisible
-        }
-        if let current {
-            if let legacy, self.legacyCompatibleLibrary(current) != legacy {
-                return legacy
-            }
-            return current
-        }
-        return legacy
+        return preferred
     }
 
     static func encodedLibrary(
@@ -1592,19 +1411,18 @@ enum MenuBarLayoutPersistence {
         throws -> EncodedGenerations
     {
         let encoder = JSONEncoder()
-        let v6 = self.v6CompatibleLibrary(conditionals)
-        let v5 = self.v5CompatibleLibrary(v6)
-        let v3 = self.v3CompatibleLibrary(v6)
-        let released = self.releasedCompatibleLibrary(v6)
+        let v6 = conditionals.map(\.v6Compatible)
+        let v5 = v6.filter(\.hasV5Representation)
+        let released = v6.compactMap(\.releasedCompatible)
         return try EncodedGenerations(
             current: encoder.encode(conditionals),
             v7: encoder.encode(conditionals.map(\.v7Compatible)),
             v6: encoder.encode(v6),
             v5: encoder.encode(v5),
             v4: encoder.encode(v5.map(\.v4Compatible)),
-            v3: encoder.encode(v3),
+            v3: encoder.encode(v6.compactMap(\.v3Compatible)),
             released: encoder.encode(released),
-            legacy: encoder.encode(self.legacyCompatibleLibrary(released)))
+            legacy: encoder.encode(released.compactMap(\.legacyCompatible)))
     }
 
     /// Materialize every generation on upgrade, including a v0.56.8-readable projection.
@@ -1631,8 +1449,7 @@ enum MenuBarLayoutPersistence {
             released: released,
             legacy: legacy)
         if let preferred,
-           current == nil || v7 == nil || v6 == nil || v5 == nil || v4 == nil || v3 == nil || released == nil ||
-           legacy == nil,
+           [current, v7, v6, v5, v4, v3, released, legacy].contains(nil),
            let blobs = try? self.encodedLibrary(preferred)
         {
             userDefaults.set(blobs.current, forKey: MenuBarLayoutUserDefaultsKey.conditionalsCurrent)
@@ -1651,7 +1468,11 @@ enum MenuBarLayoutPersistence {
 extension MenuBarLayout {
     /// Every token in the layout plus all tokens reachable through conditional branches (depth-capped).
     func flattenedTokens(conditionals: [MenuBarLayoutConditional]) -> [MenuBarLayoutToken] {
-        let byID = Dictionary(conditionals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byID = MenuBarLayoutConditional.byID(conditionals)
+        return self.flattenedTokens(byID: byID)
+    }
+
+    func flattenedTokens(byID: [UUID: MenuBarLayoutConditional]) -> [MenuBarLayoutToken] {
         var tokens: [MenuBarLayoutToken] = []
         for token in self.lines.joined() {
             token.appendFlattened(into: &tokens, conditionals: byID, depth: 0)
@@ -1666,8 +1487,8 @@ extension MenuBarLayout {
         conditionals: [MenuBarLayoutConditional])
         -> [MenuBarConditionalPredicate]
     {
-        let byID = Dictionary(conditionals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return self.flattenedTokens(conditionals: conditionals)
+        let byID = MenuBarLayoutConditional.byID(conditionals)
+        return self.flattenedTokens(byID: byID)
             .flatMap { token -> [MenuBarConditionalPredicate] in
                 guard case let .conditional(id) = token, let conditional = byID[id] else { return [] }
                 return conditional.clauses.map(\.predicate)
@@ -1677,17 +1498,8 @@ extension MenuBarLayout {
     /// Returns a layout with every `.conditional(id:)` token matching `id` removed from both lines,
     /// or nil when nothing referenced it (so callers never materialize an unchanged stored layout).
     func removingConditional(id: UUID) -> MenuBarLayout? {
-        var changed = false
-        let filtered = self.lines.map { line in
-            line.filter { token in
-                if case let .conditional(tokenID) = token, tokenID == id {
-                    changed = true
-                    return false
-                }
-                return true
-            }
-        }
-        guard changed else { return nil }
+        let filtered = self.lines.map { $0.filter { $0 != .conditional(id: id) } }
+        guard filtered != self.lines else { return nil }
         return MenuBarLayout(lines: filtered)
     }
 }

@@ -1,8 +1,43 @@
 import Testing
+@preconcurrency import UserNotifications
 @testable import CodexBar
 
 @Suite(.serialized)
 struct QuotaWarningNotificationLogicTests {
+    @MainActor
+    @Test(arguments: [true, false])
+    func `quota and pace warnings forward the sound preference to macOS`(soundEnabled: Bool) {
+        let notifier = SessionQuotaNotifier()
+        var sounds: [Bool] = []
+        notifier.warningPoster = { _, _, _, sound in sounds.append(sound) }
+
+        notifier.postQuotaWarning(
+            event: .init(window: .weekly, threshold: 50, currentRemaining: 49),
+            provider: .codex,
+            soundEnabled: soundEnabled)
+        #expect(sounds == [soundEnabled])
+
+        notifier.postPredictivePaceWarning(
+            event: .init(window: .session, etaSeconds: 600, accountDisplayName: nil),
+            provider: .codex,
+            soundEnabled: soundEnabled)
+        #expect(sounds == [soundEnabled, soundEnabled])
+    }
+
+    @Test(arguments: [true, false])
+    func `only audible warning content requests foreground sound`(soundEnabled: Bool) {
+        let content = AppNotifications.makeNotificationContent(
+            title: "Weekly quota warning",
+            body: "49% remaining",
+            soundEnabled: soundEnabled,
+            categoryIdentifier: AppNotifications.quotaWarningCategoryIdentifier)
+        #expect(content.sound == (soundEnabled ? UNNotificationSound.default : nil))
+        let options = AppNotifications.presentationOptions(
+            categoryIdentifier: content.categoryIdentifier,
+            hasSound: content.sound != nil)
+        #expect(options == (soundEnabled ? [.sound] : []))
+    }
+
     @Test
     func `quota warning copy includes current remaining and threshold`() {
         Self.withAppLanguage("en") {
@@ -152,59 +187,24 @@ struct QuotaWarningNotificationLogicTests {
         }
     }
 
-    @Test
-    func `does nothing without crossing`() {
+    private static let crossingCases: [(Double?, Double, Set<Int>, Int?)] = [
+        (60, 55, [], nil),
+        (55, 45, [], 50),
+        (55, 45, [50], nil),
+        (80, 10, [], 20),
+        (nil, 10, [], 20),
+    ]
+
+    @Test(arguments: Self.crossingCases)
+    func `threshold crossings honor startup severity and already fired warnings`(
+        previous: Double?, current: Double, fired: Set<Int>, expected: Int?)
+    {
         let crossed = QuotaWarningNotificationLogic.crossedThreshold(
-            previousRemaining: 60,
-            currentRemaining: 55,
+            previousRemaining: previous,
+            currentRemaining: current,
             thresholds: [50, 20],
-            alreadyFired: [])
-
-        #expect(crossed == nil)
-    }
-
-    @Test
-    func `detects downward crossing`() {
-        let crossed = QuotaWarningNotificationLogic.crossedThreshold(
-            previousRemaining: 55,
-            currentRemaining: 45,
-            thresholds: [50, 20],
-            alreadyFired: [])
-
-        #expect(crossed == 50)
-    }
-
-    @Test
-    func `skips already fired thresholds`() {
-        let crossed = QuotaWarningNotificationLogic.crossedThreshold(
-            previousRemaining: 55,
-            currentRemaining: 45,
-            thresholds: [50, 20],
-            alreadyFired: [50])
-
-        #expect(crossed == nil)
-    }
-
-    @Test
-    func `chooses most severe threshold when crossing several at once`() {
-        let crossed = QuotaWarningNotificationLogic.crossedThreshold(
-            previousRemaining: 80,
-            currentRemaining: 10,
-            thresholds: [50, 20],
-            alreadyFired: [])
-
-        #expect(crossed == 20)
-    }
-
-    @Test
-    func `startup below threshold warns once at most severe threshold`() {
-        let crossed = QuotaWarningNotificationLogic.crossedThreshold(
-            previousRemaining: nil,
-            currentRemaining: 10,
-            thresholds: [50, 20],
-            alreadyFired: [])
-
-        #expect(crossed == 20)
+            alreadyFired: fired)
+        #expect(crossed == expected)
     }
 
     @Test

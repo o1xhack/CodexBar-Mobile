@@ -37,37 +37,23 @@ extension StatusItemController {
 extension StatusItemController: StatusItemMenuPersistentActionDelegate {
     // MARK: - Actions reachable from menus
 
-    func performStoreRefresh(
-        forceTokenUsage: Bool,
-        refreshOpenMenusWhenComplete: Bool,
-        interaction: ProviderInteraction) async
-    {
-        await self.withProviderInteraction(interaction) {
-            await self.store.refresh(forceTokenUsage: forceTokenUsage)
+    func performDeferredStoreRefresh() async {
+        await self.withProviderInteraction(.background) {
+            await self.store.refresh(forceTokenUsage: false)
             guard !Task.isCancelled, !self.hasPreparedForAppShutdown else { return }
             self.store.scheduleStorageFootprintRefreshForOverview(force: true)
-            if refreshOpenMenusWhenComplete {
-                self.refreshOpenMenusAfterExplicitStoreAction()
-            } else {
-                self.invalidateMenus()
-            }
+            self.invalidateMenus()
         }
     }
 
-    func performStoreRefresh(
-        enrichmentMode: UsageStore.RefreshEnrichmentMode,
-        refreshOpenMenusWhenComplete: Bool,
-        interaction: ProviderInteraction) async
-    {
-        await self.withProviderInteraction(interaction) {
-            await self.store.refresh(enrichmentMode: enrichmentMode)
+    private func performGlobalManualRefresh() async {
+        await self.withProviderInteraction(.userInitiated) {
+            await self.store.refresh(
+                enrichmentMode: .forcedBackground,
+                includeOverviewAccounts: self.shouldRefreshCodexOverviewAccounts(isGlobalRefresh: true))
             guard !Task.isCancelled, !self.hasPreparedForAppShutdown else { return }
             self.store.scheduleStorageFootprintRefreshForOverview(force: true)
-            if refreshOpenMenusWhenComplete {
-                self.refreshOpenMenusAfterExplicitStoreAction()
-            } else {
-                self.invalidateMenus()
-            }
+            self.refreshOpenMenusAfterExplicitStoreAction()
         }
     }
 
@@ -244,10 +230,7 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
                     self.refreshOpenMenusAfterUserPluginRefresh(provider)
                 }
             } else {
-                await self.performStoreRefresh(
-                    enrichmentMode: .forcedBackground,
-                    refreshOpenMenusWhenComplete: true,
-                    interaction: .userInitiated)
+                await self.performGlobalManualRefresh()
             }
             guard !Task.isCancelled, !self.hasPreparedForAppShutdown else { return }
             completed = true
@@ -387,6 +370,9 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
         if provider == .alibaba {
             return self.settings.alibabaCodingPlanAPIRegion.dashboardURL
         }
+        if provider == .stepfun {
+            return self.settings.stepfunRegion.dashboardURL
+        }
         if provider == .alibabatokenplan {
             return AlibabaTokenPlanUsageFetcher.dashboardURL(
                 region: self.settings.alibabaTokenPlanAPIRegion,
@@ -454,7 +440,6 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
         guard let urlString,
               let url = URL(string: urlString) else { return }
 
-        let autoStart = true
         let accountEmail = self.store.codexAccountEmailForOpenAIDashboard()
         let cacheScope = self.store.codexCookieCacheScopeForOpenAIWeb()
         guard OpenAICreditsPurchaseWindowController.canOpenPurchaseWindow(
@@ -470,7 +455,7 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
             purchaseURL: url,
             accountEmail: accountEmail,
             cacheScope: cacheScope,
-            autoStartPurchase: autoStart)
+            autoStartPurchase: true)
         self.creditsPurchaseWindow = controller
     }
 
@@ -633,7 +618,7 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
 
         let provider = self.resolvedShortcutProvider()
         // Use the lazy accessor to ensure the item exists
-        let item = self.lazyStatusItem(for: provider)
+        let item = self.shortcutStatusItem(for: provider)
         item.button?.performClick(nil)
     }
 
@@ -655,7 +640,7 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
         } else if let provider, let existing = self.statusItems[provider.instanceID], existing.isVisible {
             existing
         } else {
-            self.lazyStatusItem(for: provider ?? .codex)
+            self.shortcutStatusItem(for: provider ?? .codex)
         }
 
         guard let button = item.button,
@@ -903,10 +888,7 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
 
     func presentCursorLoginResult(_ result: CursorLoginRunner.Result) {
         switch result.outcome {
-        case .success:
-            return
-        case .cancelled:
-            // User closed the window; no alert needed
+        case .success, .cancelled:
             return
         case let .failed(message):
             self.presentLoginAlert(title: L("Grok Build login failed"), message: message)

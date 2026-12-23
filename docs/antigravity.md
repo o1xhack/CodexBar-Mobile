@@ -16,8 +16,15 @@ Auto reads these sources in order:
 2. The local CLI statusLine snapshot, if the user has configured the callback below.
 3. The existing offline conversation count. This is history, not measured quota.
 
-Install `agy` v1.5.22 or later (`brew install --cask antigravity-cli`) and run `agy` yourself to sign in.
-CodexBar never starts a login flow. `ANTIGRAVITY_CLI_PATH` can select an executable; an invalid explicit
+Install `agy` v1.5.22 or later (`brew install --cask antigravity-cli`). With **Usage source → Auto**, use
+**Login with Google** in the Antigravity menu or **Open Terminal** in the provider settings. This opens
+[`agy login`](https://antigravity.google/docs/cli/reference/) in your selected terminal using the same
+executable as the quota check. Complete sign-in there, then refresh CodexBar. The terminal uses its own
+environment and agy handles the entire session. CodexBar never reads login output or credentials.
+Background refreshes and the passive statusLine source never start sign-in. If a sign-in error causes Auto
+to show a cached statusLine snapshot, the diagnostic includes the command to reconnect.
+
+`ANTIGRAVITY_CLI_PATH` can select an executable. An invalid explicit
 path does not fall through to another installation. Older or unrecognized versions show
 “Update agy to v1.5.22 or later”; CodexBar does not fall back to `-p /usage`.
 An offline fallback retains the CLI failure as a safe diagnostic.
@@ -26,7 +33,9 @@ An offline fallback retains the CLI failure as a safe diagnostic.
 `agy usage --json` for scripts from v1.5.22 and says its output matches `agy -p "/usage"`.
 The command is unavailable with Gemini API-key authentication. The quota parser accepts the established
 successful `command.name: "usage"` / `command.data.groups` report and a direct `groups` payload, with
-snake-case or camel-case quota fields. Unknown or disabled allowances remain unavailable.
+snake-case or camel-case quota fields. Reset times accept ISO-8601 with or without fractional seconds.
+A zero or pre-epoch timestamp means no scheduled reset. The percentage stays visible, generic reset tokens
+show a dash, and pinned timers disappear. Unknown or disabled allowances remain unavailable.
 Google does not document an approved third-party polling interval; CodexBar retains its existing refresh cadence.
 
 The command runs with closed stdin in a private temporary working directory, with a 90-second timeout,
@@ -91,7 +100,7 @@ records the current fetch time. Empty events leave the last reading in place.
 History uses the original capture time, so repeatedly reading a cached snapshot does not add new observations.
 The callback and reader both honor `HOME` when locating the snapshot, including on Linux.
 The source waits for its first quota-bearing event and has no network or CLI-probe fallback.
-The macOS menu uses the shared idle-family rule; provider details retain every reported family.
+The macOS menu retains the compact idle-family filter; provider details retain every reported family.
 Explicit CLI `--status` requests can still fetch the public service status.
 Other providers keep their configured refresh cadence.
 
@@ -100,36 +109,60 @@ Re-enable the status line or restart `agy` if repeated failures disabled the cal
 
 ## UI mapping
 
-The menu, CLI, dashboard and provider widgets retain the Gemini and Claude/GPT five-hour and weekly
+The menu, CLI, dashboard and provider widgets retain the Gemini and third-party five-hour and weekly
 allowances supplied by the CLI. Missing quota is unavailable, never zero usage. Offline counts are labeled
 Offline and have unknown quota. The provider has no OAuth account picker or inferred app-version row.
 
+For third-party quotas, the explicit `Models within this group:` list in `agy usage --json` takes precedence
+over the group name. A Claude-only list shows **Claude** even when the name still says “Claude and GPT models”.
+Without a model list, CodexBar uses the group name. Mixed groups keep **Claude/GPT**. These labels share the
+same bucket IDs, so saved percentages, clocks and quota history stay attached to their original windows.
+
+- If the CLI disables a five-hour allowance with a valid percentage and reports zero weekly quota left
+  in the same group, the menu and provider settings show **Weekly limit reached** instead of a percentage.
+  Missing readings stay **Unavailable**. Dashboard JSON uses null percentages for unavailable summary rows.
+- Weekly reset confetti, notifications and hooks wait for the previous reset time to pass and a new future
+  reset time to appear. Crossing back below 1% within the same week does not count. When the source supplies
+  no reset times, the detector still uses the drop from above 1% to 1% or less.
 - Menu-bar layout Session and Weekly tokens independently select the most constrained known quota-summary row for
   each cadence across model families. They do not use the Gemini and Claude/GPT family representatives, which can
   represent different cadences. Unknown or missing summary cadences remain unavailable; snapshots without summary
   rows retain the standard cadence fallback. Automatic selection, its exhausted-quota option, and explicit family
   metrics retain their existing selection policies.
+- In the two-bar menu icon, selecting a named **Menu bar metric** such as **Gemini 5-hour** or **Gemini weekly**
+  pins both bars to that family. The top bar tracks five-hour quota and the bottom bar tracks weekly quota.
+  Missing allowances stay unavailable. Automatic and generic metrics still compare families for each bar.
 - The **Menu bar metric** picker calls its generic choices **Session** and **Weekly**, matching their cadence
   selection across families. Choosing one rewrites every top-level generic percentage; it does not select a family
   or change reset tokens. Use Layout for a mixed pair.
 - To pin one family's quotas, open **Settings → Display → Menu Bar → Layout**, select **Antigravity**, and add
   **Gemini 5-hour %** plus **Gemini weekly %**, or the corresponding **Claude/GPT** choices from Usage. Add a
-  **Line break** for a stacked display. In English, Gemini five-hour uses `5h`; the weekly chips use `G W` and `C/G W`.
+  **Line break** for a stacked display. When the visible percentages all refer to one family, pinned chips
+  use short labels such as `5h` and `W`. When both families appear, even across rows or through a generic
+  percentage, pinned chips show `G` for Gemini and `C`, `GPT` or `C/G` for the reported third-party group.
+  Pace and hidden chips do not count.
   Labels are localized and VoiceOver keeps the full titles. These choices appear when the corresponding known
   quota-summary windows are available. A saved token shows a dash for a missing or unknown family allowance,
   without borrowing another cadence or family. The generic **Weekly %** still shows the most constrained family.
   When usage ties, session and weekly chips, reset times, and pace follow Gemini; higher usage still takes priority.
-  Reset tokens remain independent: plain **Resets in** follows Auto, and **Weekly: Resets in** follows the generic
-  weekly cadence. Family-pinned reset tokens are not available.
+  In Time, choose **Gemini 5-hour: Resets in** and **Gemini weekly: Resets in** beside the corresponding
+  percentages to pin both lines to that family's own buckets. The Claude/GPT choices work the same way.
+  Each named **Resets in** choice has a matching **Reset at** clock (for example, **Gemini weekly: Reset at**),
+  and both hide with their separator if that bucket lacks a reset time, without borrowing another family's timer.
+  Generic reset tokens remain independent: plain **Resets in** follows Auto,
+  and **Weekly: Resets in** follows the generic weekly cadence.
 - Antigravity reports every model family the plan covers, so an account that only uses Gemini still receives a
-  Claude/GPT pair with zero usage. Widgets and menus hide a family once every lane in it reports known zero usage.
-  A family with unknown usage stays visible, and every family remains visible when all are untouched, for example
-  right after a weekly reset. Provider details is the diagnostic surface and always lists every family, the same
-  principle it already applies to cost data. The filter is display-only: the snapshot, raw CLI JSON, and menu-bar
-  ranking still see every window, and menu-bar selection ranks by highest used, so an untouched family never wins.
+  Claude/GPT pair with zero usage. For `agy usage --json`, menu cards honor **Visible usage items** for every
+  reported enabled quota family, including known 100%-remaining Gemini windows beside partially used Claude/GPT
+  windows. A reset does not hide an enabled CLI row. Missing windows stay absent and unknown usage stays
+  unavailable; the menu never invents quotas.
+- StatusLine menu cards and widgets retain the compact idle-family rule: a family hides only when every lane
+  reports known zero usage and another family is active. Unknown usage stays visible, as does every family when
+  all are untouched. Provider details always list every reported family. This display-only filter preserves the
+  snapshot, raw CLI JSON, and menu-bar ranking; the menu bar still ranks by highest used, so an untouched family
+  never wins.
 - The dashboard-v1 payload keeps every family for its script clients and marks the lanes of an untouched family with
-  `idle` instead. The `codexbar serve` web UI skips those rows, so the web card matches the menu without repeating
-  the family rule in JavaScript. See `docs/dashboard-api.md`.
+  `idle` instead. The `codexbar serve` web UI skips those rows without repeating the family rule in JavaScript. See `docs/dashboard-api.md`.
 - CLI text and `cards` render quota-summary buckets once, using the same idle-family visibility rule. Missing or disabled quota stays unavailable, including in brief cards, while reset context remains visible. Raw JSON retains every bucket.
 - Linux and Omarchy list each measured quota-summary bucket once with its family title. Each family's selected representative stays first for the tray meters; stable bucket IDs preserve row and notification identity when titles change or quota values match.
 
@@ -173,14 +206,23 @@ is added.
 ## Local token history
 
 Recognized Gemini 3.1 Pro product and effort aliases use the catalog’s preview-model rates while retaining their
-recorded breakdown names. See [model pricing](model-pricing.md) for the supported aliases.
+recorded breakdown names. Recorded Claude Sonnet 5.5 medium/high and Opus 5.5 high turns fall back to the
+corresponding base model’s rates. See [model pricing](model-pricing.md) for the supported aliases.
 
-Local history reads only the existing recognized roots: `~/.gemini/antigravity-cli/conversations/*.db`,
+By default, local history reads only these Gemini roots: `~/.gemini/antigravity-cli/conversations/*.db`,
 `~/.gemini/antigravity-acp/conversations/*.db`, `~/.gemini/antigravity/*.db`, and `~/.gemini/antigravity/conversations/*.db`. `GEMINI_CLI_HOME` replaces
 `~/.gemini` as the primary home. **Settings → Providers → Antigravity → Additional Gemini profile homes**
 lets you opt in to other homes with a folder picker and remove them individually. Select each profile's
 Gemini directory (usually its `.gemini` directory), not its parent HOME or its `conversations` directory.
 For T3 Code, select the profile directory containing `antigravity-acp`.
+
+For Orca, select `~/Library/Application Support/orca/agy-sessions` on macOS, the corresponding
+`orca/agy-sessions` directory under your Linux config home, or a single session folder inside it.
+Orca history is opt-in. CodexBar reads only `<session>/conversations/*.db` under the selected session root,
+skips hidden and symlinked session directories, and treats a linked conversations directory as incomplete.
+The same scan limits and duplicate checks apply across Gemini and Orca. This selection affects local history
+only and leaves the offline conversation count unchanged.
+
 The CLI reads the same `antigravityAdditionalProfileHomes` array from the Antigravity provider entry in
 `~/.codexbar/config.json` (or `CODEXBAR_CONFIG`):
 
@@ -196,7 +238,7 @@ The CLI reads the same `antigravityAdditionalProfileHomes` array from the Antigr
 ```
 
 Use absolute paths or `~/…` relative to the refresh environment's HOME. An empty or omitted list keeps
-single-home behavior. Each selected home contributes the same recognized directories; CodexBar never
+single-home behavior. Each selected Gemini home contributes the same recognized directories. CodexBar never
 discovers additional homes from running processes or by traversing unrelated directories. Duplicate paths
 (including symlink aliases) are scanned once. Copied databases retaining their conversation filename are
 deduplicated by conversation and row/request identity; distinct conversations remain separate. Conflicting

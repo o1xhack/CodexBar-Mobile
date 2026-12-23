@@ -2,12 +2,21 @@ import CodexBarCore
 import Foundation
 
 extension SettingsStore {
+    var stepfunRegion: StepFunRegion {
+        get { self.providerConfig(for: .stepfun)?.stepfunRegion ?? .chinaMainland }
+        set { self.updateProviderConfig(provider: .stepfun) { $0.stepfunRegion = newValue } }
+    }
+
     /// Username for StepFun login — stored in the apiKey config field.
     var stepfunUsername: String {
         get { self.configSnapshot.providerConfig(for: .stepfun)?.sanitizedAPIKey ?? "" }
         set {
+            let normalized = self.normalizedConfigValue(newValue)
             self.updateProviderConfig(provider: .stepfun) { entry in
-                entry.apiKey = self.normalizedConfigValue(newValue)
+                entry.apiKey = normalized
+                if normalized == nil {
+                    entry.stepfunPassword = nil
+                }
             }
             self.logProviderModeChange(
                 provider: .stepfun,
@@ -18,10 +27,10 @@ extension SettingsStore {
 
     /// Password for StepFun login — stored in the cookieHeader config field (secure storage).
     var stepfunPassword: String {
-        get { self.configSnapshot.providerConfig(for: .stepfun)?.sanitizedCookieHeader ?? "" }
+        get { self.configSnapshot.providerConfig(for: .stepfun)?.stepfunPassword ?? "" }
         set {
             self.updateProviderConfig(provider: .stepfun) { entry in
-                entry.cookieHeader = self.normalizedConfigValue(newValue)
+                entry.stepfunPassword = self.normalizedConfigValue(newValue)
             }
             self.logSecretUpdate(provider: .stepfun, field: "password", value: newValue)
         }
@@ -39,22 +48,17 @@ extension SettingsStore {
     }
 
     var stepfunCookieSource: ProviderCookieSource {
-        get { self.resolvedCookieSource(provider: .stepfun, fallback: .auto) }
+        get { self.resolvedCookieSource(provider: .stepfun, fallback: self.stepfunToken.isEmpty ? .auto : .manual) }
         set { self.setCookieSource(newValue, provider: .stepfun) }
     }
 
     func stepfunSettingsSnapshot(tokenOverride: TokenAccountOverride?) -> ProviderSettingsSnapshot
         .StepFunProviderSettings
     {
-        let cookieSettings: ProviderSettingsSnapshot.CookieProviderSettings = self.resolvedCookieSettings(
-            provider: .stepfun,
-            configuredSource: self.stepfunCookieSource,
-            configuredHeader: self.stepfunToken,
-            tokenOverride: tokenOverride)
-        return ProviderSettingsSnapshot.StepFunProviderSettings(
-            cookieSource: cookieSettings.cookieSource,
-            manualToken: cookieSettings.manualCookieHeader ?? "",
-            username: self.stepfunUsername,
-            password: self.stepfunPassword)
+        var config = self.configSnapshot.providerConfig(for: .stepfun)
+        config?.cookieSource = self.stepfunCookieSource
+        let account = ProviderTokenAccountSelection.selectedAccount(
+            provider: .stepfun, settings: self, override: tokenOverride)
+        return StepFunProviderDescriptor.settings(.init(config: config, account: account))
     }
 }

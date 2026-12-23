@@ -3,7 +3,6 @@ import CodexBarCore
 import SwiftUI
 
 extension StatusItemController {
-    /// Smart update: rebuild everything below the provider switcher while keeping the switcher view intact.
     struct MenuUpdateContext {
         let provider: UsageProvider?
         let currentProvider: UsageProvider
@@ -28,11 +27,27 @@ extension StatusItemController {
                 switcherView.updateQuotaIndicators()
             }
             let outgoingSelection = self.lastMergedMenuContentSelection
-            let isSelectionSwitch = outgoingSelection != nil && outgoingSelection != context.switcherSelection
-            let enabledProviders = self.store.enabledFirstPartyProvidersForDisplay()
+            let outgoing = MergedSwitcherContentCacheContext(
+                menuWidth: context.menuWidth,
+                codexAccountDisplay: self.lastCodexAccountMenuDisplay,
+                tokenAccountDisplay: self.lastTokenAccountMenuDisplay,
+                contentVersion: nil)
+            self.lastCodexAccountMenuDisplay = context.codexAccountDisplay
+            self.lastTokenAccountMenuDisplay = context.tokenAccountDisplay
+            self.rememberMergedSwitcherState(
+                context.switcherSelection,
+                includesOverview: self.lastSwitcherIncludesOverview)
+            defer {
+                self.refreshMenuCardHeights(in: menu)
+                self.cacheVisibleMergedSwitcherContent(
+                    in: menu,
+                    selection: context.switcherSelection,
+                    contentStartIndex: contentStartIndex,
+                    menuWidth: context.menuWidth,
+                    contentVersion: self.menuSession.contentVersion)
+            }
 
-            if isSelectionSwitch,
-               let outgoingSelection,
+            if let outgoingSelection, outgoingSelection != context.switcherSelection,
                let cachedItems = self.reusableMergedSwitcherContent(
                    for: context.switcherSelection,
                    in: menu,
@@ -45,33 +60,14 @@ extension StatusItemController {
                 // Park the outgoing payloads for an equally instant switch-back. Compatible
                 // menu-item shells stay attached, avoiding the empty intermediate layout that
                 // AppKit can visibly render when the whole content block is removed first.
-                let outgoingCodexAccountDisplay = self.lastCodexAccountMenuDisplay
-                let outgoingTokenAccountDisplay = self.lastTokenAccountMenuDisplay
-                self.rememberMergedSwitcherState(enabledProviders, context.switcherSelection)
                 let displacedItems = self.replaceMenuContentKeepingRowsVisible(
                     menu,
                     fromIndex: contentStartIndex,
                     with: cachedItems)
                 // Cached items may have changed refresh state while detached from a menu.
                 self.updatePersistentRefreshItemsEnabled()
-                self.refreshMenuCardHeights(in: menu)
                 self.cacheMergedSwitcherContent(
-                    displacedItems,
-                    in: menu,
-                    selection: outgoingSelection,
-                    context: MergedSwitcherContentCacheContext(
-                        menuWidth: context.menuWidth,
-                        codexAccountDisplay: outgoingCodexAccountDisplay,
-                        tokenAccountDisplay: outgoingTokenAccountDisplay,
-                        contentVersion: nil))
-                self.lastCodexAccountMenuDisplay = context.codexAccountDisplay
-                self.lastTokenAccountMenuDisplay = context.tokenAccountDisplay
-                self.cacheVisibleMergedSwitcherContent(
-                    in: menu,
-                    selection: context.switcherSelection,
-                    contentStartIndex: contentStartIndex,
-                    menuWidth: context.menuWidth,
-                    contentVersion: self.menuSession.contentVersion)
+                    displacedItems, in: menu, selection: outgoingSelection, context: outgoing)
                 return
             }
 
@@ -88,18 +84,10 @@ extension StatusItemController {
                 displacedSelection: outgoingSelection,
                 preserveHighlightedItem: true)
             defer { self.clearMenuCardViewRecyclePool() }
-            self.rememberMergedSwitcherState(enabledProviders, context.switcherSelection)
             let scratch = NSMenu()
             scratch.autoenablesItems = false
             self.addSwitcherScopedMenuContent(into: scratch, captureMenu: menu, context: context)
             self.reconcileMenuContent(menu, fromIndex: contentStartIndex, shapes: shapes, with: scratch)
-            self.refreshMenuCardHeights(in: menu)
-            self.cacheVisibleMergedSwitcherContent(
-                in: menu,
-                selection: context.switcherSelection,
-                contentStartIndex: contentStartIndex,
-                menuWidth: context.menuWidth,
-                contentVersion: self.menuSession.contentVersion)
         }
     }
 
@@ -111,19 +99,16 @@ extension StatusItemController {
         captureMenu: NSMenu,
         context: MenuUpdateContext)
     {
-        self.addCodexAccountSwitcherIfNeeded(
-            to: target,
-            display: context.codexAccountDisplay,
-            width: context.menuWidth,
-            captureMenu: captureMenu)
-        self.lastCodexAccountMenuDisplay = context.codexAccountDisplay
-        self.addTokenAccountSwitcherIfNeeded(
-            to: target,
-            display: context.tokenAccountDisplay,
-            width: context.menuWidth,
-            captureMenu: captureMenu)
-        self.lastTokenAccountMenuDisplay = context.tokenAccountDisplay
-
+        if let display = context.codexAccountDisplay, display.showSwitcher {
+            self.addSwitcher(
+                self.makeCodexAccountSwitcherView(display: display, menu: captureMenu, width: context.menuWidth),
+                to: target)
+        }
+        if let display = context.tokenAccountDisplay, display.showSwitcher {
+            self.addSwitcher(
+                self.makeTokenAccountSwitcherView(display: display, menu: captureMenu, width: context.menuWidth),
+                to: target)
+        }
         let menuContext = MenuCardContext(
             currentProvider: context.currentProvider,
             selectedProvider: context.provider,

@@ -13,8 +13,7 @@ struct AlibabaCodingPlanProviderImplementation: ProviderImplementation {
 
     @MainActor
     func settingsSnapshot(context: ProviderSettingsSnapshotContext) -> ProviderSettingsSnapshotContribution? {
-        _ = context
-        return .alibaba(context.settings.alibabaCodingPlanSettingsSnapshot())
+        .alibaba(context.settings.alibabaCodingPlanSettingsSnapshot())
     }
 
     @MainActor
@@ -37,7 +36,9 @@ struct AlibabaCodingPlanProviderImplementation: ProviderImplementation {
                         off: L("%@ cookies are disabled.", "Alibaba"))
                 },
                 trailingText: {
-                    ProviderCookieSourceUI.cachedTrailingText(provider: .alibaba)
+                    ProviderCookieSourceUI.cachedTrailingText(
+                        provider: .alibaba,
+                        scope: context.settings.alibabaCodingPlanAPIRegion.cookieCacheScope)
                 }),
             ProviderSettingsPickerDescriptor(
                 id: "alibaba-coding-plan-region",

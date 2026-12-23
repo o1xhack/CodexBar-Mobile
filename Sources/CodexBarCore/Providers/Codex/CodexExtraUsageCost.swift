@@ -45,7 +45,23 @@ public enum CodexExtraUsageCost {
         liveCredits: CreditsSnapshot?,
         attached: ProviderCostSnapshot?) -> ProviderCostSnapshot?
     {
-        self.resolving(liveCost: self.providerCost(from: liveCredits), attached: attached)
+        let cost = self.resolving(liveCost: self.providerCost(from: liveCredits), attached: attached)
+        guard let liveCredits, liveCredits.codexMonthlyCreditsUsed != nil,
+              let cost, cost.currencyCode == Self.currencyCode, cost.limit > 0,
+              liveCredits.updatedAt >= cost.updatedAt else { return cost }
+        // An explicit no-cap reading retires the old cap, independently of any purchased balance.
+        guard let date = self.balanceDate(cost) else { return nil }
+        var balance = ProviderCostSnapshot(
+            used: 0,
+            limit: 0,
+            currencyCode: Self.currencyCode,
+            period: "Extra usage",
+            balance: cost.balance,
+            balanceUpdatedAt: date,
+            balanceIsWorkspace: cost.balanceIsWorkspace,
+            updatedAt: date)
+        balance.balanceIsUnavailable = cost.balanceIsUnavailable
+        return balance
     }
 
     public static func resolving(
@@ -109,6 +125,7 @@ public enum CodexExtraUsageCost {
             events: credits.events,
             updatedAt: replaceBalance ? balanceDate ?? credits.updatedAt : credits.updatedAt,
             codexCreditLimit: limit,
+            codexMonthlyCreditsUsed: limit == nil ? credits.codexMonthlyCreditsUsed : nil,
             balanceReadSucceeded: replaceBalance ? cost.balanceIsUnavailable != true : credits.balanceReadSucceeded,
             creditsAvailable: replaceBalance && cost.balanceIsUnavailable == true ? true : credits.creditsAvailable,
             balanceIsWorkspace: replaceBalance ? cost.balanceIsWorkspace == true : credits.balanceIsWorkspace)
@@ -121,15 +138,11 @@ public enum CodexExtraUsageCost {
 
     /// Purchased extra credits that are distinct from the monthly included/assigned cap.
     public static func purchasedExtraCreditsBalance(from credits: CreditsSnapshot) -> Double? {
-        guard credits.balanceReadSucceeded else { return nil }
+        guard credits.balanceReadSucceeded, credits.remaining > 0 else { return nil }
         // An independently fetched workspace pool can happen to equal the personal cap's remainder.
-        if credits.hasWorkspaceBalance { return credits.remaining > 0 ? credits.remaining : nil }
-        if let monthly = credits.codexCreditLimit {
-            guard abs(credits.remaining - monthly.remaining) > 0.000_1, credits.remaining > 0 else {
-                return nil
-            }
-            return credits.remaining
+        if !credits.hasWorkspaceBalance, let monthly = credits.codexCreditLimit {
+            guard abs(credits.remaining - monthly.remaining) > 0.000_1 else { return nil }
         }
-        return credits.remaining > 0 ? credits.remaining : nil
+        return credits.remaining
     }
 }

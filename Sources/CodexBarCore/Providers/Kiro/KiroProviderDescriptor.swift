@@ -18,9 +18,7 @@ public enum KiroProviderDescriptor {
                 toggleTitle: "Show Kiro usage",
                 cliName: "kiro",
                 defaultEnabled: false,
-                widgetSelectable: false,
-                isPrimaryProvider: false,
-                usesAccountFallback: false,
+                widgetSelectable: true,
                 debugLogUnavailableMessage: "Kiro debug log not yet implemented",
                 dashboardURL: "https://app.kiro.dev/account/usage",
                 statusPageURL: nil,
@@ -48,6 +46,8 @@ public enum KiroProviderDescriptor {
                 menuCard: ProviderMenuCardPresentation(primaryDetailKind: .kiroCredits)),
             fetchPlan: ProviderFetchPlan(
                 sourceModes: [.auto, .cli],
+                unavailableMessage: "Kiro usage requires the Kiro CLI. " +
+                    "Install it from https://kiro.dev/docs/cli/ and run 'kiro-cli login' first.",
                 pipeline: ProviderFetchPipeline(resolveStrategies: { _ in [KiroCLIFetchStrategy()] })),
             cli: ProviderCLIConfig(
                 name: "kiro",

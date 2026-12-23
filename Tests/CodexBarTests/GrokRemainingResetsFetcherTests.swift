@@ -300,8 +300,9 @@ struct GrokRemainingResetsFetcherTests {
             now: later,
             refresh: { _, _, _ in nil })
         #expect(failed.observedAt == readAt)
-        let cached = await failed.resolved(at: later, requiresCompleteness: false)
-        #expect(cached.snapshot?.updatedAt == readAt)
+        let cached = GrokRemainingResetsFetcher.snapshot(
+            tokens: failed.tokens, now: later, observedAt: failed.observedAt)
+        #expect(cached?.updatedAt == readAt)
         let retained = try #require(await failed.snapshotTask?.value)
         #expect(retained.updatedAt == readAt)
         #expect(retained.expirations == [token.expiresAt])
@@ -325,8 +326,10 @@ struct GrokRemainingResetsFetcherTests {
             now: readAt.addingTimeInterval(10),
             refresh: { _, _, _ in nil })
         #expect(cachedLookup.snapshotTask == nil)
-        let cached = await cachedLookup.resolved(at: readAt.addingTimeInterval(10), requiresCompleteness: false)
-        let snapshot = try #require(cached.snapshot)
+        let snapshot = try #require(GrokRemainingResetsFetcher.snapshot(
+            tokens: cachedLookup.tokens,
+            now: readAt.addingTimeInterval(10),
+            observedAt: cachedLookup.observedAt))
         #expect(snapshot.expirations.isEmpty)
         #expect(snapshot.updatedAt == readAt)
         #expect(GrokRemainingResetsFetcher.snapshot(tokens: [], now: readAt) == nil)

@@ -59,6 +59,10 @@ builds retain the menu-backed workaround for disabled picker items when SDK 26 b
 compiler/SDK combinations need separate validation. Keep the workaround until both SDK 26-linked and
 SDK 27-linked builds have verified interactive, persisted selection.
 
+Keep the native picker's option builder independent of its selection binding. SwiftUI caches the tagged
+list through that binding, so capturing the whole picker in `ForEach` keeps its option views alive after
+Settings closes. `SettingsWindowLifetimeTests` checks that the selection is released on teardown.
+
 Usage & Spend measures the ideal width of its time-range and detail pickers. Segmented controls are used when all labels fit; narrower panes use pop-up menus with the same choices and selection bindings. Check the 800-point Settings window with both the default and widest sidebar, and widen it to verify the segmented presentation returns.
 
 Keep large initializer and `#expect` expressions simple: bind intermediate values
@@ -541,8 +545,8 @@ launch-count, isolation, and stale-artifact assertions remain independent of the
 Ordinary tests deny Codex credential-file access at the Codex-owned I/O boundaries, before reads,
 existence probes, or writes. Detection uses the actual process name/environment, independently of
 the credential environment under test. `HOME`, `CODEX_HOME`, `XDG_DATA_HOME`, and
-`CODEXBAR_ALLOW_TEST_KEYCHAIN_ACCESS` do not authorize files. The disabled live-account test remains
-disabled; neither `LIVE_TEST` nor Keychain permission alone bypasses this boundary.
+`CODEXBAR_ALLOW_TEST_KEYCHAIN_ACCESS` do not authorize files. Neither live-test flags nor Keychain
+permission alone bypass this boundary.
 
 Use `CodexCredentialFileAccess.withFixtureScope(.init(files: [...], roots: [...]))` for an explicitly
 owned fixture. Synchronous and asynchronous forms restore the previous scope on return or throw.
@@ -764,27 +768,32 @@ group executes. Local runs with missing helpers, unsupported toolchains, or Linu
 SwiftPM path with a diagnostic. On CI, requesting direct workers requires a verified direct runtime:
 capability failures also fail the job instead of falling back to serial execution.
 
-Hosted macOS CI runs the complete inventory with two direct workers on one `xcode-27` (Xcode 27)
+Hosted macOS CI runs the complete inventory with four direct workers on one `xcode-27` (Xcode 27)
 runner, retaining the 75-minute test step and 90-minute job limits. All groups are required:
 discovery, admission, helper crashes, unrecovered timeouts and test failures fail the job. Group size remains
 eight with a 120-second suite timeout and no retries for ordinary test failures. Timed-out groups retain
-the existing isolated-selection retry policy; each retry has its own deadline. Three independent
-hosted complete-inventory runs validated this mode before enabling it.
+the existing isolated-selection retry policy; each retry has its own deadline.
+Discovery and plugin goldens use `Scripts/ci_swift.sh` for native SwiftPM debug builds without
+indexing or debug symbols. Keep the wrapper in the cache context when changing build options.
 Both serial and direct modes print ordered selection groups and timing summaries.
 Discovery-home cleanup unmounts volumes Xcode mounted beneath that temporary home before deleting it,
 without following symlinks. Unmount, traversal, and deletion errors still fail discovery.
 
 Each macOS job restores a compiled SwiftPM cache bound to its toolchain, SDK, architecture,
-package state and build scripts/options. The helper verifies tracked input contents and permissions
-before restoring unchanged file timestamps. Changed contents invalidate preserved or backdated
-timestamps; added/deleted package paths or changed package symlink targets require clean products.
+package state and build scripts/options. Preserve subsecond product and dependency timestamps
+with POSIX tar. The helper verifies tracked file contents and permissions before restoring unchanged
+timestamps and invalidates changed files even when backdated. Native SwiftPM replans added,
+renamed and deleted regular Swift files within existing targets, including test discovery. Keep
+the resource roots in `Scripts/ci_swiftpm_cache.py` aligned with `Package.swift`. Removing or
+renaming a resource discards its target's debug bundle, since SwiftPM can leave stale files in place.
+A changed manifest, target set, package symlink or unrecognized path change requires clean products.
 Missing, invalid or unverifiable metadata also cleans products before rebuilding. Symlink payloads
 are checked without following them; reuse requires each package link to name a regular tracked file
 in both snapshots, whose contents are verified separately. External, untracked, chained and directory
 targets, including noncanonical paths that could conceal a symlink ancestor, require clean products
 without reading or modifying the target. Only successful main jobs with a clean tracked tree
-save new snapshots, and cleanup keeps one snapshot per active lane and deletes retired lanes. The first main run seeds the cache;
-a cache miss or a changed input graph still requires a cold build.
+save shared snapshots, and cleanup keeps one snapshot per active lane and deletes retired lanes. The first main run seeds the cache;
+a cache miss still requires a cold build.
 
 The adapter includes both public and private platform framework search paths and disables Swift
 Testing during XCTest discovery, matching SwiftPM's launcher. Probe failures print the helper,

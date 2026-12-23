@@ -3,29 +3,26 @@ import SwiftUI
 
 @MainActor
 struct HooksPane: View {
-    @Bindable var settings: SettingsStore
+    let settings: SettingsStore
 
     var body: some View {
         Form {
-            Section {
-                Toggle(isOn: self.enabledBinding) {
-                    SettingsRowLabel(L("hooks_enable_title"), subtitle: L("hooks_enable_subtitle"))
-                }
+            Section(L("tab_hooks")) {
+                Toggle(L("hooks_enable_title"), subtitle: L("hooks_enable_subtitle"), isOn: self.enabledBinding)
                 Label(L("hooks_trust_warning"), systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            } header: {
-                Text(L("tab_hooks"))
             }
 
-            Section {
-                if self.settings.hookRules.isEmpty {
+            Section(L("hooks_rules_header")) {
+                let rules = self.settings.hookRules
+                if rules.isEmpty {
                     Text(L("hooks_empty"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(self.settings.hookRules) { rule in
+                    ForEach(rules) { rule in
                         HookRuleRow(
                             rule: self.binding(for: rule),
                             onDelete: { self.settings.removeHookRule(id: rule.id) })
@@ -37,9 +34,7 @@ struct HooksPane: View {
                 } label: {
                     Label(L("hooks_add_rule"), systemImage: "plus")
                 }
-                .disabled(!HookEditorValidation.canAddRule(count: self.settings.hookRules.count))
-            } header: {
-                Text(L("hooks_rules_header"))
+                .disabled(!HookEditorValidation.canAddRule(count: rules.count))
             }
         }
         .formStyle(.grouped)
@@ -85,7 +80,7 @@ struct HookRuleRow: View {
                 }
                 .labelsHidden()
 
-                Picker(L("hooks_provider"), selection: self.providerBinding) {
+                Picker(L("hooks_provider"), selection: self.$rule.provider) {
                     Text(L("hooks_any_provider")).tag(String?.none)
                     ForEach(UsageProvider.allCases, id: \.self) { provider in
                         Text(ProviderDescriptorRegistry.descriptor(for: provider).metadata.displayName)
@@ -181,10 +176,6 @@ struct HookRuleRow: View {
                 self.argumentRows = arguments.map(ArgumentRow.init(value:))
             }
         }
-    }
-
-    private var providerBinding: Binding<String?> {
-        Binding(get: { self.rule.provider }, set: { self.rule.provider = $0 })
     }
 
     /// Threshold stored as a 0...1 fraction, edited as a 0...100 percentage.

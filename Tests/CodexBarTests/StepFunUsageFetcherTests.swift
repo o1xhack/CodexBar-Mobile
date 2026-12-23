@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import CodexBar
 @testable import CodexBarCore
 
 struct StepFunSettingsReaderTests {
@@ -94,7 +95,7 @@ struct StepFunUsageFetcherParsingTests {
         }
         """
         let data = Data(json.utf8)
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(data)
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(data)
 
         #expect(snapshot.fiveHourUsageLeftRate == 1.0)
         #expect(snapshot.weeklyUsageLeftRate > 0.997 && snapshot.weeklyUsageLeftRate < 0.998)
@@ -112,7 +113,7 @@ struct StepFunUsageFetcherParsingTests {
         }
         """
         let data = Data(json.utf8)
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(data)
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(data)
 
         #expect(snapshot.fiveHourUsageLeftRate == 0.75)
         #expect(snapshot.weeklyUsageLeftRate == 0.5)
@@ -132,7 +133,7 @@ struct StepFunUsageFetcherParsingTests {
         """
         let data = Data(json.utf8)
         #expect(throws: StepFunUsageError.self) {
-            try StepFunUsageFetcher._parseSnapshotForTesting(data)
+            try StepFunUsageFetcher.parseSnapshot(data)
         }
     }
 
@@ -145,7 +146,7 @@ struct StepFunUsageFetcherParsingTests {
         """
         let data = Data(json.utf8)
         #expect(throws: StepFunUsageError.self) {
-            try StepFunUsageFetcher._parseSnapshotForTesting(data)
+            try StepFunUsageFetcher.parseSnapshot(data)
         }
     }
 
@@ -153,7 +154,7 @@ struct StepFunUsageFetcherParsingTests {
     func `throws on invalid JSON`() {
         let data = Data("not json".utf8)
         #expect(throws: StepFunUsageError.self) {
-            try StepFunUsageFetcher._parseSnapshotForTesting(data)
+            try StepFunUsageFetcher.parseSnapshot(data)
         }
     }
 
@@ -169,7 +170,7 @@ struct StepFunUsageFetcherParsingTests {
         }
         """
         let data = Data(json.utf8)
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(data)
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(data)
         #expect(snapshot.isCreditPlan == false)
         let usage = snapshot.toUsageSnapshot()
 
@@ -199,7 +200,7 @@ struct StepFunUsageFetcherParsingTests {
         }
         """
         let data = Data(json.utf8)
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(data)
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(data)
         let usage = snapshot.toUsageSnapshot()
 
         // 0% remaining → 100% used
@@ -239,7 +240,7 @@ struct StepFunUsageFetcherParsingTests {
         }
         """
         let data = Data(json.utf8)
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(data)
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(data)
 
         #expect(snapshot.isCreditPlan == true)
         #expect(snapshot.creditLeftRate ?? 0 > 0.96)
@@ -269,7 +270,7 @@ struct StepFunUsageFetcherParsingTests {
             }
         }
         """
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(Data(json.utf8))
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(Data(json.utf8))
         let usage = snapshot.toUsageSnapshot()
 
         #expect(snapshot.creditResetTime == nil)
@@ -304,7 +305,7 @@ struct StepFunUsageFetcherParsingTests {
         }
         """
         let data = Data(json.utf8)
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(data)
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(data)
 
         #expect(snapshot.isCreditPlan == true)
         // 750/1000 = 0.75 remaining
@@ -333,7 +334,7 @@ struct StepFunUsageFetcherParsingTests {
             "plan_credit_rate_limit": { "subscription_credit_left_rate": 1, "credit_buckets": [] }
         }
         """
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(Data(json.utf8))
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(Data(json.utf8))
 
         #expect(snapshot.isCreditPlan == false)
         let usage = snapshot.toUsageSnapshot()
@@ -353,7 +354,7 @@ struct StepFunUsageFetcherParsingTests {
         {"status":1,"five_hour_usage_left_rate":0,"five_hour_usage_reset_time":"0",\
         "weekly_usage_left_rate":0,"weekly_usage_reset_time":"0","plan_family":1}
         """
-        let creditSnapshot = try StepFunUsageFetcher._parseSnapshotForTesting(Data(creditFamily.utf8))
+        let creditSnapshot = try StepFunUsageFetcher.parseSnapshot(Data(creditFamily.utf8))
         #expect(creditSnapshot.isCreditPlan == true)
         let usage = creditSnapshot.toUsageSnapshot()
         #expect(usage.primary == nil)
@@ -361,7 +362,7 @@ struct StepFunUsageFetcherParsingTests {
         #expect(usage.identity?.providerID == .stepfun)
         #expect(usage.updatedAt == creditSnapshot.updatedAt)
         #expect(Self.primaryLabel(for: usage) == "5h Window")
-        #expect(try StepFunUsageFetcher._parseSnapshotForTesting(Data(windowFamily.utf8)).isCreditPlan == false)
+        #expect(try StepFunUsageFetcher.parseSnapshot(Data(windowFamily.utf8)).isCreditPlan == false)
     }
 
     @Test
@@ -379,7 +380,7 @@ struct StepFunUsageFetcherParsingTests {
             }
         }
         """
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(Data(json.utf8))
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(Data(json.utf8))
 
         #expect(snapshot.isCreditPlan == true)
         #expect(snapshot.creditLeftRate == 0)
@@ -403,7 +404,7 @@ struct StepFunUsageFetcherParsingTests {
             }
         }
         """
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(Data(json.utf8))
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(Data(json.utf8))
 
         #expect(snapshot.isCreditPlan == true)
         #expect(snapshot.creditLeftRate == 0)
@@ -432,7 +433,7 @@ struct StepFunUsageFetcherParsingTests {
             }
         }
         """
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(Data(json.utf8))
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(Data(json.utf8))
 
         // The independent rates sum to 1.3, but the weighted balance is
         // (80 + 150) / (100 + 300) = 0.575 remaining, or 42.5% used.
@@ -457,7 +458,7 @@ struct StepFunUsageFetcherParsingTests {
             }
         }
         """
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(Data(json.utf8))
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(Data(json.utf8))
 
         #expect(snapshot.creditLeftRate == 0.6)
         #expect(snapshot.toUsageSnapshot().primary?.usedPercent == 40)
@@ -477,7 +478,7 @@ struct StepFunUsageFetcherParsingTests {
         }
         """
         let data = Data(json.utf8)
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(data)
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(data)
 
         #expect(snapshot.isCreditPlan == true)
         let usage = snapshot.toUsageSnapshot()
@@ -513,7 +514,7 @@ struct StepFunUsageFetcherParsingTests {
         }
         """
         let data = Data(json.utf8)
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(data)
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(data)
         #expect(snapshot.isCreditPlan == true)
 
         let usage = snapshot.toUsageSnapshot()
@@ -534,7 +535,7 @@ struct StepFunUsageFetcherParsingTests {
         }
         """
         let data = Data(json.utf8)
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(data)
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(data)
         #expect(snapshot.isCreditPlan == false)
 
         let usage = snapshot.toUsageSnapshot()
@@ -561,7 +562,7 @@ struct StepFunUsageFetcherParsingTests {
         }
         """
         let data = Data(json.utf8)
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(data)
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(data)
         #expect(snapshot.isCreditPlan == true)
 
         let usage = snapshot.toUsageSnapshot()
@@ -592,7 +593,7 @@ struct StepFunUsageFetcherParsingTests {
         }
         """
         let data = Data(json.utf8)
-        let snapshot = try StepFunUsageFetcher._parseSnapshotForTesting(data)
+        let snapshot = try StepFunUsageFetcher.parseSnapshot(data)
         #expect(snapshot.isCreditPlan == true)
 
         let usage = snapshot.toUsageSnapshot()
@@ -633,6 +634,95 @@ struct StepFunTokenNormalizerTests {
 
 @Suite(.serialized)
 struct StepFunTokenRefreshTests {
+    @Test(arguments: StepFunRegion.allCases)
+    func `a saved password without a username never reaches either gateway as a manual session`(
+        region: StepFunRegion) async throws
+    {
+        let settings = await MainActor.run {
+            let store = testSettingsStore(suiteName: #function)
+            store.stepfunUsername = "user@example.invalid"
+            store.stepfunPassword = "fixture-password"
+            store.stepfunUsername = ""
+            store.stepfunRegion = region
+            store.stepfunCookieSource = .manual
+            return store.stepfunSettingsSnapshot(tokenOverride: nil)
+        }
+        try await self.withStubProtocol { _ in
+            StepFunStubURLProtocol.handler = { request in
+                let cookie = request.value(forHTTPHeaderField: "Cookie")?.contains("Oasis-Token=fixture-password")
+                let header = request.value(forHTTPHeaderField: "Oasis-Token") == "fixture-password"
+                let url = try #require(request.url)
+                let endpoint = "\(url.host ?? "-") \(url.lastPathComponent)"
+                Issue.record("Unexpected \(endpoint) password cookie=\(cookie == true), header=\(header)")
+                return Self.jsonResponse(for: request, statusCode: 401, body: "{}")
+            }
+            let context = self.makeContext(settings: .make(stepfun: settings))
+            do {
+                _ = try await StepFunWebFetchStrategy().fetch(context)
+                Issue.record("Expected a missing token")
+            } catch StepFunUsageError.missingToken {}
+        }
+    }
+
+    @Test
+    func `international manual token stays on the same gateway through refresh and plan lookup`() async throws {
+        let jwt = try Self.jwt(deviceID: "fixture-device", appID: 20700)
+        let json = """
+        {"id":"stepfun","stepfunRegion":"intl","cookieSource":"manual","region":"Oasis-Token=old...\(jwt)"}
+        """
+        let config = try JSONDecoder().decode(ProviderConfig.self, from: Data(json.utf8))
+        let settings = StepFunProviderDescriptor.settings(.init(config: config, account: nil))
+        try await self.withStubProtocol { recorder in
+            StepFunStubURLProtocol.handler = { request in
+                #expect(request.url?.host == "platform.stepfun.ai")
+                #expect(request.value(forHTTPHeaderField: "oasis-appid") == "20700")
+                #expect(request.value(forHTTPHeaderField: "oasis-webid") == "fixture-device")
+                #expect(request.value(forHTTPHeaderField: "Cookie")?.contains("Oasis-Webid=fixture-device") == true)
+                switch request.url?.lastPathComponent {
+                case "QueryStepPlanRateLimit":
+                    if recorder.recordUsageCall() == 1 {
+                        return Self.jsonResponse(for: request, statusCode: 401, body: "{}")
+                    }
+                    #expect(request.value(forHTTPHeaderField: "Cookie")?.contains("Oasis-Token=new...") == true)
+                    return Self.jsonResponse(
+                        for: request,
+                        body: #"{"status":1,"plan_family":2,"subscription_credit_left_rate":0.25}"#)
+                case "RefreshToken":
+                    return Self.jsonResponse(
+                        for: request,
+                        body: #"{"accessToken":{"raw":"new"},"refreshToken":{"raw":"\#(jwt)"}}"#)
+                case "GetStepPlanStatus":
+                    return Self.jsonResponse(for: request, body: #"{"subscription":{"name":"Plus"}}"#)
+                default:
+                    throw URLError(.unsupportedURL)
+                }
+            }
+            let context = self.makeContext(settings: .make(stepfun: settings))
+            let result = try await StepFunWebFetchStrategy().fetch(context)
+            #expect(result.usage.primary?.usedPercent == 75)
+            #expect(result.usage.loginMethod(for: .stepfun) == "Plus")
+        }
+    }
+
+    @Test
+    func `a token for the other StepFun region never reaches the network`() async throws {
+        let jwt = try Self.jwt(deviceID: "fixture-device", appID: 20700)
+        try await self.withStubProtocol { _ in
+            StepFunStubURLProtocol.handler = { _ in
+                Issue.record("A mismatched token must be rejected before sending a request")
+                throw URLError(.unsupportedURL)
+            }
+            let context = self.makeContext(settings: .make(stepfun: .init()), env: [
+                "STEPFUN_TOKEN": "Oasis-Token=access...\(jwt); Oasis-Webid=other",
+                "STEPFUN_USERNAME": "user@example.invalid",
+                "STEPFUN_PASSWORD": "fixture-password",
+            ])
+            await #expect(throws: StepFunUsageError.self) {
+                try await StepFunWebFetchStrategy().fetch(context)
+            }
+        }
+    }
+
     @Test
     func `refresh token returns combined token pair`() async throws {
         try await self.withStubProtocol { recorder in
@@ -829,12 +919,20 @@ struct StepFunTokenRefreshTests {
     }
 
     @Test
-    func `stale cached and env tokens fall back to env login credentials`() async throws {
-        CookieHeaderCache.store(provider: .stepfun, cookieHeader: "stale-access...stale-refresh", sourceLabel: "test")
-        defer { CookieHeaderCache.clear(provider: .stepfun) }
+    func `international login replaces only its own stale cache after env token rejection`() async throws {
+        let scope = try #require(StepFunRegion.international.cookieCacheScope)
+        CookieHeaderCache.store(provider: .stepfun, cookieHeader: "mainland", sourceLabel: "test")
+        CookieHeaderCache.store(
+            provider: .stepfun, scope: scope, cookieHeader: "stale-access...stale-refresh", sourceLabel: "test")
+        defer {
+            CookieHeaderCache.clear(provider: .stepfun)
+            CookieHeaderCache.clear(provider: .stepfun, scope: scope)
+        }
 
         try await self.withStubProtocol { recorder in
             StepFunStubURLProtocol.handler = { request in
+                #expect(request.url?.host == "platform.stepfun.ai")
+                #expect(request.value(forHTTPHeaderField: "oasis-appid") == "20700")
                 let path = request.url?.path ?? ""
                 if path.isEmpty || path == "/" {
                     return Self.jsonResponse(
@@ -897,8 +995,7 @@ struct StepFunTokenRefreshTests {
                 return Self.jsonResponse(for: request, statusCode: 404, body: #"{"error":"unexpected"}"#)
             }
 
-            let settings = ProviderSettingsSnapshot.make(
-                stepfun: ProviderSettingsSnapshot.StepFunProviderSettings(cookieSource: .auto))
+            let settings = ProviderSettingsSnapshot.make(stepfun: .init(region: .international))
             let context = self.makeContext(
                 settings: settings,
                 env: [
@@ -911,18 +1008,22 @@ struct StepFunTokenRefreshTests {
 
             #expect(recorder.usageCallCount == 3)
             #expect(recorder.refreshCallCount == 1)
-            #expect(CookieHeaderCache.load(provider: .stepfun)?.cookieHeader == "login-access...login-refresh")
+            #expect(CookieHeaderCache.load(provider: .stepfun)?.cookieHeader == "mainland")
+            #expect(CookieHeaderCache.load(provider: .stepfun, scope: scope)?.cookieHeader ==
+                "login-access...login-refresh")
         }
     }
 
     @Test
-    func `password login matches web ID to registered device`() async throws {
+    func `empty environment token falls through to password login with the registered device`() async throws {
         let registeredDeviceID = "registered-device"
         let registeredJWT = try Self.jwt(deviceID: registeredDeviceID)
         let anonymousPair = "anon-access...\(registeredJWT)"
 
         try await self.withStubProtocol { _ in
             StepFunStubURLProtocol.handler = { request in
+                #expect(request.url?.host == "platform.stepfun.com")
+                #expect(request.value(forHTTPHeaderField: "oasis-appid") == "10300")
                 let path = request.url?.path ?? ""
                 if path.isEmpty || path == "/" {
                     return Self.jsonResponse(
@@ -932,6 +1033,9 @@ struct StepFunTokenRefreshTests {
                 }
 
                 if path.contains("RegisterDevice") {
+                    #expect(request.httpMethod == "POST")
+                    #expect(request.value(forHTTPHeaderField: "Cookie") == "INGRESSCOOKIE=ingress-cookie")
+                    #expect(request.value(forHTTPHeaderField: "Oasis-Token") == nil)
                     return Self.jsonResponse(
                         for: request,
                         body: """
@@ -943,6 +1047,7 @@ struct StepFunTokenRefreshTests {
                 }
 
                 if path.contains("SignInByPassword") {
+                    #expect(request.value(forHTTPHeaderField: "Oasis-Token") == nil)
                     #expect(request.value(forHTTPHeaderField: "oasis-webid") == registeredDeviceID)
                     #expect(request.value(forHTTPHeaderField: "Cookie") ==
                         "Oasis-Token=\(anonymousPair); " +
@@ -958,13 +1063,23 @@ struct StepFunTokenRefreshTests {
                         """)
                 }
 
+                if path.contains("QueryStepPlanRateLimit") {
+                    #expect(request.value(forHTTPHeaderField: "Cookie")?
+                        .contains("login-access...login-refresh") == true)
+                    return Self.usageResponse(for: request)
+                }
+
                 return Self.jsonResponse(for: request, statusCode: 404, body: #"{"error":"unexpected"}"#)
             }
 
-            let authenticatedPair = try await StepFunUsageFetcher.login(
-                username: "user@example.com",
-                password: "pw")
-            #expect(authenticatedPair == "login-access...login-refresh")
+            defer { CookieHeaderCache.clear(provider: .stepfun) }
+            let context = self.makeContext(settings: .make(stepfun: .init()), env: [
+                "STEPFUN_TOKEN": "Oasis-Token=; Oasis-Webid=old",
+                "STEPFUN_USERNAME": "user@example.invalid",
+                "STEPFUN_PASSWORD": "fixture-password",
+            ])
+            _ = try await StepFunWebFetchStrategy().fetch(context)
+            #expect(CookieHeaderCache.load(provider: .stepfun)?.cookieHeader == "login-access...login-refresh")
         }
     }
 
@@ -1142,8 +1257,10 @@ struct StepFunTokenRefreshTests {
             """)
     }
 
-    private static func jwt(deviceID: String) throws -> String {
-        let payload = try JSONSerialization.data(withJSONObject: ["device_id": deviceID])
+    private static func jwt(deviceID: String, appID: Int? = nil) throws -> String {
+        var claims: [String: Any] = ["device_id": deviceID]
+        claims["app_id"] = appID
+        let payload = try JSONSerialization.data(withJSONObject: claims)
         let encodedPayload = payload.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
@@ -1217,7 +1334,7 @@ private final class StepFunStubURLProtocol: URLProtocol {
     }
 
     override static func canInit(with request: URLRequest) -> Bool {
-        request.url?.host == "platform.stepfun.com"
+        request.url?.host == "platform.stepfun.com" || request.url?.host == "platform.stepfun.ai"
     }
 
     override static func canonicalRequest(for request: URLRequest) -> URLRequest {

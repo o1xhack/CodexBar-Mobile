@@ -15,15 +15,14 @@ package enum AntigravityStatusLine {
         func usage(updatedAt: Date = Date()) throws -> UsageSnapshot {
             var groups: [String: [AntigravityQuotaSummaryBucket]] = [:]
             var amounts: [ProviderDetailSection.Row] = []
-            for id in self.quota.keys.sorted() {
-                guard let bucket = self.quota[id] else { continue }
+            for (id, bucket) in self.quota.sorted(by: { $0.key < $1.key }) {
                 let name = AntigravityStatusLine.groupName(for: id)
                 if let fraction = bucket.fraction {
                     groups[name, default: []].append(AntigravityQuotaSummaryBucket(
                         bucketId: id,
                         displayName: id,
                         remainingFraction: fraction,
-                        resetTime: bucket.reset.flatMap(AntigravityStatusLine.knownReset),
+                        resetTime: bucket.reset.flatMap(AntigravityStatusProbe.knownReset),
                         resetDescription: nil,
                         disabled: false,
                         window: nil))
@@ -42,9 +41,10 @@ package enum AntigravityStatusLine {
             guard !groups.isEmpty else {
                 return UsageSnapshot(primary: nil, secondary: nil, details: details, updatedAt: updatedAt)
             }
-            let summary = AntigravityQuotaSummary(description: nil, groups: groups.keys.sorted().map { name in
-                AntigravityQuotaSummaryGroup(displayName: name, description: nil, buckets: groups[name] ?? [])
-            })
+            let sortedGroups = groups.sorted { $0.key < $1.key }.map { name, buckets in
+                AntigravityQuotaSummaryGroup(displayName: name, description: nil, buckets: buckets)
+            }
+            let summary = AntigravityQuotaSummary(description: nil, groups: sortedGroups)
             let usage = try AntigravityStatusSnapshot.usageSnapshot(
                 from: summary, accountEmail: nil, accountPlan: nil, updatedAt: updatedAt)
             return usage.replacing(details: .value(details))
@@ -69,8 +69,8 @@ package enum AntigravityStatusLine {
             guard fraction != nil || amount != nil else { return nil }
             let absoluteReset = self.resetTime.flatMap { try? Date($0, strategy: .iso8601) } ??
                 self.resetTime.flatMap { try? Date($0, strategy: .iso8601.time(includingFractionalSeconds: true)) }
-            let reset = absoluteReset.flatMap(AntigravityStatusLine.knownReset) ??
-                self.resetInSeconds.flatMap { $0 > 0 ? observedAt.addingTimeInterval($0) : nil }
+            let reset = absoluteReset.flatMap(AntigravityStatusProbe.knownReset) ??
+                self.resetInSeconds.flatMap { $0.isFinite && $0 > 0 ? observedAt.addingTimeInterval($0) : nil }
             return Bucket(fraction: fraction, amount: amount, reset: reset)
         }
     }
@@ -162,11 +162,6 @@ package enum AntigravityStatusLine {
         return data
     }
 
-    /// agy uses the Unix epoch for an untouched quota with no reset scheduled.
-    private static func knownReset(_ date: Date) -> Date? {
-        date.timeIntervalSince1970 > 0 ? date : nil
-    }
-
     private static func groupName(for id: String) -> String {
         let normalized = id.lowercased().replacingOccurrences(of: "_", with: "-")
         let suffix = ["-five-hour", "-5-hour", "-5h", "-session", "-weekly"].first { normalized.hasSuffix($0) }
@@ -183,13 +178,19 @@ package enum AntigravityStatusLine {
 struct AntigravityStatusLineFetchStrategy: ProviderFetchStrategy {
     let id = "antigravity.statusline"
     let kind: ProviderFetchKind = .localProbe
-    func isAvailable(_: ProviderFetchContext) async -> Bool { true }
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
         let home = AntigravityStatusLine.homeURL(environment: context.env)
         let snapshot = try AntigravityStatusLine.read(from: AntigravityStatusLine.fileURL(home: home))
         return try self.makeResult(
             usage: snapshot.usage(), sourceLabel: "statusline", observedAt: snapshot.capturedAt)
+    }
+
+    func diagnostic(forPriorFailure error: Error) -> String? {
+        guard let failure = error as? AntigravityStatusProbeError, failure == .authenticationRequired else {
+            return nil
+        }
+        return "Showing the last statusLine snapshot. " + failure.localizedDescription
     }
 
     func shouldFallback(on error: Error, context: ProviderFetchContext) -> Bool {

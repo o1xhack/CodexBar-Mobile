@@ -77,6 +77,22 @@ struct GrokUsageCommandTests {
             ])
     }
 
+    @Test
+    func `model endpoint without a percentage explains the missing subscription quota`() async throws {
+        let fixture = try self.makeFixture(usageLine: #"{"status":"modelEndpoint"}"#)
+        defer { fixture.remove() }
+
+        await #expect {
+            _ = try await GrokStatusProbe().fetch(env: fixture.environment)
+        } throws: { error in
+            let automatic = GrokProviderDescriptor.resolveFallbackError(GrokWebBillingError.missingCredentials, error)
+            let rejected = GrokProviderDescriptor.resolveFallbackError(GrokWebBillingError.invalidResponse, error)
+            return error.localizedDescription.contains("modelEndpoint")
+                && automatic.localizedDescription.contains("SuperGrok OAuth")
+                && rejected is GrokWebBillingError
+        }
+    }
+
     @MainActor
     @Test
     func `expired bearer still shows grok usage quota when billing method is gone`() async throws {

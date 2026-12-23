@@ -198,14 +198,13 @@ struct CostUsagePricingRaceTests {
         let customPricing = CostUsageCustomPricing(
             entries: [model: .init(input: 9, output: 19, cacheRead: 0.9)],
             fingerprint: "test-custom-pricing")
-        let customBreakdown = CostUsageScanner.codexRowCostBreakdown(
-            rows: usage.codexRows ?? [],
-            priorityTurns: [:],
+        let customBreakdown = try #require(CostUsageScanner.buildCodexReportFromCache(
+            cache: cache,
+            range: range,
             modelsDevCatalog: fallbackCatalog,
-            modelsDevCacheRoot: nil,
-            customPricing: customPricing)
-        #expect(customBreakdown.totalCostUSD != nil)
-        #expect(customBreakdown.hasEstimatedPricing == false)
+            customPricing: customPricing).data.first?.modelBreakdowns?.first)
+        #expect(customBreakdown.costUSD != nil)
+        #expect(customBreakdown.isEstimated == nil)
 
         // A later catalog refresh must not relabel an amount that was already computed via fallback.
         #expect(fallbackBreakdown.isEstimated == true)

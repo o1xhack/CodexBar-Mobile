@@ -41,30 +41,21 @@ struct MenuBarLayoutDragItem: Codable, Hashable, Transferable, Sendable {
     }
 
     static let lineBreak = Self(content: .lineBreak, source: nil, sourceLayout: nil)
+
+    fileprivate func hasValidSource(in layout: MenuBarLayout) -> Bool {
+        guard let source, self.sourceLayout == layout, layout.lines.indices.contains(source.line),
+              layout.lines[source.line].indices.contains(source.index) else { return false }
+        return self.content == .token(layout.lines[source.line][source.index])
+    }
 }
 
 enum MenuBarLayoutPaletteTokens {
     static func usage(provider: UsageProvider?, snapshot: UsageSnapshot?) -> [MenuBarLayoutToken] {
-        [
-            .percent(window: .session),
-            .percent(window: .weekly),
-            .percent(window: .scopedWeekly),
-            .percent(window: .spend),
-        ] + MenuBarLayoutLane.available(for: provider, snapshot: snapshot).map { .lanePercent(lane: $0) }
-            + MenuBarLayoutNamedExtra.availableTokens(provider: provider, snapshot: snapshot) + [
-                .percent(window: .automatic),
-                .usageBar,
-                .progressBar(window: .session),
-                .progressBar(window: .weekly),
-                .progressBar(window: .scopedWeekly),
-                .progressBar(window: .automatic),
-                .tokensPerMinute,
-                .tokensSparkline,
-                .pace(window: .session),
-                .pace(window: .weekly),
-                .pace(window: .automatic),
-                .pace(window: .spend),
-            ] + MenuBarLayoutNamedExtra.availablePaceTokens(provider: provider, snapshot: snapshot)
+        let lanes = MenuBarLayoutLane.available(for: provider, snapshot: snapshot)
+        return self.percentages + lanes.map { .lanePercent(lane: $0) }
+            + MenuBarLayoutNamedExtra.availableTokens(provider: provider, snapshot: snapshot)
+            + self.meters + [.tokensPerMinute, .tokensSparkline] + self.pace
+            + MenuBarLayoutNamedExtra.availablePaceTokens(provider: provider, snapshot: snapshot)
     }
 
     static let time: [MenuBarLayoutToken] = [
@@ -80,44 +71,40 @@ enum MenuBarLayoutPaletteTokens {
         .runsOutCompact,
     ]
 
-    static let conditionalBranch: [MenuBarLayoutToken] = [
-        .icon,
-        .providerName,
-        .accountLabel,
+    static let identity: [MenuBarLayoutToken] = [.icon, .providerName, .accountLabel]
+    private static let percentages: [MenuBarLayoutToken] = [
         .percent(window: .session),
         .percent(window: .weekly),
         .percent(window: .scopedWeekly),
         .percent(window: .spend),
+    ]
+    private static let meters: [MenuBarLayoutToken] = [
         .percent(window: .automatic),
         .usageBar,
         .progressBar(window: .session),
         .progressBar(window: .weekly),
         .progressBar(window: .scopedWeekly),
         .progressBar(window: .automatic),
+    ]
+    private static let pace: [MenuBarLayoutToken] = [
         .pace(window: .session),
         .pace(window: .weekly),
         .pace(window: .automatic),
         .pace(window: .spend),
-    ] + Self.time + [
-        .balance,
-        .costToday,
-        .tokensPerMinute,
-        .tokensSparkline,
-        .costWindow,
-        .spendAmount,
-        .spendBudget,
-        .separatorDot,
-    ] + MenuBarLayoutSeparator.allCases.map(MenuBarLayoutToken.separator) + [
-        .space,
-        .hidden,
     ]
+    static let structure: [MenuBarLayoutToken] = [.separatorDot]
+        + MenuBarLayoutSeparator.allCases.map(MenuBarLayoutToken.separator) + [.space]
+
+    static let conditionalBranch: [MenuBarLayoutToken] = Self.identity + Self.percentages + Self.meters
+        + Self.pace + Self.time
+        + [.balance, .costToday, .tokensPerMinute, .tokensSparkline, .costWindow, .spendAmount, .spendBudget]
+        + Self.structure + [.hidden]
 }
 
 enum MenuBarLayoutEditorMutations {
     static func append(_ component: MenuBarLayoutToken, to layout: MenuBarLayout) -> MenuBarLayout {
         var lines = layout.lines
-        let line = max(0, lines.count - 1)
-        lines[line].append(component)
+        lines[lines.count - 1].append(component)
         return MenuBarLayout(lines: lines)
     }
 
@@ -127,38 +114,29 @@ enum MenuBarLayoutEditorMutations {
         in layout: MenuBarLayout)
         -> MenuBarLayout
     {
-        if case .lineBreak = item.content {
+        guard case let .token(token) = item.content else {
             return self.addLineBreak(to: layout, at: target.index)
         }
 
-        guard case let .token(token) = item.content else { return layout }
         var lines = layout.lines
-        guard !lines.isEmpty else { return MenuBarLayout(lines: [[token]]) }
-        var targetLine = min(max(target.line, 0), lines.count - 1)
+        let targetLine = min(max(target.line, 0), lines.count - 1)
         var targetIndex = min(max(target.index, 0), lines[targetLine].count)
 
         if let source = item.source {
-            guard item.sourceLayout == layout,
-                  lines.indices.contains(source.line),
-                  lines[source.line].indices.contains(source.index),
-                  lines[source.line][source.index] == token
-            else { return layout }
+            guard item.hasValidSource(in: layout) else { return layout }
             lines[source.line].remove(at: source.index)
             if source.line == targetLine, source.index < targetIndex {
                 targetIndex -= 1
             }
         }
 
-        targetLine = min(max(targetLine, 0), lines.count - 1)
-        targetIndex = min(max(targetIndex, 0), lines[targetLine].count)
         lines[targetLine].insert(token, at: targetIndex)
         return MenuBarLayout(lines: lines)
     }
 
     static func remove(at position: MenuBarLayoutPosition, from layout: MenuBarLayout) -> MenuBarLayout {
         guard layout.lines.indices.contains(position.line),
-              layout.lines[position.line].indices.contains(position.index),
-              layout.lines.reduce(0, { $0 + $1.count }) > 1
+              layout.lines[position.line].indices.contains(position.index)
         else { return layout }
         var lines = layout.lines
         lines[position.line].remove(at: position.index)
@@ -167,20 +145,13 @@ enum MenuBarLayoutEditorMutations {
     }
 
     static func remove(_ item: MenuBarLayoutDragItem, from layout: MenuBarLayout) -> MenuBarLayout {
-        guard let source = item.source,
-              item.sourceLayout == layout,
-              case let .token(component) = item.content,
-              layout.lines.indices.contains(source.line),
-              layout.lines[source.line].indices.contains(source.index),
-              layout.lines[source.line][source.index] == component
-        else { return layout }
+        guard let source = item.source, item.hasValidSource(in: layout) else { return layout }
         return self.remove(at: source, from: layout)
     }
 
     static func addLineBreak(to layout: MenuBarLayout, at proposedIndex: Int? = nil) -> MenuBarLayout {
         guard layout.lines.count == 1 else { return layout }
         let line = layout.lines[0]
-        guard !line.isEmpty else { return layout }
         if line.count == 1 {
             return MenuBarLayout(lines: [line, []])
         }
@@ -256,7 +227,7 @@ struct MenuBarLayoutPaletteGroup: Identifiable {
     let id: String
     let title: String
     let tokens: [MenuBarLayoutToken]
-    let includesLineBreak: Bool
+    var includesLineBreak = false
 }
 
 @MainActor
@@ -277,19 +248,12 @@ struct MenuBarLayoutEditor: View {
         }
     }
 
-    private var preset: MenuBarLayoutPreset {
-        MenuBarLayoutPreset.matching(self.layout)
-    }
-
     private var providers: [UsageProvider] {
         self.store.enabledFirstPartyProvidersForDisplay()
     }
 
     private var scopedProvider: UsageProvider? {
-        switch self.scope {
-        case .all: self.providers.first
-        case let .provider(provider): provider
-        }
+        self.persistenceProvider ?? self.providers.first
     }
 
     private var persistenceProvider: UsageProvider? {
@@ -303,79 +267,41 @@ struct MenuBarLayoutEditor: View {
         self.persistenceProvider.flatMap { self.store.snapshot(for: $0.instanceID) }
     }
 
-    private var sizeBinding: Binding<MenuBarLayoutSize> {
+    private func displayToggle(_ key: ReferenceWritableKeyPath<SettingsStore, Bool>) -> Binding<Bool> {
         Binding(
-            get: { self.settings.menuBarLayoutSize },
-            set: { size in
-                MenuBarLayoutEditorPersistence.setSize(
-                    size,
-                    activating: self.layout,
-                    for: self.persistenceProvider,
-                    settings: self.settings)
-            })
-    }
-
-    private var monospacedDigitsBinding: Binding<Bool> {
-        Binding(
-            get: { self.settings.menuBarLayoutMonospacedDigits },
+            get: { self.settings[keyPath: key] },
             set: { enabled in
-                self.settings.menuBarLayoutMonospacedDigits = enabled
-                MenuBarLayoutEditorPersistence.activate(
-                    self.layout, for: self.persistenceProvider, settings: self.settings)
-            })
-    }
-
-    private var showWindowLabelsBinding: Binding<Bool> {
-        Binding(
-            get: { self.settings.menuBarLayoutShowWindowLabels },
-            set: { enabled in
-                self.settings.menuBarLayoutShowWindowLabels = enabled
-                MenuBarLayoutEditorPersistence.activate(
-                    self.layout, for: self.persistenceProvider, settings: self.settings)
-            })
-    }
-
-    private var gapBinding: Binding<MenuBarLayoutGap> {
-        Binding(
-            get: { self.settings.menuBarLayoutGap },
-            set: { gap in
-                MenuBarLayoutEditorPersistence.setGap(
-                    gap,
-                    activating: self.layout,
-                    for: self.persistenceProvider,
-                    settings: self.settings)
+                self.settings[keyPath: key] = enabled
+                self.write(self.layout)
             })
     }
 
     private var paletteGroups: [MenuBarLayoutPaletteGroup] {
-        [
+        let provider = self.persistenceProvider
+        let snapshot = self.persistenceSnapshot
+        return [
             MenuBarLayoutPaletteGroup(
                 id: "identity",
                 title: L("menu_bar_layout_group_identity"),
-                tokens: [.icon, .providerName, .accountLabel],
-                includesLineBreak: false),
+                tokens: MenuBarLayoutPaletteTokens.identity),
             MenuBarLayoutPaletteGroup(
                 id: "usage",
                 title: L("menu_bar_layout_group_usage"),
                 tokens: MenuBarLayoutPaletteTokens.usage(
-                    provider: self.persistenceProvider,
-                    snapshot: self.persistenceSnapshot),
-                includesLineBreak: false),
+                    provider: provider, snapshot: snapshot)),
             MenuBarLayoutPaletteGroup(
                 id: "time",
                 title: L("menu_bar_layout_group_time"),
-                tokens: MenuBarLayoutPaletteTokens.time,
-                includesLineBreak: false),
+                tokens: MenuBarLayoutPaletteTokens.time + MenuBarLayoutNamedExtra.availableResetTokens(
+                    provider: provider, snapshot: snapshot)),
             MenuBarLayoutPaletteGroup(
                 id: "money",
                 title: L("menu_bar_layout_group_money"),
-                tokens: [.balance, .costToday, .costWindow, .spendAmount, .spendBudget],
-                includesLineBreak: false),
+                tokens: [.balance, .costToday, .costWindow, .spendAmount, .spendBudget]),
             MenuBarLayoutPaletteGroup(
                 id: "structure",
                 title: L("menu_bar_layout_group_structure"),
-                tokens: [.separatorDot] + MenuBarLayoutSeparator.allCases.map(MenuBarLayoutToken.separator)
-                    + [.space],
+                tokens: MenuBarLayoutPaletteTokens.structure,
                 includesLineBreak: true),
         ]
     }
@@ -398,7 +324,18 @@ struct MenuBarLayoutEditor: View {
 
             Divider()
 
-            self.displayOptions
+            MenuBarLayoutDisplayOptions(
+                size: Binding(
+                    get: { self.settings.menuBarLayoutSize },
+                    set: { MenuBarLayoutEditorPersistence.setSize(
+                        $0, activating: self.layout, for: self.persistenceProvider, settings: self.settings) }),
+                gap: Binding(
+                    get: { self.settings.menuBarLayoutGap },
+                    set: { MenuBarLayoutEditorPersistence.setGap(
+                        $0, activating: self.layout, for: self.persistenceProvider, settings: self.settings) }),
+                verticalAdjustment: self.$settings.menuBarLayoutVerticalAdjustment,
+                monospacedDigits: self.displayToggle(\.menuBarLayoutMonospacedDigits),
+                showWindowLabels: self.displayToggle(\.menuBarLayoutShowWindowLabels))
         }
         .padding(.vertical, 4)
         .onDeleteCommand {
@@ -421,15 +358,16 @@ struct MenuBarLayoutEditor: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
+        let providers = self.providers
+        return HStack(alignment: .center, spacing: 12) {
             Menu {
                 Button(L("menu_bar_layout_scope_all")) {
                     self.scope = .all
                 }
-                if !self.providers.isEmpty {
+                if !providers.isEmpty {
                     Divider()
                 }
-                ForEach(self.providers, id: \.self) { provider in
+                ForEach(providers, id: \.self) { provider in
                     Button(L(self.store.metadata(for: provider).displayName)) {
                         self.scope = .provider(provider)
                     }
@@ -451,13 +389,15 @@ struct MenuBarLayoutEditor: View {
             Menu {
                 ForEach(MenuBarLayoutPreset.allCases) { preset in
                     Button(preset.label) {
-                        self.applyPreset(preset)
+                        guard let layout = preset.layout else { return }
+                        self.selectedPosition = nil
+                        self.write(layout)
                     }
                     .disabled(preset == .custom)
                 }
             } label: {
                 HStack(spacing: 5) {
-                    Text(self.preset.label)
+                    Text(MenuBarLayoutPreset.matching(self.layout).label)
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.caption2)
                 }
@@ -527,13 +467,14 @@ struct MenuBarLayoutEditor: View {
     }
 
     private var layoutStrip: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let layout = self.layout
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(L("menu_bar_layout_strip"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                if self.layout.lines.count == 2 {
+                if layout.lines.count == 2 {
                     Button(L("menu_bar_layout_remove_line_break")) {
                         self.write(MenuBarLayoutEditorMutations.removeLineBreak(from: self.layout))
                     }
@@ -542,26 +483,27 @@ struct MenuBarLayoutEditor: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(self.layout.lines.enumerated()), id: \.offset) { lineIndex, _ in
-                    self.layoutLine(lineIndex)
+                ForEach(layout.lines.indices, id: \.self) { lineIndex in
+                    self.layoutLine(lineIndex, layout: layout)
                 }
             }
         }
     }
 
-    private func layoutLine(_ lineIndex: Int) -> some View {
+    private func layoutLine(_ lineIndex: Int, layout: MenuBarLayout) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 5) {
-                let line = self.layout.lines[lineIndex]
+                let line = layout.lines[lineIndex]
                 ForEach(Array(line.enumerated()), id: \.offset) { index, token in
                     let position = MenuBarLayoutPosition(line: lineIndex, index: index)
+                    let title = self.chipTitle(for: token)
                     MenuBarLayoutEditorChip(
-                        title: self.chipTitle(for: token),
+                        title: title,
                         systemImage: token.editorSystemImage,
                         isSelected: self.selectedPosition == position,
-                        accessibilityLabel: self.chipAccessibilityLabel(for: token),
+                        accessibilityLabel: token.separatorAccessibilityLabel ?? title,
                         accessibilityHint: L("menu_bar_layout_chip_hint"),
-                        dragItem: .placed(token, at: position, in: self.layout),
+                        dragItem: .placed(token, at: position, in: layout),
                         activate: { self.selectedPosition = position },
                         removeActionTitle: L("Remove"),
                         remove: { self.remove(at: position) })
@@ -573,11 +515,7 @@ struct MenuBarLayoutEditor: View {
                                let conditional = self.settings.menuBarLayoutConditionals
                                    .first(where: { $0.id == id })
                             {
-                                Button(L("menu_bar_layout_conditional_edit")) {
-                                    self.conditionalDraft = MenuBarLayoutConditionalDraft(
-                                        mode: .edit(id),
-                                        conditional: conditional)
-                                }
+                                self.editButton(for: conditional)
                             }
                         }
                 }
@@ -630,12 +568,8 @@ struct MenuBarLayoutEditor: View {
             self.removeSelectedToken()
         }
         .dropDestination(for: MenuBarLayoutDragItem.self) { items, _ in
-            guard let item = items.first, item.source != nil else { return false }
-            let updated = MenuBarLayoutEditorMutations.remove(item, from: self.layout)
-            guard updated != self.layout else { return false }
-            self.write(updated)
-            self.selectedPosition = nil
-            return true
+            guard let item = items.first else { return false }
+            return self.commitEdit(MenuBarLayoutEditorMutations.remove(item, from: self.layout))
         }
         .accessibilityElement()
         .accessibilityAddTraits(.isButton)
@@ -650,16 +584,13 @@ struct MenuBarLayoutEditor: View {
             Text(group.title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-            MenuBarLayoutChipFlowLayout(spacing: 6) {
+            MenuBarLayoutChipFlowLayout {
                 ForEach(group.tokens, id: \.self) { token in
+                    let title = self.chipTitle(for: token)
                     MenuBarLayoutEditorChip(
-                        title: token.editorLabel(
-                            provider: self.persistenceProvider,
-                            snapshot: self.persistenceSnapshot),
+                        title: title,
                         systemImage: token.editorSystemImage,
-                        accessibilityLabel: token.editorAccessibilityLabel(
-                            provider: self.persistenceProvider,
-                            snapshot: self.persistenceSnapshot),
+                        accessibilityLabel: token.separatorAccessibilityLabel ?? title,
                         accessibilityHint: L("menu_bar_layout_palette_hint"),
                         dragItem: .palette(token),
                         activate: {
@@ -711,7 +642,7 @@ struct MenuBarLayoutEditor: View {
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             } else {
-                MenuBarLayoutChipFlowLayout(spacing: 6) {
+                MenuBarLayoutChipFlowLayout {
                     ForEach(self.settings.menuBarLayoutConditionals, id: \.id) { conditional in
                         self.conditionalPaletteChip(conditional: conditional)
                     }
@@ -734,11 +665,7 @@ struct MenuBarLayoutEditor: View {
                 self.write(MenuBarLayoutEditorMutations.append(.conditional(id: conditional.id), to: self.layout))
             })
             .contextMenu {
-                Button(L("menu_bar_layout_conditional_edit")) {
-                    self.conditionalDraft = MenuBarLayoutConditionalDraft(
-                        mode: .edit(conditional.id),
-                        conditional: conditional)
-                }
+                self.editButton(for: conditional)
                 Button(L("menu_bar_layout_conditional_duplicate")) {
                     self.duplicateConditional(conditional)
                 }
@@ -746,6 +673,12 @@ struct MenuBarLayoutEditor: View {
                     self.settings.removeMenuBarLayoutConditional(id: conditional.id)
                 }
             }
+    }
+
+    private func editButton(for conditional: MenuBarLayoutConditional) -> some View {
+        Button(L("menu_bar_layout_conditional_edit")) {
+            self.conditionalDraft = MenuBarLayoutConditionalDraft(mode: .edit(conditional.id), conditional: conditional)
+        }
     }
 
     private func duplicateConditional(_ conditional: MenuBarLayoutConditional) {
@@ -761,24 +694,13 @@ struct MenuBarLayoutEditor: View {
         self.settings.menuBarLayoutConditionals.append(copy)
     }
 
-    private var displayOptions: some View {
-        MenuBarLayoutDisplayOptions(
-            size: self.sizeBinding,
-            gap: self.gapBinding,
-            verticalAdjustment: self.$settings.menuBarLayoutVerticalAdjustment,
-            monospacedDigits: self.monospacedDigitsBinding,
-            showWindowLabels: self.showWindowLabelsBinding)
-    }
-
-    private func applyPreset(_ preset: MenuBarLayoutPreset) {
-        guard let layout = preset.layout else { return }
-        self.selectedPosition = nil
-        self.write(layout)
-    }
-
     private func insert(_ item: MenuBarLayoutDragItem?, at position: MenuBarLayoutPosition) -> Bool {
         guard let item else { return false }
-        let updated = MenuBarLayoutEditorMutations.insert(item, at: position, in: self.layout)
+        return self.commitEdit(MenuBarLayoutEditorMutations.insert(item, at: position, in: self.layout))
+    }
+
+    @discardableResult
+    private func commitEdit(_ updated: MenuBarLayout) -> Bool {
         guard updated != self.layout else { return false }
         self.write(updated)
         self.selectedPosition = nil
@@ -791,10 +713,7 @@ struct MenuBarLayoutEditor: View {
     }
 
     private func remove(at position: MenuBarLayoutPosition) {
-        let updated = MenuBarLayoutEditorMutations.remove(at: position, from: self.layout)
-        guard updated != self.layout else { return }
-        self.write(updated)
-        self.selectedPosition = nil
+        self.commitEdit(MenuBarLayoutEditorMutations.remove(at: position, from: self.layout))
     }
 
     private func saveConditionalDraft(_ draft: MenuBarLayoutConditionalDraft) {
@@ -815,15 +734,6 @@ struct MenuBarLayoutEditor: View {
                 ?? L("menu_bar_layout_token_conditional")
         }
         return token.editorLabel(provider: self.persistenceProvider, snapshot: self.persistenceSnapshot)
-    }
-
-    private func chipAccessibilityLabel(for token: MenuBarLayoutToken) -> String {
-        if case .conditional = token {
-            return self.chipTitle(for: token)
-        }
-        return token.editorAccessibilityLabel(
-            provider: self.persistenceProvider,
-            snapshot: self.persistenceSnapshot)
     }
 
     private func write(_ layout: MenuBarLayout) {
@@ -973,25 +883,16 @@ struct MenuBarLayoutPreview: View {
         let now = Date()
         let cost = self.store.tokenSnapshotForCurrentProviderConfig(for: provider)?.snapshot
         let costToday = MenuBarLayoutCostResolver.todayCostUSD(snapshot: cost, now: now)
-        // Thresholds are USD, and `convertedCost` returns the source amount unchanged when no rate
-        // exists, so keep the datum only when the conversion actually landed in USD.
-        let toUSD = { (value: Double) -> Double? in
-            let converted = UsageFormatter.convertedCost(
-                value,
-                preferredCurrency: "USD",
-                providerCurrency: cost?.currencyCode)
-            return converted.currencyCode == "USD" ? converted.value : nil
-        }
+        let toUSD = { MenuBarLayoutCostResolver.thresholdUSD($0, currency: cost?.currencyCode) }
+        let display = { UsageFormatter.currencyString($0, currencyCode: cost?.currencyCode ?? "USD") }
         return self.store.menuBarLayoutRenderData(
             provider: provider,
             snapshot: snapshot,
             iconKey: provider.rawValue,
             accountLabel: self.settings.hidePersonalInfo ? nil : snapshot.accountEmail(for: provider),
             costs: MenuBarLayoutCostValues(
-                today: costToday.map { UsageFormatter.currencyString($0, currencyCode: cost?.currencyCode ?? "USD") },
-                last30Days: cost?.last30DaysCostUSD.map {
-                    UsageFormatter.currencyString($0, currencyCode: cost?.currencyCode ?? "USD")
-                },
+                today: costToday.map(display),
+                last30Days: cost?.last30DaysCostUSD.map(display),
                 todayUSD: costToday.flatMap(toUSD),
                 last30DaysUSD: cost?.last30DaysCostUSD.flatMap(toUSD)),
             now: now)
@@ -999,36 +900,29 @@ struct MenuBarLayoutPreview: View {
 
     func representativeData(provider: UsageProvider) -> MenuBarLayoutRenderData {
         let now = Date()
-        let session = RateWindow(
-            usedPercent: 37,
-            windowMinutes: 300,
-            resetsAt: now.addingTimeInterval(2 * 60 * 60),
-            resetDescription: nil)
-        let weekly = RateWindow(
-            usedPercent: 62,
-            windowMinutes: 10080,
-            resetsAt: now.addingTimeInterval(3 * 24 * 60 * 60),
-            resetDescription: nil)
-        let scopedWeekly = RateWindow(
-            usedPercent: 45,
-            windowMinutes: 10080,
-            resetsAt: now.addingTimeInterval(4 * 24 * 60 * 60),
-            resetDescription: nil)
-        // Sample pace comes straight from the pure calculation rather than the store, so the palette
-        // preview stays deterministic before any snapshot has been fetched.
-        let samplePace = { (window: RateWindow) -> String? in
-            MenuBarDisplayText.paceText(
-                pace: UsagePace.weekly(window: window, now: now),
+        func sample(_ used: Double, minutes: Int, hoursUntilReset: Double) -> RateWindow {
+            RateWindow(
+                usedPercent: used,
+                windowMinutes: minutes,
+                resetsAt: now.addingTimeInterval(hoursUntilReset * 3600),
+                resetDescription: nil)
+        }
+        let session = sample(37, minutes: 300, hoursUntilReset: 2)
+        let weekly = sample(62, minutes: 10080, hoursUntilReset: 72)
+        let scopedWeekly = sample(45, minutes: 10080, hoursUntilReset: 96)
+        let spend = sample(46, minutes: 30 * 24 * 60, hoursUntilReset: 288)
+
+        // Keep preview text and conditional thresholds on the same deterministic sample pace.
+        func pace(_ window: RateWindow) -> (text: String?, delta: Double?) {
+            let pace = UsagePace.weekly(window: window, now: now)
+            let text = MenuBarDisplayText.paceText(
+                pace: pace,
                 reservePositive: self.settings.menuBarPaceReservePositive)
+            return (text, pace?.deltaPercent.rounded())
         }
-        let samplePaceDelta = { (window: RateWindow) -> Double? in
-            UsagePace.weekly(window: window, now: now)?.deltaPercent.rounded()
-        }
-        let spend = RateWindow(
-            usedPercent: 46,
-            windowMinutes: 30 * 24 * 60,
-            resetsAt: now.addingTimeInterval(12 * 24 * 60 * 60),
-            resetDescription: nil)
+        let sessionPace = pace(session)
+        let weeklyPace = pace(weekly)
+        let spendPace = pace(spend)
         return MenuBarLayoutRenderData(
             provider: provider.instanceID,
             iconKey: "\(provider.rawValue)-representative",
@@ -1038,16 +932,15 @@ struct MenuBarLayoutPreview: View {
             primary: MenuBarLayoutRenderWindow(session),
             secondary: MenuBarLayoutRenderWindow(weekly),
             tertiary: MenuBarLayoutRenderWindow(scopedWeekly),
-            extraRateWindows: [],
             session: MenuBarLayoutRenderWindow(session),
             weekly: MenuBarLayoutRenderWindow(weekly),
             scopedWeekly: MenuBarLayoutRenderWindow(scopedWeekly),
             scopedWeeklyTitle: "Fable only",
             automatic: MenuBarLayoutRenderWindow(session),
             automaticText: nil,
-            sessionPace: samplePace(session),
-            weeklyPace: samplePace(weekly),
-            automaticPace: samplePace(session),
+            sessionPace: sessionPace.text,
+            weeklyPace: weeklyPace.text,
+            automaticPace: sessionPace.text,
             runsOut: L("Runs out in %@", "1d 16h"),
             // Provider-specific by design: only OpenRouter previews the Balance palette token.
             balance: provider == .openrouter ? "$12.34" : nil,
@@ -1058,9 +951,9 @@ struct MenuBarLayoutPreview: View {
             costToday: "$1.25",
             cost30d: "$20.00",
             metrics: MenuBarLayoutRenderMetrics(
-                sessionPaceDelta: samplePaceDelta(session),
-                weeklyPaceDelta: samplePaceDelta(weekly),
-                automaticPaceDelta: samplePaceDelta(session),
+                sessionPaceDelta: sessionPace.delta,
+                weeklyPaceDelta: weeklyPace.delta,
+                automaticPaceDelta: sessionPace.delta,
                 // 1d 16h == 40h, matching the sample `runsOut` text above.
                 runsOutMinutes: 2400,
                 // Provider-specific by design: Balance predicates mirror the OpenRouter preview amounts.
@@ -1068,11 +961,11 @@ struct MenuBarLayoutPreview: View {
                 balanceUsedUSD: provider == .openrouter ? 7.66 : nil,
                 costTodayUSD: 1.25,
                 cost30dUSD: 20,
-                spendPaceDelta: samplePaceDelta(spend),
+                spendPaceDelta: spendPace.delta,
                 spendUsedUSD: 460,
                 spendRemainingUSD: 540),
             spend: MenuBarLayoutRenderWindow(spend),
-            spendPace: samplePace(spend),
+            spendPace: spendPace.text,
             spendAmount: "$460",
             spendBudget: "$460 / $1,000")
     }
@@ -1084,22 +977,17 @@ struct MenuBarLayoutPreviewText: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSStackView {
         let stack = NSStackView()
-        self.configure(stack)
+        stack.orientation = .horizontal
+        stack.spacing = 2
+        stack.alignment = .centerY
         return stack
     }
 
     func updateNSView(_ stack: NSStackView, context: Context) {
-        self.configure(stack)
-    }
-
-    private func configure(_ stack: NSStackView) {
         for subview in stack.arrangedSubviews {
             stack.removeArrangedSubview(subview)
             subview.removeFromSuperview()
         }
-        stack.orientation = .horizontal
-        stack.spacing = 2
-        stack.alignment = .centerY
         // The live status button renders an extracted leading icon as `button.image`; mirror that
         // in the preview so an icon-leading (or icon-only) preset stays visible in Preferences.
         if let icon = self.rendered.leadingIcon {
@@ -1153,53 +1041,46 @@ extension MenuBarLayoutGap {
 
 extension MenuBarLayoutToken {
     func editorLabel(provider: UsageProvider?, snapshot: UsageSnapshot? = nil) -> String {
-        if case let .lanePercent(lane) = self {
-            return self.laneEditorLabel(lane: lane, provider: provider, snapshot: snapshot)
+        func extraTitle(_ id: String) -> String? {
+            MenuBarLayoutNamedExtra.title(
+                id: id, provider: provider, reportedTitle: snapshot?.extraRateWindows?.first { $0.id == id }?.title)
         }
-        if case let .extraPercent(id) = self, let title = MenuBarLayoutNamedExtra.title(id: id) {
-            return L("%@ %@", L(title), "%")
+        func label(_ window: PercentWindow) -> String? {
+            guard let provider else { return nil }
+            guard let snapshot else { return window.providerLabel(provider: provider) }
+            switch window {
+            case .session: return MenuBarPercentWindowPreference.session.label(for: provider, snapshot: snapshot)
+            case .weekly: return MenuBarPercentWindowPreference.weekly.label(for: provider, snapshot: snapshot)
+            case .scopedWeekly, .automatic, .spend: return nil
+            }
         }
-        if case let .extraPace(id) = self, let title = MenuBarLayoutNamedExtra.title(id: id) {
-            return L("%@ %@", L(title), L("display_mode_pace").lowercased())
-        }
-        if case let .extraPercent(id) = self,
-           let title = MenuBarLayoutNamedExtra.dynamicTitle(id: id, provider: provider, snapshot: snapshot)
-        {
-            return L("%@ %@", title, "%")
-        }
-        if let providerLabel = self.providerEditorLabel(provider: provider, snapshot: snapshot) {
-            return providerLabel
+        switch self {
+        case let .lanePercent(lane):
+            if let provider {
+                let labels = MenuBarLayoutLaneLabels(provider: provider, snapshot: snapshot)
+                return L("%@ %@", labels.label(for: lane), "%")
+            }
+        case let .percent(window):
+            if let title = label(window) { return L("%@ %@", title, "%") }
+        case let .extraPercent(id):
+            if let title = extraTitle(id) { return L("%@ %@", title, "%") }
+        case let .pace(window):
+            if let title = label(window) { return L("%@ %@", title, L("display_mode_pace").lowercased()) }
+        case let .extraPace(id):
+            if let title = extraTitle(id) { return L("%@ %@", title, L("display_mode_pace").lowercased()) }
+        case let .progressBar(window):
+            if let title = label(window) { return L("%@ %@", title, L("menu_bar_layout_token_bar")) }
+        case let .windowResetCountdown(window), let .windowResetAbsolute(window):
+            if let title = label(window) { return L("%@: %@", title, self.resetActionLabel) }
+        case let .extraResetCountdown(id), let .extraResetAbsolute(id):
+            if let title = extraTitle(id) { return L("%@: %@", title, self.resetActionLabel) }
+        default: break
         }
         return self.defaultEditorLabel
     }
 
-    private func providerEditorLabel(provider: UsageProvider?, snapshot: UsageSnapshot?) -> String? {
-        let window: PercentWindow? = switch self {
-        case let .percent(window), let .pace(window),
-             let .windowResetCountdown(window), let .windowResetAbsolute(window),
-             let .progressBar(window): window
-        default: nil
-        }
-        guard let window, let provider else { return nil }
-        let preference: MenuBarPercentWindowPreference? = switch window {
-        case .session: .session
-        case .weekly: .weekly
-        case .scopedWeekly, .automatic, .spend: nil
-        }
-        guard let localizedLabel = snapshot == nil
-            ? window.providerLabel(provider: provider)
-            : preference?.label(for: provider, snapshot: snapshot) else { return nil }
-        return switch self {
-        case .percent: L("%@ %@", localizedLabel, "%")
-        case .pace: L("%@ %@", localizedLabel, L("display_mode_pace").lowercased())
-        case .windowResetCountdown:
-            L("%@: %@", localizedLabel, L("menu_bar_layout_token_resets_in"))
-        case .windowResetAbsolute:
-            L("%@: %@", localizedLabel, L("menu_bar_layout_token_reset_at"))
-        case .progressBar:
-            L("%@ %@", localizedLabel, L("menu_bar_layout_token_bar"))
-        default: nil
-        }
+    private var resetActionLabel: String {
+        self.resetIsAbsolute ? L("menu_bar_layout_token_reset_at") : L("menu_bar_layout_token_resets_in")
     }
 
     private var defaultEditorLabel: String {
@@ -1216,19 +1097,15 @@ extension MenuBarLayoutToken {
         case .extraPercent: L("%@ %@", L("Usage"), "%")
         case .extraPace: L("%@ %@", L("Usage"), L("display_mode_pace").lowercased())
         case .pace(window: .session): L("menu_bar_layout_token_session_pace")
-        case .pace(window: .weekly): L("menu_bar_layout_token_weekly_pace")
-        case .pace(window: .scopedWeekly): L("menu_bar_layout_token_weekly_pace")
+        case .pace(window: .weekly), .pace(window: .scopedWeekly): L("menu_bar_layout_token_weekly_pace")
         case .pace(window: .automatic): L("menu_bar_layout_token_auto_pace")
         case .pace(window: .spend): L("menu_bar_layout_token_spend_pace")
         case .usageBar: L("menu_bar_layout_token_bar")
         case let .progressBar(window):
             L("%@ %@", Self.resetWindowLabel(window), L("menu_bar_layout_token_bar"))
-        case .resetCountdown: L("menu_bar_layout_token_resets_in")
-        case .resetAbsolute: L("menu_bar_layout_token_reset_at")
-        case let .windowResetCountdown(window):
-            L("%@: %@", Self.resetWindowLabel(window), L("menu_bar_layout_token_resets_in"))
-        case let .windowResetAbsolute(window):
-            L("%@: %@", Self.resetWindowLabel(window), L("menu_bar_layout_token_reset_at"))
+        case .resetCountdown, .extraResetCountdown, .resetAbsolute, .extraResetAbsolute: self.resetActionLabel
+        case let .windowResetCountdown(window), let .windowResetAbsolute(window):
+            L("%@: %@", Self.resetWindowLabel(window), self.resetActionLabel)
         case .runsOut: L("menu_bar_layout_token_runs_out")
         case .runsOutCompact: "\(L("menu_bar_layout_token_runs_out")) (compact)"
         case .balance: L("Balance")
@@ -1256,24 +1133,17 @@ extension MenuBarLayoutToken {
         }
     }
 
-    private func laneEditorLabel(
-        lane: MenuBarLayoutLane,
-        provider: UsageProvider?,
-        snapshot: UsageSnapshot?)
-        -> String
-    {
-        guard let provider else { return L("%@ %@", lane.rawValue.capitalized, "%") }
-        let label = MenuBarLayoutLaneLabels(provider: provider, snapshot: snapshot).label(for: lane)
-        return L("%@ %@", label, "%")
+    func editorAccessibilityLabel(provider: UsageProvider?, snapshot: UsageSnapshot? = nil) -> String {
+        self.separatorAccessibilityLabel ?? self.editorLabel(provider: provider, snapshot: snapshot)
     }
 
-    func editorAccessibilityLabel(provider: UsageProvider?, snapshot: UsageSnapshot? = nil) -> String {
+    fileprivate var separatorAccessibilityLabel: String? {
         switch self {
         case .separatorDot: L("menu_bar_layout_token_separator_accessibility")
         case let .separator(separator): L(
                 "menu_bar_layout_token_separator_glyph_accessibility",
                 separator.accessibilityName)
-        default: self.editorLabel(provider: provider, snapshot: snapshot)
+        default: nil
         }
     }
 
@@ -1285,8 +1155,8 @@ extension MenuBarLayoutToken {
         case .percent, .lanePercent, .extraPercent: "percent"
         case .pace, .extraPace: "speedometer"
         case .usageBar, .progressBar: "chart.bar.fill"
-        case .resetCountdown, .windowResetCountdown: "timer"
-        case .resetAbsolute, .windowResetAbsolute: "clock"
+        case .resetCountdown, .windowResetCountdown, .extraResetCountdown: "timer"
+        case .resetAbsolute, .windowResetAbsolute, .extraResetAbsolute: "clock"
         case .runsOut, .runsOutCompact: "hourglass.bottomhalf.filled"
         case .balance: "creditcard"
         case .tokensPerMinute: "speedometer"

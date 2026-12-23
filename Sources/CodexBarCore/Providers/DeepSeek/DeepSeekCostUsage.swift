@@ -14,13 +14,13 @@ extension DeepSeekUsageSummary {
                 outputTokens: nil,
                 totalTokens: day.totalTokens,
                 requestCount: day.requestCount,
-                costUSD: day.cost.map { max(0, $0) },
+                costUSD: day.cost,
                 modelsUsed: nil,
                 modelBreakdowns: nil)
         }
         let todayKey = CostUsageLocalDay.key(from: self.updatedAt, calendar: calendar)
         let today = entries.first { $0.date == todayKey }
-        return CostUsageTokenSnapshot(
+        var snapshot = CostUsageTokenSnapshot(
             sessionTokens: today?.totalTokens,
             sessionCostUSD: self.todayCost,
             sessionRequests: today?.requestCount,
@@ -34,5 +34,7 @@ extension DeepSeekUsageSummary {
             daily: entries,
             bucketTimeZoneIdentifier: calendar.timeZone.identifier,
             updatedAt: self.updatedAt)
+        snapshot.bucketCalendar = calendar
+        return snapshot
     }
 }

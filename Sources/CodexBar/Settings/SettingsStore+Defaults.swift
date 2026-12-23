@@ -33,6 +33,19 @@ extension SettingsStore {
         if changed { self.costUsageSettingsRevision &+= 1 }
     }
 
+    private func setBackgroundFlag(
+        _ path: WritableKeyPath<SettingsDefaultsState, Bool>,
+        _ enabled: Bool,
+        key: String,
+        log: String? = nil)
+    {
+        self.setDefault(path, enabled, key: key)
+        if let log {
+            CodexBarLog.logger(LogCategories.settings).info(log, metadata: ["enabled": enabled ? "1" : "0"])
+        }
+        self.noteBackgroundWorkSettingsChanged()
+    }
+
     func noteBackgroundWorkSettingsChanged() {
         self.backgroundWorkSettingsRevision &+= 1
     }
@@ -73,13 +86,6 @@ extension SettingsStore {
         self.refreshFrequency == .adaptiveAgentAware && self.adaptiveActivityScanConsent == .undecided
     }
 
-    /// When enabled, keeping the menu open through its short refresh delay fetches usage for every
-    /// enabled provider. The periodic refresh clock remains unchanged. See `scheduleOpenMenuRefresh`.
-    var refreshAllProvidersOnMenuOpen: Bool {
-        get { self.defaultsState.refreshAllProvidersOnMenuOpen }
-        set { self.setDefault(\.refreshAllProvidersOnMenuOpen, newValue, key: "refreshAllProvidersOnMenuOpen") }
-    }
-
     var launchAtLogin: Bool {
         get { self.defaultsState.launchAtLogin }
         set {
@@ -88,21 +94,11 @@ extension SettingsStore {
         }
     }
 
-    var debugMenuEnabled: Bool {
-        get { self.defaultsState.debugMenuEnabled }
-        set {
-            self.setDefault(\.debugMenuEnabled, newValue, key: "debugMenuEnabled")
-            self.updateProductivityFeedConsent()
-        }
-    }
-
     var debugDisableKeychainAccess: Bool {
         get { self.defaultsState.debugDisableKeychainAccess }
         set {
             self.setDefault(\.debugDisableKeychainAccess, newValue, key: "debugDisableKeychainAccess")
-            if Self.shouldBridgeSharedDefaults(for: self.userDefaults) {
-                Self.sharedDefaults?.set(newValue, forKey: "debugDisableKeychainAccess")
-            }
+            Self.sharedDefaults?.set(newValue, forKey: "debugDisableKeychainAccess")
             self.keychainAccessPolicy.setDisabled(newValue)
             self.noteBackgroundWorkSettingsChanged()
         }
@@ -117,22 +113,16 @@ extension SettingsStore {
     }
 
     var debugLogLevel: CodexBarLog.Level {
-        get {
-            let raw = self.defaultsState.debugLogLevelRaw
-            return CodexBarLog.parseLevel(raw) ?? .verbose
-        }
+        get { CodexBarLog.parseLevel(self.defaultsState.debugLogLevelRaw) ?? .verbose }
         set {
-            self.setOptionalDefault(\.debugLogLevelRaw, newValue.rawValue, key: "debugLogLevel")
+            self.setDefault(\.debugLogLevelRaw, newValue.rawValue, key: "debugLogLevel")
             CodexBarLog.setLogLevel(newValue)
         }
     }
 
     var debugKeepCLISessionsAlive: Bool {
         get { self.defaultsState.debugKeepCLISessionsAlive }
-        set {
-            self.setDefault(\.debugKeepCLISessionsAlive, newValue, key: "debugKeepCLISessionsAlive")
-            self.noteBackgroundWorkSettingsChanged()
-        }
+        set { self.setBackgroundFlag(\.debugKeepCLISessionsAlive, newValue, key: "debugKeepCLISessionsAlive") }
     }
 
     var isVerboseLoggingEnabled: Bool {
@@ -141,38 +131,22 @@ extension SettingsStore {
 
     var statusChecksEnabled: Bool {
         get { self.defaultsState.statusChecksEnabled }
-        set {
-            self.setDefault(\.statusChecksEnabled, newValue, key: "statusChecksEnabled")
-            self.noteBackgroundWorkSettingsChanged()
-        }
-    }
-
-    var stayAwakeEnabled: Bool {
-        get { self.defaultsState.stayAwakeEnabled }
-        set { self.setDefault(\.stayAwakeEnabled, newValue, key: "stayAwakeEnabled") }
-    }
-
-    var credentialExpiryNotificationsEnabled: Bool {
-        get { self.defaultsState.credentialExpiryNotificationsEnabled }
-        set { self.setDefault(
-            \.credentialExpiryNotificationsEnabled,
-            newValue,
-            key: "credentialExpiryNotificationsEnabled") }
+        set { self.setBackgroundFlag(\.statusChecksEnabled, newValue, key: "statusChecksEnabled") }
     }
 
     var sessionQuotaNotificationsEnabled: Bool {
         get { self.defaultsState.sessionQuotaNotificationsEnabled }
         set {
-            self.setDefault(\.sessionQuotaNotificationsEnabled, newValue, key: "sessionQuotaNotificationsEnabled")
-            self.noteBackgroundWorkSettingsChanged()
+            self.setBackgroundFlag(
+                \.sessionQuotaNotificationsEnabled, newValue, key: "sessionQuotaNotificationsEnabled")
         }
     }
 
     var quotaWarningNotificationsEnabled: Bool {
         get { self.defaultsState.quotaWarningNotificationsEnabled }
         set {
-            self.setDefault(\.quotaWarningNotificationsEnabled, newValue, key: "quotaWarningNotificationsEnabled")
-            self.noteBackgroundWorkSettingsChanged()
+            self.setBackgroundFlag(
+                \.quotaWarningNotificationsEnabled, newValue, key: "quotaWarningNotificationsEnabled")
         }
     }
 
@@ -180,42 +154,20 @@ extension SettingsStore {
         get { self.defaultsState.predictivePaceWarningNotificationsEnabled }
         set {
             guard self.defaultsState.predictivePaceWarningNotificationsEnabled != newValue else { return }
-            self.setDefault(
+            self.setBackgroundFlag(
                 \.predictivePaceWarningNotificationsEnabled,
                 newValue,
                 key: "predictivePaceWarningNotificationsEnabled")
-            self.noteBackgroundWorkSettingsChanged()
         }
     }
 
-    var limitResetNotificationsEnabled: Bool {
-        get { self.defaultsState.limitResetNotificationsEnabled }
-        set { self.setDefault(\.limitResetNotificationsEnabled, newValue, key: "limitResetNotificationsEnabled") }
-    }
-
-    var codexResetCreditExpiryNotificationsEnabled: Bool {
-        get { self.defaultsState.codexResetCreditExpiryNotificationsEnabled }
-        set { self.setDefault(
-            \.codexResetCreditExpiryNotificationsEnabled,
-            newValue,
-            key: "codexResetCreditExpiryNotificationsEnabled") }
-    }
-
-    var upcomingResetNotificationsEnabled: Bool {
-        get { self.defaultsState.upcomingResetNotificationsEnabled }
-        set { self.setDefault(\.upcomingResetNotificationsEnabled, newValue, key: "upcomingResetNotificationsEnabled") }
-    }
-
     var quotaWarningThresholds: [Int] {
-        get { QuotaWarningThresholds.sanitized(self.defaultsState.quotaWarningThresholdsRaw) }
+        get { self.defaultsState.quotaWarningThresholdsRaw }
         set {
             let sanitized = QuotaWarningThresholds.sanitized(newValue)
-            guard QuotaWarningThresholds.sanitized(self.defaultsState.quotaWarningThresholdsRaw) != sanitized
-                || QuotaWarningThresholds.sanitized(self.defaultsState.quotaWarningSessionThresholdsRaw) != sanitized
-                || QuotaWarningThresholds.sanitized(self.defaultsState.quotaWarningWeeklyThresholdsRaw) != sanitized
-            else {
-                return
-            }
+            guard self.quotaWarningThresholds != sanitized
+                || self.quotaWarningThresholds(.session) != sanitized
+                || self.quotaWarningThresholds(.weekly) != sanitized else { return }
             self.defaultsState.quotaWarningThresholdsRaw = sanitized
             self.defaultsState.quotaWarningSessionThresholdsRaw = sanitized
             self.defaultsState.quotaWarningWeeklyThresholdsRaw = sanitized
@@ -227,12 +179,8 @@ extension SettingsStore {
     }
 
     func quotaWarningThresholds(_ window: QuotaWarningWindow) -> [Int] {
-        switch window {
-        case .session:
-            QuotaWarningThresholds.sanitized(self.defaultsState.quotaWarningSessionThresholdsRaw)
-        case .weekly:
-            QuotaWarningThresholds.sanitized(self.defaultsState.quotaWarningWeeklyThresholdsRaw)
-        }
+        window == .session ? self.defaultsState.quotaWarningSessionThresholdsRaw
+            : self.defaultsState.quotaWarningWeeklyThresholdsRaw
     }
 
     func setQuotaWarningThresholds(_ window: QuotaWarningWindow, thresholds: [Int]) {
@@ -248,12 +196,8 @@ extension SettingsStore {
     }
 
     func quotaWarningWindowEnabled(_ window: QuotaWarningWindow) -> Bool {
-        switch window {
-        case .session:
-            self.defaultsState.quotaWarningSessionEnabled
-        case .weekly:
-            self.defaultsState.quotaWarningWeeklyEnabled
-        }
+        window == .session ? self.defaultsState.quotaWarningSessionEnabled : self.defaultsState
+            .quotaWarningWeeklyEnabled
     }
 
     func setQuotaWarningWindowEnabled(_ window: QuotaWarningWindow, enabled: Bool) {
@@ -268,10 +212,7 @@ extension SettingsStore {
 
     var quotaWarningSoundEnabled: Bool {
         get { self.defaultsState.quotaWarningSoundEnabled }
-        set {
-            self.setDefault(\.quotaWarningSoundEnabled, newValue, key: "quotaWarningSoundEnabled")
-            self.noteBackgroundWorkSettingsChanged()
-        }
+        set { self.setBackgroundFlag(\.quotaWarningSoundEnabled, newValue, key: "quotaWarningSoundEnabled") }
     }
 
     var quotaWarningOnScreenAlertEnabled: Bool {
@@ -299,79 +240,19 @@ extension SettingsStore {
         set { self.setDefault(\.workdayTickAppearanceRaw, newValue.rawValue, key: "workdayTickAppearance") }
     }
 
-    var usageBarsShowUsed: Bool {
-        get { self.defaultsState.usageBarsShowUsed }
-        set { self.setDefault(\.usageBarsShowUsed, newValue, key: "usageBarsShowUsed") }
-    }
-
-    var resetTimesShowAbsolute: Bool {
-        get { self.defaultsState.resetTimesShowAbsolute }
-        set { self.setDefault(\.resetTimesShowAbsolute, newValue, key: "resetTimesShowAbsolute") }
-    }
-
-    var providerChangelogLinksEnabled: Bool {
-        get { self.defaultsState.providerChangelogLinksEnabled }
-        set { self.setDefault(\.providerChangelogLinksEnabled, newValue, key: "providerChangelogLinksEnabled") }
-    }
-
     var highlightMenuCardsOnHover: Bool {
         get { self.defaultsState.highlightMenuCardsOnHover }
         set { self.setDefault(\.highlightMenuCardsOnHover, newValue, key: "highlightMenuCardsOnHover") }
     }
 
-    var menuBarShowsBrandIconWithPercent: Bool {
-        get { self.defaultsState.menuBarShowsBrandIconWithPercent }
-        set { self.setDefault(\.menuBarShowsBrandIconWithPercent, newValue, key: "menuBarShowsBrandIconWithPercent") }
-    }
-
-    var menuBarHidesCritters: Bool {
-        get { self.defaultsState.menuBarHidesCritters }
-        set { self.setDefault(\.menuBarHidesCritters, newValue, key: "menuBarHidesCritters") }
-    }
-
-    var menuBarColorPace: Bool {
-        get { self.defaultsState.menuBarColorPace }
-        set { self.setDefault(\.menuBarColorPace, newValue, key: "menuBarColorPace") }
-    }
-
-    var menuBarPaceReservePositive: Bool {
-        get { self.defaultsState.menuBarPaceReservePositive }
-        set { self.setDefault(\.menuBarPaceReservePositive, newValue, key: "menuBarPaceReservePositive") }
-    }
-
-    var menuBarColorByProvider: Bool {
-        get { self.defaultsState.menuBarColorByProvider }
-        set { self.setDefault(\.menuBarColorByProvider, newValue, key: "menuBarColorByProvider") }
-    }
-
-    var menuBarHighContrastOnInactiveDisplays: Bool {
-        get { self.defaultsState.menuBarHighContrastOnInactiveDisplays }
-        set { self.setDefault(
-            \.menuBarHighContrastOnInactiveDisplays,
-            newValue,
-            key: "menuBarHighContrastOnInactiveDisplays") }
-    }
-
     var menuBarDisplayMode: MenuBarDisplayMode {
-        get { MenuBarDisplayMode(rawValue: self.defaultsState.menuBarDisplayModeRaw ?? "") ?? .percent }
-        set { self.setOptionalDefault(\.menuBarDisplayModeRaw, newValue.rawValue, key: "menuBarDisplayMode") }
-    }
-
-    var menuBarShowsResetTimeWhenExhausted: Bool {
-        get { self.defaultsState.menuBarShowsResetTimeWhenExhausted }
-        set {
-            self.setDefault(\.menuBarShowsResetTimeWhenExhausted, newValue, key: "menuBarShowsResetTimeWhenExhausted")
-        }
+        get { MenuBarDisplayMode(rawValue: self.defaultsState.menuBarDisplayModeRaw) ?? .percent }
+        set { self.setDefault(\.menuBarDisplayModeRaw, newValue.rawValue, key: "menuBarDisplayMode") }
     }
 
     var kiroMenuBarDisplayMode: KiroMenuBarDisplayMode {
-        get { KiroMenuBarDisplayMode(rawValue: self.defaultsState.kiroMenuBarDisplayModeRaw ?? "") ?? .automatic }
-        set { self.setOptionalDefault(\.kiroMenuBarDisplayModeRaw, newValue.rawValue, key: "kiroMenuBarDisplayMode") }
-    }
-
-    var accountWidgetsEnabled: Bool {
-        get { self.defaultsState.accountWidgetsEnabled }
-        set { self.setDefault(\.accountWidgetsEnabled, newValue, key: "accountWidgetsEnabled") }
+        get { KiroMenuBarDisplayMode(rawValue: self.defaultsState.kiroMenuBarDisplayModeRaw) ?? .automatic }
+        set { self.setDefault(\.kiroMenuBarDisplayModeRaw, newValue.rawValue, key: "kiroMenuBarDisplayMode") }
     }
 
     var multiAccountMenuLayout: MultiAccountMenuLayout {
@@ -434,10 +315,7 @@ extension SettingsStore {
 
     var historicalTrackingEnabled: Bool {
         get { self.defaultsState.historicalTrackingEnabled }
-        set {
-            self.setDefault(\.historicalTrackingEnabled, newValue, key: "historicalTrackingEnabled")
-            self.noteBackgroundWorkSettingsChanged()
-        }
+        set { self.setBackgroundFlag(\.historicalTrackingEnabled, newValue, key: "historicalTrackingEnabled") }
     }
 
     var menuBarMetricPreferencesRaw: [String: String] {
@@ -478,10 +356,6 @@ extension SettingsStore {
             self.defaultsState.menuBarLayoutOverridesRaw[key] = stripped
         }
         self.persistMenuBarLayoutOverrides()
-    }
-
-    var hasStoredMenuBarLayout: Bool {
-        self.defaultsState.storedMenuBarLayout != nil
     }
 
     var menuBarLayoutOverrides: [UsageProvider: MenuBarLayout] {
@@ -542,16 +416,6 @@ extension SettingsStore {
         guard self.defaultsState.menuBarLayoutOverridesRaw.removeValue(forKey: instanceID.rawValue) != nil
         else { return }
         self.persistMenuBarLayoutOverrides()
-    }
-
-    var menuBarLayoutMonospacedDigits: Bool {
-        get { self.defaultsState.menuBarLayoutMonospacedDigits }
-        set { self.setDefault(\.menuBarLayoutMonospacedDigits, newValue, key: "menuBarLayoutMonospacedDigits") }
-    }
-
-    var menuBarLayoutShowWindowLabels: Bool {
-        get { self.defaultsState.menuBarLayoutShowWindowLabels }
-        set { self.setDefault(\.menuBarLayoutShowWindowLabels, newValue, key: "menuBarLayoutShowWindowLabels") }
     }
 
     var menuBarLayoutSize: MenuBarLayoutSize {
@@ -632,8 +496,8 @@ extension SettingsStore {
     var codexLocalSessionCostLedgerEnabled: Bool {
         get { self.defaultsState.codexLocalSessionCostLedgerEnabled }
         set {
-            self.setDefault(\.codexLocalSessionCostLedgerEnabled, newValue, key: "codexLocalSessionCostLedgerEnabled")
-            self.noteBackgroundWorkSettingsChanged()
+            self.setBackgroundFlag(
+                \.codexLocalSessionCostLedgerEnabled, newValue, key: "codexLocalSessionCostLedgerEnabled")
         }
     }
 
@@ -707,11 +571,6 @@ extension SettingsStore {
         self.costUsageBucketTimeZoneIdentifier = CostUsageBucketTimeZone.pinIdentifier()
     }
 
-    var costComparisonPeriodsEnabled: Bool {
-        get { self.defaultsState.costComparisonPeriodsEnabled }
-        set { self.setDefault(\.costComparisonPeriodsEnabled, newValue, key: "costComparisonPeriodsEnabled") }
-    }
-
     var costSummaryDisplayStyleRaw: String {
         get { self.defaultsState.costSummaryDisplayStyleRaw }
         set { self.setDefault(\.costSummaryDisplayStyleRaw, newValue, key: "costSummaryDisplayStyle") }
@@ -720,31 +579,6 @@ extension SettingsStore {
     var costSummaryDisplayStyle: CostSummaryDisplayStyle {
         get { CostSummaryDisplayStyle(rawValue: self.costSummaryDisplayStyleRaw) ?? .both }
         set { self.costSummaryDisplayStyleRaw = newValue.rawValue }
-    }
-
-    var hidePersonalInfo: Bool {
-        get { self.defaultsState.hidePersonalInfo }
-        set { self.setDefault(\.hidePersonalInfo, newValue, key: "hidePersonalInfo") }
-    }
-
-    var randomBlinkEnabled: Bool {
-        get { self.defaultsState.randomBlinkEnabled }
-        set { self.setDefault(\.randomBlinkEnabled, newValue, key: "randomBlinkEnabled") }
-    }
-
-    var confettiOnSessionLimitResetsEnabled: Bool {
-        get { self.defaultsState.confettiOnSessionLimitResetsEnabled }
-        set { self.setDefault(
-            \.confettiOnSessionLimitResetsEnabled,
-            newValue,
-            key: "confettiOnSessionLimitResetsEnabled") }
-    }
-
-    var confettiOnWeeklyLimitResetsEnabled: Bool {
-        get { self.defaultsState.confettiOnWeeklyLimitResetsEnabled }
-        set {
-            self.setDefault(\.confettiOnWeeklyLimitResetsEnabled, newValue, key: "confettiOnWeeklyLimitResetsEnabled")
-        }
     }
 
     var menuBarShowsHighestUsage: Bool {
@@ -835,11 +669,11 @@ extension SettingsStore {
     var copilotBudgetExtrasEnabled: Bool {
         get { self.defaultsState.copilotBudgetExtrasEnabled }
         set {
-            self.setDefault(\.copilotBudgetExtrasEnabled, newValue, key: "copilotBudgetExtrasEnabled")
-            CodexBarLog.logger(LogCategories.settings).info(
-                "Copilot budget extras updated",
-                metadata: ["enabled": newValue ? "1" : "0"])
-            self.noteBackgroundWorkSettingsChanged()
+            self.setBackgroundFlag(
+                \.copilotBudgetExtrasEnabled,
+                newValue,
+                key: "copilotBudgetExtrasEnabled",
+                log: "Copilot budget extras updated")
         }
     }
 
@@ -854,11 +688,11 @@ extension SettingsStore {
     var claudeWebExtrasEnabled: Bool {
         get { self.defaultsState.claudeWebExtrasEnabledRaw }
         set {
-            self.setDefault(\.claudeWebExtrasEnabledRaw, newValue, key: "claudeWebExtrasEnabled")
-            CodexBarLog.logger(LogCategories.settings).info(
-                "Claude web extras updated",
-                metadata: ["enabled": newValue ? "1" : "0"])
-            self.noteBackgroundWorkSettingsChanged()
+            self.setBackgroundFlag(
+                \.claudeWebExtrasEnabledRaw,
+                newValue,
+                key: "claudeWebExtrasEnabled",
+                log: "Claude web extras updated")
         }
     }
 
@@ -876,14 +710,6 @@ extension SettingsStore {
         set { self.setDefault(\.claudeDailyRoutinesUsageVisible, newValue, key: "claudeDailyRoutinesUsageVisible") }
     }
 
-    var claudeModelScopedWeeklyUsageVisible: Bool {
-        get { self.defaultsState.claudeModelScopedWeeklyUsageVisible }
-        set { self.setDefault(
-            \.claudeModelScopedWeeklyUsageVisible,
-            newValue,
-            key: "claudeModelScopedWeeklyUsageVisible") }
-    }
-
     var codexSparkUsageVisible: Bool {
         get { self.defaultsState.codexSparkUsageVisible }
         set { self.setDefault(\.codexSparkUsageVisible, newValue, key: "codexSparkUsageVisible") }
@@ -892,30 +718,30 @@ extension SettingsStore {
     var codexExternalOAuthSourcesAllowed: Bool {
         get { self.defaultsState.codexExternalOAuthSourcesAllowed }
         set {
-            self.setDefault(\.codexExternalOAuthSourcesAllowed, newValue, key: "codexExternalOAuthSourcesAllowed")
-            self.noteBackgroundWorkSettingsChanged()
+            self.setBackgroundFlag(
+                \.codexExternalOAuthSourcesAllowed, newValue, key: "codexExternalOAuthSourcesAllowed")
         }
     }
 
     var openAIWebAccessEnabled: Bool {
         get { self.defaultsState.openAIWebAccessEnabled }
         set {
-            self.setDefault(\.openAIWebAccessEnabled, newValue, key: "openAIWebAccessEnabled")
-            CodexBarLog.logger(LogCategories.settings).info(
-                "OpenAI web access updated",
-                metadata: ["enabled": newValue ? "1" : "0"])
-            self.noteBackgroundWorkSettingsChanged()
+            self.setBackgroundFlag(
+                \.openAIWebAccessEnabled,
+                newValue,
+                key: "openAIWebAccessEnabled",
+                log: "OpenAI web access updated")
         }
     }
 
     var openAIWebBatterySaverEnabled: Bool {
         get { self.defaultsState.openAIWebBatterySaverEnabled }
         set {
-            self.setDefault(\.openAIWebBatterySaverEnabled, newValue, key: "openAIWebBatterySaverEnabled")
-            CodexBarLog.logger(LogCategories.settings).info(
-                "OpenAI web battery saver updated",
-                metadata: ["enabled": newValue ? "1" : "0"])
-            self.noteBackgroundWorkSettingsChanged()
+            self.setBackgroundFlag(
+                \.openAIWebBatterySaverEnabled,
+                newValue,
+                key: "openAIWebBatterySaverEnabled",
+                log: "OpenAI web battery saver updated")
         }
     }
 
@@ -948,11 +774,11 @@ extension SettingsStore {
     var providerStorageFootprintsEnabled: Bool {
         get { self.defaultsState.providerStorageFootprintsEnabled }
         set {
-            self.setDefault(\.providerStorageFootprintsEnabled, newValue, key: "providerStorageFootprintsEnabled")
-            CodexBarLog.logger(LogCategories.settings).info(
-                "Provider storage footprints updated",
-                metadata: ["enabled": newValue ? "1" : "0"])
-            self.noteBackgroundWorkSettingsChanged()
+            self.setBackgroundFlag(
+                \.providerStorageFootprintsEnabled,
+                newValue,
+                key: "providerStorageFootprintsEnabled",
+                log: "Provider storage footprints updated")
         }
     }
 
@@ -961,24 +787,9 @@ extension SettingsStore {
         set { self.setDefault(\.jetbrainsIDEBasePath, newValue, key: "jetbrainsIDEBasePath") }
     }
 
-    var mergeIcons: Bool {
-        get { self.defaultsState.mergeIcons }
-        set { self.setDefault(\.mergeIcons, newValue, key: "mergeIcons") }
-    }
-
     var mergedOverviewLayout: MergedOverviewLayout {
         get { MergedOverviewLayout(rawValue: self.defaultsState.mergedOverviewLayoutRaw) ?? .detailed }
         set { self.setDefault(\.mergedOverviewLayoutRaw, newValue.rawValue, key: "mergedOverviewLayout") }
-    }
-
-    var mergedOverviewAllAccounts: Bool {
-        get { self.defaultsState.mergedOverviewAllAccounts }
-        set { self.setDefault(\.mergedOverviewAllAccounts, newValue, key: "mergedOverviewAllAccounts") }
-    }
-
-    var switcherShowsIcons: Bool {
-        get { self.defaultsState.switcherShowsIcons }
-        set { self.setDefault(\.switcherShowsIcons, newValue, key: "switcherShowsIcons") }
     }
 
     var mergeIconStackedTopProviderRaw: String? {
@@ -994,83 +805,42 @@ extension SettingsStore {
             key: "mergeIconStackedBottomProvider") }
     }
 
-    var mergedMenuLastSelectedWasOverview: Bool {
-        get { self.mergedMenuLastSelectedWasOverviewStorage }
-        set {
-            self.mergedMenuLastSelectedWasOverviewStorage = newValue
-            self.userDefaults.set(newValue, forKey: "mergedMenuLastSelectedWasOverview")
-        }
-    }
-
-    private var mergedOverviewSelectedProvidersRaw: [String] {
-        get { self.defaultsState.mergedOverviewSelectedProvidersRaw }
-        set { self.setDefault(\.mergedOverviewSelectedProvidersRaw, newValue, key: "mergedOverviewSelectedProviders") }
-    }
-
-    private var selectedMenuProviderRaw: String? {
-        get { self.selectedMenuProviderRawStorage }
-        set {
-            self.selectedMenuProviderRawStorage = newValue
-            if let raw = newValue {
-                self.userDefaults.set(raw, forKey: "selectedMenuProvider")
-            } else {
-                self.userDefaults.removeObject(forKey: "selectedMenuProvider")
-            }
-        }
-    }
-
-    var selectedMenuProvider: ProviderInstanceID? {
-        get { self.selectedMenuProviderRaw.flatMap(ProviderInstanceID.init(rawValue:)) }
-        set {
-            self.selectedMenuProviderRaw = newValue?.rawValue
-        }
-    }
-
     var mergedOverviewSelectedProviders: [ProviderInstanceID] {
         get {
             Self.normalizeProviders(
-                self.mergedOverviewSelectedProvidersRaw.compactMap(ProviderInstanceID.init(rawValue:)),
+                self.defaultsState.mergedOverviewSelectedProvidersRaw.compactMap(ProviderInstanceID.init(rawValue:)),
                 maxCount: Self.mergedOverviewProviderLimit)
         }
         set {
             let normalized = Self.normalizeProviders(newValue, maxCount: Self.mergedOverviewProviderLimit)
-            self.mergedOverviewSelectedProvidersRaw = normalized.map(\.rawValue)
-        }
-    }
-
-    private var hasMergedOverviewSelectionPreference: Bool {
-        self.userDefaults.object(forKey: "mergedOverviewSelectedProviders") != nil
-    }
-
-    private var mergedOverviewSelectionEditedActiveProvidersRaw: [String]? {
-        get {
-            self.userDefaults.array(forKey: Self.mergedOverviewSelectionEditedActiveProvidersKey) as? [String]
-        }
-        set {
-            if let newValue {
-                self.userDefaults.set(newValue, forKey: Self.mergedOverviewSelectionEditedActiveProvidersKey)
-            } else {
-                self.userDefaults.removeObject(forKey: Self.mergedOverviewSelectionEditedActiveProvidersKey)
-            }
+            self.setDefault(
+                \.mergedOverviewSelectedProvidersRaw,
+                normalized.map(\.rawValue),
+                key: "mergedOverviewSelectedProviders")
         }
     }
 
     private func mergedOverviewSelectionApplies(to activeProviders: [ProviderInstanceID]) -> Bool {
-        guard let editedRaw = self.mergedOverviewSelectionEditedActiveProvidersRaw else { return false }
-        let editedSet = Set(editedRaw)
-        let activeSet = Set(Self.normalizeProviders(activeProviders).map(\.rawValue))
-        return editedSet == activeSet
-    }
-
-    private func markMergedOverviewSelectionEdited(for activeProviders: [ProviderInstanceID]) {
-        let signature = Set(Self.normalizeProviders(activeProviders).map(\.rawValue))
-        self.mergedOverviewSelectionEditedActiveProvidersRaw = Array(signature).sorted()
+        guard let edited = self.userDefaults.array(
+            forKey: Self.mergedOverviewSelectionEditedActiveProvidersKey) as? [String] else { return false }
+        return Set(edited) == Set(activeProviders.map(\.rawValue))
     }
 
     private func clearMergedOverviewSelectionPreference() {
         self.defaultsState.mergedOverviewSelectedProvidersRaw = []
         self.userDefaults.removeObject(forKey: "mergedOverviewSelectedProviders")
-        self.mergedOverviewSelectionEditedActiveProvidersRaw = nil
+        self.userDefaults.removeObject(forKey: Self.mergedOverviewSelectionEditedActiveProvidersKey)
+    }
+
+    private func savedOverviewSelection(
+        among active: [ProviderInstanceID], limit: Int) -> [ProviderInstanceID]?
+    {
+        guard self.userDefaults.object(forKey: "mergedOverviewSelectedProviders") != nil,
+              active.count > limit || self.mergedOverviewSelectionApplies(to: active)
+        else { return nil }
+
+        let selected = Set(self.mergedOverviewSelectedProviders)
+        return Array(active.filter(selected.contains).prefix(limit))
     }
 
     func resolvedMergedOverviewProviders(
@@ -1078,18 +848,9 @@ extension SettingsStore {
         maxVisibleProviders: Int = SettingsStore.mergedOverviewProviderLimit) -> [ProviderInstanceID]
     {
         guard maxVisibleProviders > 0 else { return [] }
-        let normalizedActive = Self.normalizeProviders(activeProviders)
-        guard self.hasMergedOverviewSelectionPreference else {
-            return Array(normalizedActive.prefix(maxVisibleProviders))
-        }
-        if normalizedActive.count <= maxVisibleProviders,
-           !self.mergedOverviewSelectionApplies(to: normalizedActive)
-        {
-            return normalizedActive
-        }
-
-        let selectedSet = Set(self.mergedOverviewSelectedProviders)
-        return Array(normalizedActive.filter { selectedSet.contains($0) }.prefix(maxVisibleProviders))
+        let active = Self.normalizeProviders(activeProviders)
+        return self.savedOverviewSelection(among: active, limit: maxVisibleProviders)
+            ?? Array(active.prefix(maxVisibleProviders))
     }
 
     @discardableResult
@@ -1097,34 +858,18 @@ extension SettingsStore {
         activeProviders: [ProviderInstanceID],
         maxVisibleProviders: Int = SettingsStore.mergedOverviewProviderLimit) -> [ProviderInstanceID]
     {
-        guard maxVisibleProviders > 0 else {
+        guard maxVisibleProviders > 0, !activeProviders.isEmpty else {
             self.clearMergedOverviewSelectionPreference()
             return []
         }
-
-        let normalizedActive = Self.normalizeProviders(activeProviders)
-        if normalizedActive.isEmpty {
-            self.clearMergedOverviewSelectionPreference()
-            return []
+        let active = Self.normalizeProviders(activeProviders)
+        guard let saved = self.savedOverviewSelection(among: active, limit: maxVisibleProviders) else {
+            return Array(active.prefix(maxVisibleProviders))
         }
-
-        let shouldPersistResolvedSelection = normalizedActive.count > maxVisibleProviders ||
-            self.mergedOverviewSelectionApplies(to: normalizedActive)
-
-        if self.hasMergedOverviewSelectionPreference, shouldPersistResolvedSelection {
-            let selectedSet = Set(self.mergedOverviewSelectedProviders)
-            let sanitizedSelection = Array(
-                normalizedActive
-                    .filter { selectedSet.contains($0) }
-                    .prefix(maxVisibleProviders))
-            if sanitizedSelection != self.mergedOverviewSelectedProviders {
-                self.mergedOverviewSelectedProviders = sanitizedSelection
-            }
+        if saved != self.mergedOverviewSelectedProviders {
+            self.mergedOverviewSelectedProviders = saved
         }
-
-        return self.resolvedMergedOverviewProviders(
-            activeProviders: normalizedActive,
-            maxVisibleProviders: maxVisibleProviders)
+        return saved
     }
 
     @discardableResult
@@ -1140,15 +885,9 @@ extension SettingsStore {
         }
 
         let normalizedActive = Self.normalizeProviders(activeProviders)
-        guard normalizedActive.contains(provider) else {
-            return self.resolvedMergedOverviewProviders(
-                activeProviders: normalizedActive,
-                maxVisibleProviders: maxVisibleProviders)
-        }
-
-        let currentSelection = self.resolvedMergedOverviewProviders(
-            activeProviders: normalizedActive,
-            maxVisibleProviders: maxVisibleProviders)
+        let currentSelection = self.savedOverviewSelection(among: normalizedActive, limit: maxVisibleProviders)
+            ?? Array(normalizedActive.prefix(maxVisibleProviders))
+        guard normalizedActive.contains(provider) else { return currentSelection }
         var updatedSet = Set(currentSelection)
 
         if isSelected {
@@ -1160,49 +899,27 @@ extension SettingsStore {
             updatedSet.remove(provider)
         }
 
-        let updatedSelection = Array(
-            normalizedActive
-                .filter { updatedSet.contains($0) }
-                .prefix(maxVisibleProviders))
+        let updatedSelection = normalizedActive.filter(updatedSet.contains)
         self.mergedOverviewSelectedProviders = updatedSelection
-        self.markMergedOverviewSelectionEdited(for: normalizedActive)
+        self.userDefaults.set(
+            Set(normalizedActive.map(\.rawValue)).sorted(),
+            forKey: Self.mergedOverviewSelectionEditedActiveProvidersKey)
         return updatedSelection
-    }
-
-    var providerDetectionCompleted: Bool {
-        get { self.defaultsState.providerDetectionCompleted }
-        set { self.setDefault(\.providerDetectionCompleted, newValue, key: "providerDetectionCompleted") }
-    }
-
-    /// Whether the Providers settings pane displays providers sorted alphabetically (enabled on
-    /// top). Defaults to `false`. Purely a display preference — it never rewrites the stored manual
-    /// order, so turning it on sorts the display without losing the user's hand-arranged sequence.
-    var providersSortedAlphabetically: Bool {
-        get { self.defaultsState.providersSortedAlphabetically }
-        set {
-            if newValue != self.providersSortedAlphabetically { self.providerOrderUndo?.restoreSort = nil }
-            self.setDefault(\.providersSortedAlphabetically, newValue, key: "providersSortedAlphabetically")
-        }
     }
 
     var appLanguage: String {
         get { self.defaultsState.appLanguageRaw ?? "" }
         set {
             let stored = newValue.isEmpty ? nil : newValue
-            self.defaultsState.appLanguageRaw = stored
-            if let stored {
-                self.userDefaults.set(stored, forKey: "appLanguage")
-                if self.userDefaults !== UserDefaults.standard {
+            self.setOptionalDefault(\.appLanguageRaw, stored, key: "appLanguage")
+            if self.userDefaults !== UserDefaults.standard {
+                if let stored {
                     UserDefaults.standard.set(stored, forKey: "appLanguage")
-                }
-                UserDefaults.standard.removeObject(forKey: "AppleLanguages")
-            } else {
-                self.userDefaults.removeObject(forKey: "appLanguage")
-                if self.userDefaults !== UserDefaults.standard {
+                } else {
                     UserDefaults.standard.removeObject(forKey: "appLanguage")
                 }
-                UserDefaults.standard.removeObject(forKey: "AppleLanguages")
             }
+            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
             resetCodexBarLocalizationCache()
         }
     }
@@ -1217,16 +934,6 @@ extension SettingsStore {
         set { self.setOptionalDefault(\.terminalAppRaw, newValue.rawValue, key: "terminalApp") }
     }
 
-    var agentSessionsEnabled: Bool {
-        get { self.defaultsState.agentSessionsEnabled }
-        set { self.setDefault(\.agentSessionsEnabled, newValue, key: "agentSessionsEnabled") }
-    }
-
-    var agentSessionsRemoteEnabled: Bool {
-        get { self.defaultsState.agentSessionsRemoteEnabled }
-        set { self.setDefault(\.agentSessionsRemoteEnabled, newValue, key: "agentSessionsRemoteEnabled") }
-    }
-
     var agentSessionLabelStyle: AgentSessionLabelStyle {
         get { AgentSessionLabelStyle(rawValue: self.defaultsState.agentSessionLabelStyleRaw) ?? .project }
         set { self.setDefault(\.agentSessionLabelStyleRaw, newValue.rawValue, key: "agentSessionLabelStyle") }
@@ -1235,11 +942,6 @@ extension SettingsStore {
     var agentSessionsManualHosts: String {
         get { self.defaultsState.agentSessionsManualHosts }
         set { self.setDefault(\.agentSessionsManualHosts, newValue, key: "agentSessionsManualHosts") }
-    }
-
-    var agentSessionsHideUnreachableHosts: Bool {
-        get { self.defaultsState.agentSessionsHideUnreachableHosts }
-        set { self.setDefault(\.agentSessionsHideUnreachableHosts, newValue, key: "agentSessionsHideUnreachableHosts") }
     }
 
     var preferredCurrencyCode: String {
@@ -1255,8 +957,7 @@ extension SettingsStore {
     {
         var seen: Set<ProviderInstanceID> = []
         var normalized: [ProviderInstanceID] = []
-        for provider in providers where !seen.contains(provider) {
-            seen.insert(provider)
+        for provider in providers where seen.insert(provider).inserted {
             normalized.append(provider)
             if let maxCount, normalized.count >= maxCount {
                 break

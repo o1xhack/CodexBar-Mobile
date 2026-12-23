@@ -89,8 +89,7 @@ extension UsageStore {
                     self.retireDisabledCredentialNotifications()
                     self.startTimer()
                     self.updateProviderRuntimes()
-                    let enabledNow = Set(self.settings.enabledProvidersOrdered(
-                        metadataByProvider: self.providerMetadata))
+                    let enabledNow = Set(self.enabledProvidersForDisplay())
                     if enabledNow != self.versionDetectionProviders {
                         self.detectVersions()
                     }
@@ -115,17 +114,7 @@ extension UsageStore {
     /// Returns false for API users or when plan cannot be determined.
     func isClaudeSubscription() -> Bool {
         // Provider-specific by design: Claude subscription plans choose its consumer dashboard account action.
-        Self.isSubscriptionPlan(self.claudeSnapshot?.loginMethod(for: .claude))
-    }
-
-    /// Determines if a login method string indicates a Claude subscription plan.
-    /// Known subscription indicators: Max, Pro, Ultra, Team (case-insensitive).
-    nonisolated static func isSubscriptionPlan(_ loginMethod: String?) -> Bool {
-        ClaudePlan.isSubscriptionLoginMethod(loginMethod)
-    }
-
-    var preferredSnapshot: UsageSnapshot? {
-        self.enabledProviders().lazy.compactMap { self.snapshots[$0] }.first
+        ClaudePlan.isSubscriptionLoginMethod(self.claudeSnapshot?.loginMethod(for: .claude))
     }
 
     var tokenFetchTTL: TimeInterval? {
@@ -193,6 +182,7 @@ final class UsageStore {
     var tokenAccountLiveStateProviders: Set<ProviderInstanceID> = []
     var codexAccountSnapshots: [CodexAccountUsageSnapshot] = []
     var codexSettingsRefreshingAccountIDs: Set<String> = []
+    @ObservationIgnored var codexAccountRefreshBatch: CodexAccountRefreshBatch?
     var kiloScopeSnapshots: [KiloScopeSnapshot] = []
     var claudeSwapAccountSnapshots: [ProviderAccountUsageSnapshot] = []
     var claudeSwapLastRefreshAt: Date?
@@ -260,8 +250,6 @@ final class UsageStore {
     @ObservationIgnored var lastOpenAIDashboardTargetIsolationKey: String?
     @ObservationIgnored var lastOpenAIDashboardAttemptAt: Date?
     @ObservationIgnored var lastOpenAIDashboardPageScrapeAt: Date?
-    @ObservationIgnored var lastOpenAIDashboardCookieImportAttemptAt: Date?
-    @ObservationIgnored var lastOpenAIDashboardCookieImportEmail: String?
     @ObservationIgnored var lastCodexAccountScopedRefreshGuard: CodexAccountScopedRefreshGuard?
     @ObservationIgnored var lastCodexUsagePublicationGuard: CodexAccountScopedRefreshGuard?
     @ObservationIgnored var codexWeeklyResetFollowUps:
@@ -403,7 +391,7 @@ final class UsageStore {
     @ObservationIgnored private var providerAvailabilityCache:
         [ProviderInstanceID: ProviderAvailabilityCacheEntry] = [:]
     @ObservationIgnored var accountInfoCache: [ProviderInstanceID: AccountInfoCacheEntry] = [:]
-    @ObservationIgnored private var timerTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var timerTask: Task<Void, Never>?
     /// In-memory only; resets on every launch.
     @ObservationIgnored private(set) var lastMenuOpenAt: Date?
     /// Latest local Codex/Claude transcript activity observed by the existing session scanner.
@@ -449,9 +437,7 @@ final class UsageStore {
     @ObservationIgnored var startupConnectivityRetryRefreshActive = false
     @ObservationIgnored var storageRefreshTask: Task<Void, Never>?
     @ObservationIgnored var storageRefreshGeneration: UInt64 = 0
-    @ObservationIgnored var storageRefreshInFlightSignature: String?
     @ObservationIgnored var storageRefreshInFlightRequestKey: String?
-    @ObservationIgnored var lastStorageRefreshSignature: String?
     @ObservationIgnored var lastStorageRefreshRequestKey: String?
     @ObservationIgnored var lastStorageRefreshAt: Date?
     @ObservationIgnored var managedCodexAccountsForStorageOverride: [ManagedCodexAccount]?
@@ -472,9 +458,6 @@ final class UsageStore {
     @ObservationIgnored var deepseekProfileTransition: DeepSeekProfileTransition?
     @ObservationIgnored var sessionQuotaTransitionStates: [ProviderInstanceID: SessionQuotaTransitionState] = [:]
     @ObservationIgnored var codexSessionQuotaBaselineRequirement: CodexSessionQuotaBaselineRequirement?
-    var codexSessionQuotaBaselineRequired: Bool {
-        self.codexSessionQuotaBaselineRequirement != nil
-    }
 
     @ObservationIgnored var quotaWarningState: [QuotaWarningStateKey: QuotaWarningState] = [:]
     @ObservationIgnored var lastClaudeQuotaWarningAccount: String?
@@ -498,9 +481,13 @@ final class UsageStore {
     @ObservationIgnored var lastTokenFetchAt: [ProviderInstanceID: Date] = [:]
     @ObservationIgnored var lastTokenFetchScope: [ProviderInstanceID: String] = [:]
     @ObservationIgnored var tokenFetchFailureCooldowns: [ProviderInstanceID: TokenFetchFailureCooldown] = [:]
+    @ObservationIgnored var piProcessContexts: @MainActor ([String: String]) async -> [PiSessionProcessContext] = {
+        await LocalAgentSessionScanner().piSessionProcessContexts(environment: $0)
+    }
+
     @ObservationIgnored var piHistoryScopeFingerprint: String?
     @ObservationIgnored var piHistoryScopeGeneration: UInt64 = 0
-    @ObservationIgnored var piHistoryScopeRefreshTask: Task<Bool, Never>?
+    @ObservationIgnored var piHistoryScopeRefreshTask: Task<[PiSessionProcessContext]?, Never>?
     @ObservationIgnored var _test_piHistoryScopeResolver: (@Sendable ([String: String]) async throws -> String)?
     @ObservationIgnored var lastSpendDashboardTokenFetchAt: [ProviderInstanceID: Date] = [:]
     @ObservationIgnored var lastSpendDashboardTokenFetchScope: [ProviderInstanceID: String] = [:]
@@ -577,13 +564,10 @@ final class UsageStore {
         self.planUtilizationPersistenceCoordinator = PlanUtilizationHistoryPersistenceCoordinator(
             store: planHistoryStore)
         self.providerMetadata = registry.metadata
-        self
-            .failureGates = Dictionary(
-                uniqueKeysWithValues: UsageProvider.allCases
-                    .map { ($0.instanceID, ConsecutiveFailureGate()) })
-        self.tokenFailureGates = Dictionary(
-            uniqueKeysWithValues: UsageProvider.allCases
-                .map { ($0.instanceID, ConsecutiveFailureGate()) })
+        self.failureGates = Dictionary(uniqueKeysWithValues: UsageProvider.allCases.map {
+            ($0.instanceID, ConsecutiveFailureGate())
+        })
+        self.tokenFailureGates = self.failureGates
         self.providerSpecs = registry.specs(
             settings: settings,
             metadata: self.providerMetadata,
@@ -638,23 +622,16 @@ final class UsageStore {
         return .codex
     }
 
-    var isStale: Bool {
-        for provider in self.enabledProviders() where self.errors[provider] != nil {
-            return true
-        }
-        return false
-    }
-
     func enabledProviders() -> [ProviderInstanceID] {
         // Use cached enablement to avoid repeated UserDefaults lookups in animation ticks.
-        let enabled = self.settings.enabledProvidersOrdered(metadataByProvider: self.providerMetadata)
+        let enabled = self.enabledProvidersForDisplay()
         let now = Date()
         return enabled.filter { self.isEnabledProviderInstance($0, now: now) }
     }
 
     /// Enabled providers without availability filtering. Used for display (switcher, merge-icons).
     func enabledProvidersForDisplay() -> [ProviderInstanceID] {
-        self.settings.enabledProvidersOrdered(metadataByProvider: self.providerMetadata)
+        self.settings.enabledProviderOrder
     }
 
     /// Providers that should actually participate in background refresh/status/token work.
@@ -802,6 +779,7 @@ final class UsageStore {
     @discardableResult
     func runRefresh(
         enrichmentMode: RefreshEnrichmentMode = .automatic,
+        includeOverviewAccounts: Bool = false,
         startupConnectivityRetryAttempt: Int?,
         coalesceProviderRefreshesOverride: Bool? = nil,
         waitForRefreshAvailability: Bool = false) async -> Bool
@@ -861,10 +839,12 @@ final class UsageStore {
                         continue
                     }
                     group.addTask {
-                        await self.refreshProviderForSnapshotPublication(
+                        let coalesce = coalesceProviderRefreshesOverride ??
+                            (ProviderInteractionContext.current == .background)
+                        return await self.refreshProviderIncludingOverviewAccounts(
                             provider,
-                            coalesceIfRefreshing: coalesceProviderRefreshesOverride ??
-                                (ProviderInteractionContext.current == .background))
+                            coalesceIfRefreshing: coalesce,
+                            includeOverviewAccounts: includeOverviewAccounts)
                     }
                     if availableRefreshProviders.contains(provider.instanceID) {
                         group.addTask {
@@ -891,13 +871,10 @@ final class UsageStore {
 
             if enrichmentMode == .automatic {
                 self.scheduleCreditsRefreshIfNeeded(minimumSnapshotUpdatedAt: refreshStartedAt)
-            }
-
-            if enrichmentMode == .forcedForeground {
-                await self.refreshTokenUsageSequenceNow(force: true)
-            } else if enrichmentMode == .automatic {
                 // Token-cost usage can be slow; run it outside regular/menu-open refreshes so we don't block UI.
                 self.scheduleTokenRefresh()
+            } else if enrichmentMode == .forcedForeground {
+                await self.refreshTokenUsageNow(force: true)
             }
 
             // OpenAI web scrape depends on the current Codex account email (which can change after login/account
@@ -953,7 +930,7 @@ final class UsageStore {
 
     /// For demo/testing: drop the snapshot so the loading animation plays, then restore the last snapshot.
     func replayLoadingAnimation(duration: TimeInterval = 3) {
-        let current = self.preferredSnapshot
+        let current = self.enabledProviders().lazy.compactMap { self.snapshots[$0] }.first
         self.snapshots.removeAll()
         self.debugForceAnimation = true
         Task { @MainActor in
@@ -1014,7 +991,7 @@ final class UsageStore {
             return
         }
 
-        guard let wait = Self.effectiveAutomaticRefreshInterval(
+        guard let wait = BackgroundWorkPowerPolicy.automaticInterval(
             frequency.seconds,
             lowPowerModeEnabled: self.settings.backgroundWorkLowPowerModeEnabled)
         else { return }
@@ -1446,7 +1423,7 @@ extension UsageStore {
     }
 
     func detectVersions() {
-        let enabled = Set(self.settings.enabledProvidersOrdered(metadataByProvider: self.providerMetadata))
+        let enabled = Set(self.enabledProvidersForDisplay())
         self.versionDetectionProviders = enabled
         let implementations = Self.versionDetectionImplementations(
             enabled: Set(enabled.compactMap(\.firstPartyProvider)))
@@ -1488,11 +1465,7 @@ extension UsageStore {
             let claudeID = UsageProvider.claude.instanceID
             // A gated or failed Claude probe preserves a user-initiated recovery while the binary still resolves.
             // A missing/uninstalled binary clears the version so stale data does not survive CLI removal.
-            if probesClaude,
-               resolved[.claude] == nil,
-               detection.claudeBinaryResolvable,
-               let recoveredClaudeVersion = self.versions[claudeID]
-            {
+            if detection.claudeBinaryResolvable, let recoveredClaudeVersion = self.versions[claudeID] {
                 versions[claudeID] = recoveredClaudeVersion
             }
             self.versions = versions
@@ -1506,13 +1479,17 @@ extension UsageStore {
         }
 
         if Self.tokenCostRequiresProviderSnapshot(provider) {
-            if self.tokenSnapshotPublicationForCurrentProviderConfig(for: provider) != nil {
+            let current = self.tokenSnapshotPublicationForCurrentProviderConfig(for: provider) != nil
+            if !current, self.tokenSnapshotPublications[provider.instanceID] != nil {
+                self.clearTokenSnapshot(for: provider)
+            }
+            if self.tokenErrors[provider.instanceID] != nil {
                 self.tokenErrors[provider.instanceID] = nil
+            }
+            if current {
                 self.tokenFailureGates[provider.instanceID]?.recordSuccess()
                 self.persistWidgetSnapshot(reason: "token-usage")
             } else {
-                self.clearTokenSnapshot(for: provider)
-                self.tokenErrors[provider.instanceID] = nil
                 self.tokenFailureGates[provider.instanceID]?.reset()
             }
             return
@@ -1531,7 +1508,7 @@ extension UsageStore {
             return
         }
 
-        guard await self.refreshPiHistoryScope(for: provider),
+        guard let piContexts = await self.piContextsForTokenRefresh(for: provider),
               !self.tokenRefreshInFlight.contains(provider.instanceID) else { return }
 
         let now = Date()
@@ -1561,7 +1538,10 @@ extension UsageStore {
         self.lastTokenFetchAt[provider.instanceID] = now
         self.lastTokenFetchScope[provider.instanceID] = costScopeSignature
         self.tokenRefreshInFlight.insert(provider.instanceID)
-        defer { self.tokenRefreshInFlight.remove(provider.instanceID) }
+        defer {
+            self.tokenRefreshInFlight.remove(provider.instanceID)
+            self.scheduleMemoryPressureRelief()
+        }
 
         if let override = self._test_tokenUsageRefreshOverride {
             await override(provider, force)
@@ -1593,7 +1573,8 @@ extension UsageStore {
                 codexHomePath: costScope.codexHomePath,
                 historyDays: historyDays,
                 cursorCookieHeaderOverride: cursorCookieHeaderOverride,
-                includePiSessions: self.shouldIncludePiSessionsInTokenSnapshot(for: provider))
+                includePiSessions: self.shouldIncludePiSessionsInTokenSnapshot(for: provider),
+                piSessionProcessContexts: piContexts)
             try self.commitTokenUsageResult(result, context: refreshContext)
         } catch {
             guard self.tokenRefreshPublicationDisposition(

@@ -161,6 +161,11 @@
 "Gateway region" = "منطقه گیت وی";
 "Gemini CLI not found" = "Gemini CLI پیدا نشد";
 "General" = "عمومی";
+
+"Network proxy" = "پراکسی شبکه";
+"Proxy (optional)" = "پراکسی (اختیاری)";
+"Leave empty to use the system proxy. Restart CodexBar to apply changes." = "برای استفاده از پراکسی سیستم خالی بگذارید. برای اعمال تغییرات، CodexBar را دوباره اجرا کنید.";
+"HTTP, HTTPS or SOCKS5 host:port. No proxy authentication. Remote requests fail if the proxy is unavailable. Localhost, loopback, link-local and .local destinations connect directly." = "HTTP، HTTPS یا SOCKS5 با قالب host:port. احراز هویت پراکسی پشتیبانی نمی‌شود. اگر پراکسی در دسترس نباشد، درخواست‌های راه دور ناموفق می‌شوند. مقصدهای localhost، loopback، link-local و .local مستقیماً متصل می‌شوند.";
 "GitHub" = "GitHub";
 "GitHub Copilot Login" = "GitHub Copilot ورود";
 "GitHub Login" = "GitHub ورود";
@@ -278,6 +283,9 @@
 "Updates unavailable in this build." = "به روزرسانی ها در این نسخه در دسترس نیستند.";
 "Usage" = "کاربرد";
 "Usage breakdown" = "تفکیک استفاده";
+"Muse CLI" = "Muse CLI";
+"OAuth" = "OAuth";
+"To request direct access, choose OAuth and click Refresh." = "برای درخواست دسترسی مستقیم، OAuth را انتخاب کنید و روی «تازه سازی» کلیک کنید.";
 "Usage source" = "منبع استفاده";
 "Use Account" = "استفاده از حساب";
 "Use international or China mainland console gateways for quota fetches." = "برای دریافت سهمیه از دروازه های کنسول بین المللی یا چین استفاده کنید.";
@@ -362,6 +370,7 @@
 "cost_comparison_periods_title" = "نمایش دوره‌های مقایسه کوتاه‌تر";
 "cost_comparison_periods_subtitle" = "وقتی در پنجره تاریخچه انتخاب‌شده جا می‌گیرند، مجموع‌های ۷، ۳۰ و ۹۰ روزه را اضافه کنید. این مجموع‌ها از همان اسکن محلی استفاده می‌کنند.";
 "cost_auto_refresh_info" = "تازه‌سازی خودکار: بازه سراسری (حداقل ۵ دقیقه) · مهلت: ۱۰ دقیقه";
+"claude_cli_refresh_caption" = "حتی با فاصلهٔ زمانی کوتاه‌تر، به‌روزرسانی‌های پس‌زمینه ممکن است تا ۱۵ دقیقه از داده‌های قبلی CLI استفاده کنند. برای بررسی فوری روی «تازه سازی» کلیک کنید.";
 "refresh_interval_title" = "فاصله تازه‌سازی";
 "manual_refresh_hint" = "تازه سازی خودکار خاموش است؛ از فرمان تازه سازی منو استفاده کنید.";
 "refresh_on_open_title" = "بازخوانی هنگام باز کردن منو";
@@ -617,9 +626,11 @@
 "openai_cookies_caption" = "وارد کردن کوکی + WebKit لاگ های آخرین تلاش OpenAI کوکی را استخراج می کند.";
 "no_log_yet" = "هنوز گزارش نشده. به روزرسانی کوکی های OpenAI در → Codex ارائه دهندگان برای اجرای واردات.";
 "section_caches" = "کش ها";
-"caches_caption" = "نتایج اسکن هزینه کش شده یا کش های کوکی مرورگر را پاک کنید.";
+"caches_caption" = "تاریخچهٔ محلی هزینه‌ها یا کوکی‌های ذخیره‌شدهٔ مرورگر را پاک کنید.";
 "clear_cookie_cache" = "پاک کردن کش کوکی";
-"clear_cost_cache" = "پاک سازی کش هزینه";
+"clear_cost_cache" = "پاک کردن تاریخچهٔ هزینه‌ها";
+"clear_cost_cache_confirmation" = "تاریخچهٔ هزینه‌های همهٔ حساب‌ها پاک شود؟";
+"clear_cost_cache_warning" = "اطلاعات هزینهٔ نشست‌های فشرده‌شدهٔ Codex قابل بازیابی نیست.";
 "section_notifications" = "اعلان ها";
 "notifications_caption" = "اعلان های تست را برای پنجره نشست ۵ ساعته فعال کنید (تخلیه /restored).";
 "post_depleted" = "پست تخلیه شده";
@@ -715,7 +726,7 @@
 "Image Generation" = "تولید تصویر";
 "No local data found" = "داده محلی یافت نشد";
 "Credits unavailable; keep Codex running to refresh." = "اعتبارها در دسترس نیست؛ Codex را روشن نگه دارید تا تازه شوید.";
-"No available fetch strategy for minimax." = "هیچ استراتژی جمع آوری برای مینیمکس در دسترس نیست.";
+"Check the usage source and sign-in details for %@." = "منبع داده‌های مصرف و اطلاعات ورود به %@ را بررسی کنید.";
 "No OpenCode session cookies found in browsers." = "هیچ کوکی نشست OpenCode در مرورگرها یافت نمی شود.";
 "Today" = "امروز";
 "Today tokens" = "توکن های امروزی";
@@ -940,6 +951,9 @@
 "Access key ID" = "شناسه کلید دسترسی";
 "Add Account" = "افزودن حساب کاربری";
 "Adding Account…" = "اضافه کردن حساب...";
+"Weekly limit reached" = "به سقف هفتگی رسیده‌اید";
+"antigravity_cli_install" = "رابط خط فرمان Antigravity را به نسخهٔ agy v1.5.22 یا جدیدتر نصب یا به‌روزرسانی کنید.";
+"antigravity_cli_run_command" = "%@ را در ترمینال اجرا کنید، سپس داده‌های CodexBar را تازه‌سازی کنید.";
 "Antigravity login failed" = "ورود Antigravity ناموفق";
 "Antigravity login timed out" = "ورود Antigravity به پایان رسید";
 "Auth source" = "منبع احراز هویت";
@@ -2072,6 +2086,7 @@
 "Current" = "فعلی";
 "Refill" = "دوباره پر کنید";
 "Monthly credits" = "ماهانه اعتبارات";
+"No cap" = "بدون سقف";
 "Nous Portal cost summary is not available." = "خلاصه هزینه پورتال Nous در دسترس نیست.";
 "Rolling" = "نورد";
 "Voices" = "صداها";
@@ -2119,6 +2134,7 @@
 "Five-hour quota" = "پنج ساعته سهمیه";
 "Weekly tokens" = "هفتگی توکن ها";
 "Synthetic cost summary is not supported." = "خلاصه هزینه Synthetic پشتیبانی نمی شود.";
+"Unlimited" = "نامحدود";
 "Add-on credits" = "افزونه اعتبارات";
 "Store multiple Replicate Cookie headers." = "چندین هدر Replicate Cookie را ذخیره کنید.";
 "Fuel Pack" = "پک سوخت";
@@ -2243,7 +2259,7 @@
 
 "Add folder…" = "افزودن پوشه…";
 "Additional Gemini profile homes" = "پوشه‌های اصلی اضافی پروفایل‌های Gemini";
-"Optional. Select each profile's .gemini folder to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "اختیاری. پوشه .gemini هر پروفایل را برای ادغام تاریخچه محلی توکن‌ها و هزینه‌ها انتخاب کنید. پوشه اصلی همیشه گنجانده می‌شود. ورود به حساب یا سهمیه‌ها را تغییر نمی‌دهد.";
+"Optional. Select each profile's Gemini folder (usually .gemini; for T3 Code, the profile folder containing antigravity-acp) to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "اختیاری. پوشه Gemini هر پروفایل (معمولاً .gemini؛ در T3 Code، پوشه پروفایلی که شامل antigravity-acp است) را برای ادغام تاریخچه محلی توکن‌ها و هزینه‌ها انتخاب کنید. پوشه اصلی همیشه گنجانده می‌شود. ورود به حساب یا سهمیه‌ها را تغییر نمی‌دهد.";
 
 /* Selected browser profile */
 "Browser profile" = "نمایه مرورگر";
@@ -2669,6 +2685,11 @@
 "Tripo is rate limiting requests. Try again later." = "Tripo تعداد درخواست‌ها را محدود کرده است. بعداً دوباره امتحان کنید.";
 "Tripo request failed. Try refreshing later." = "درخواست Tripo ناموفق بود. بعداً دوباره تازه‌سازی کنید.";
 "Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo پاسخی ناشناخته برگرداند. CodexBar را به‌روز کنید و دوباره امتحان کنید.";
+"Meshy" = "Meshy";
+"Show Meshy usage" = "نمایش مصرف Meshy";
+"Meshy is rate limiting requests. Try again later." = "Meshy تعداد درخواست‌ها را محدود کرده است. بعداً دوباره امتحان کنید.";
+"Meshy request failed. Try refreshing later." = "درخواست Meshy ناموفق بود. بعداً دوباره تازه‌سازی کنید.";
+"Meshy returned an unrecognized response. Update CodexBar and try again." = "Meshy پاسخی ناشناخته برگرداند. CodexBar را به‌روز کنید و دوباره امتحان کنید.";
 
 /* Provider setup guidance. */
 "Authorize GitHub's device code to save a Copilot token account." = "کد دستگاه GitHub را تأیید کنید تا حساب توکن Copilot ذخیره شود.";
@@ -2714,6 +2735,7 @@
 "TrustedRouter request failed. Try refreshing later." = "درخواست TrustedRouter ناموفق بود. بعداً دوباره تازه‌سازی کنید.";
 "TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter پاسخی ناشناخته برگرداند. CodexBar را به‌روز کنید و دوباره امتحان کنید.";
 "MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo پاسخی ناشناخته برگرداند. CodexBar را به‌روز کنید و دوباره امتحان کنید.";
+"International" = "بین‌المللی";
 "China mainland" = "سرزمین اصلی چین";
 "Singapore" = "سنگاپور";
 "MiMo is rate limiting requests. Try again later." = "MiMo تعداد درخواست‌ها را محدود کرده است. بعداً دوباره امتحان کنید.";
@@ -2747,6 +2769,16 @@
 "Morse is rate limiting requests. Try again later." = "Morse تعداد درخواست‌ها را محدود کرده است. بعداً دوباره امتحان کنید.";
 "Morse request failed. Try refreshing later." = "درخواست Morse ناموفق بود. بعداً دوباره تازه‌سازی کنید.";
 "Morse returned an unrecognized response. Update CodexBar and try again." = "Morse پاسخی ناشناخته برگرداند. CodexBar را به‌روز کنید و دوباره امتحان کنید.";
+"Higgsfield" = "Higgsfield";
+"Show Higgsfield usage" = "نمایش مصرف Higgsfield";
+"Run higgsfield auth login and select a workspace with higgsfield workspace set <id>." = "دستور higgsfield auth login را اجرا کنید و با higgsfield workspace set <id> یک فضای کاری انتخاب کنید.";
+"Higgsfield is rate limiting requests. Try again later." = "Higgsfield تعداد درخواست‌ها را محدود کرده است. بعداً دوباره امتحان کنید.";
+"Higgsfield request failed. Try refreshing later." = "درخواست Higgsfield ناموفق بود. بعداً دوباره تازه‌سازی کنید.";
+"Higgsfield returned an unrecognized response. Update CodexBar and try again." = "Higgsfield پاسخی ناشناخته برگرداند. CodexBar را به‌روز کنید و دوباره امتحان کنید.";
+"Google AI Ultra" = "Google AI Ultra";
+"Show Google AI Ultra usage" = "نمایش مصرف Google AI Ultra";
+"Monthly allowance" = "سهمیه ماهانه";
+"Google AI Ultra cost summary is not available." = "خلاصه هزینه Google AI Ultra در دسترس نیست.";
 "cache_savings_title" = "صرفه‌جویی حافظهٔ نهان با قیمت فهرست API";
 "cache_savings_help" = "برآورد همان پرامپت‌ها به‌صورت ورودی عادی با قیمت فهرست API، جدا از هزینهٔ اشتراک. برای مدت نامشخص نوشتن حافظهٔ نهان از نرخ یک‌ساعته استفاده می‌شود. درخواست‌های بدون قیمت یا خارج از قیمت‌گذاری API لحاظ نمی‌شوند.";
 "cache_savings_ratio" = "صرفه‌جویی / هزینهٔ API همان درخواست‌ها: %@ برابر.";
@@ -2761,6 +2793,8 @@
 "Weekly reset" = "بازنشانی هفتگی";
 "G W" = "G ه";
 "C/G W" = "C/G ه";
+"G 5h" = "G 5س";
+"C/G 5h" = "C/G 5س";
 "Gemini weekly" = "Gemini هفتگی";
 "Claude/GPT weekly" = "Claude/GPT هفتگی";
 "Gemini 5-hour" = "Gemini پنج‌ساعته";

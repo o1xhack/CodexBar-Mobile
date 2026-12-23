@@ -1,5 +1,5 @@
 ---
-summary: "Vercel AI Gateway team credits through an AI Gateway key, or a personal budget through an optional Vercel access token."
+summary: "Vercel AI Gateway team credits and optional Token Pass usage through an AI Gateway key, or a personal budget through an optional Vercel access token."
 read_when:
   - Setting up or modifying the Vercel AI Gateway provider
 ---
@@ -26,7 +26,19 @@ It displays the key's **team-wide remaining USD balance** and **lifetime USD spe
 `balance` and `total_used` decimal strings. Zero and negative balances are preserved. Missing or malformed
 values fail the refresh; they do not become zero. The shared HTTP host bounds requests and retries transient failures.
 
-This endpoint has no spending limit or reset date, so the view shows amounts without a percentage bar,
+In the Team credits view, when the team has an active [Token Pass](https://vercel.com/docs/ai-gateway/token-pass), the
+response's `token_pass` object adds a separate **Token Pass** detail section with the remaining Token Pass credit, its
+monthly reset date, and, when present, the fixed 5-hour window's used / limit amounts. The 5-hour window is also
+the primary quota. Its available percentage is capped by the remaining monthly credit when known. For example,
+with $1 left for the month, at most 25% of a $4 window is available. When monthly credit limits availability,
+the countdown shows the monthly reset. Otherwise it uses `window.resets_at`. The detail row keeps the actual
+window amounts. Once either limit is reached, standard credentials draw on team
+AI Gateway credits for eligible requests. Token Pass Plus, legacy plans, and teams without a pass report no
+5-hour window. A null `remaining` value displays as unavailable. An idle window can show zero usage without a
+reset time. An absent or null `token_pass` leaves team credits unchanged. Malformed amounts and invalid calendar
+dates fail the refresh. If `/v1/credits` returns HTTP 403, check that you are using a team AI Gateway key.
+
+AI Gateway credits have no spending limit or reset date, so the credits view shows amounts without a percentage bar,
 reset countdown, or billing-period estimate. Select the appropriate team's API key to change scope.
 
 ## Personal budget
@@ -49,6 +61,8 @@ Vercel does not participate in plan-utilization history or burn-down widgets: a 
 one team, which a provider-wide history bucket cannot represent. Existing history is preserved but not extended.
 
 Sources: [REST credit API](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api#check-credit-balance),
+[Token Pass](https://vercel.com/docs/ai-gateway/token-pass),
+[Token Pass billing](https://vercel.com/docs/ai-gateway/token-pass/billing),
 [usage semantics](https://vercel.com/docs/ai-gateway/observability-and-spend/usage),
 [budgets](https://vercel.com/docs/ai-gateway/observability-and-spend/budgets),
 [list budgets API](https://vercel.com/docs/rest-api/ai-gateway/list-ai-gateway-budgets),

@@ -46,18 +46,19 @@ extension StatusItemController {
     }
 
     func includesOverviewTab(enabledProviders: [UsageProvider]) -> Bool {
-        self.switcherProviderIDs(enabledFirstPartyProviders: enabledProviders).count > 1 &&
+        enabledProviders.count + self.topLevelUserProviderPlugins().count > 1 &&
             !self.visibleOverviewProviderIDs(enabledProviders: enabledProviders).isEmpty
     }
 
     func resolvedSwitcherSelection(
         enabledProviders: [UsageProvider],
-        includesOverview: Bool) -> ProviderSwitcherSelection
+        includesOverview: Bool,
+        providerIDs: [ProviderInstanceID]? = nil) -> ProviderSwitcherSelection
     {
         if includesOverview, self.settings.mergedMenuLastSelectedWasOverview {
             return .overview
         }
-        let providerIDs = self.switcherProviderIDs(enabledFirstPartyProviders: enabledProviders)
+        let providerIDs = providerIDs ?? self.switcherProviderIDs(enabledFirstPartyProviders: enabledProviders)
         let fallbackProviderID = (self.resolvedMenuProvider(enabledProviders: enabledProviders) ?? .codex).instanceID
         return .provider(Self.resolvedSwitcherProviderID(
             providerIDs: providerIDs,
@@ -66,12 +67,19 @@ extension StatusItemController {
     }
 
     func resolvedMergedMenuSelection(enabledProviders: [UsageProvider]) -> ProviderSwitcherSelection? {
-        guard self.shouldMergeIcons,
-              !self.switcherProviderIDs(enabledFirstPartyProviders: enabledProviders).isEmpty
-        else { return nil }
-        return self.resolvedSwitcherSelection(
-            enabledProviders: enabledProviders,
-            includesOverview: self.includesOverviewTab(enabledProviders: enabledProviders))
+        self.mergedSwitcherState(enabledProviders: enabledProviders).selection
+    }
+
+    func mergedSwitcherState(enabledProviders: [UsageProvider])
+        -> (ids: [ProviderInstanceID], includesOverview: Bool, selection: ProviderSwitcherSelection?)
+    {
+        guard self.shouldMergeIcons else { return ([], false, nil) }
+        let ids = self.switcherProviderIDs(enabledFirstPartyProviders: enabledProviders)
+        guard !ids.isEmpty else { return ([], false, nil) }
+        let overview = ids.count > 1 && !self.visibleOverviewProviderIDs(enabledProviders: enabledProviders).isEmpty
+        let selection = self.resolvedSwitcherSelection(
+            enabledProviders: enabledProviders, includesOverview: overview, providerIDs: ids)
+        return (ids, overview, selection)
     }
 
     func addUserPluginMenuCards(
@@ -116,7 +124,7 @@ extension StatusItemController {
                 isRefreshing: self.store.refreshingProviders.contains(plugin.manifest.id),
                 showUsed: self.settings.usageBarsShowUsed,
                 paceVisible: self.settings.paceVisible,
-                resetStyle: self.settings.resetTimeDisplayStyle,
+                resetStyle: self.settings.menuResetTimeDisplayStyle,
                 width: width,
                 onRefresh: { [weak self] in
                     self?.startManualRefresh(
@@ -128,7 +136,7 @@ extension StatusItemController {
             width: width,
             heightCacheScope: plugin.manifest.id.rawValue,
             heightCacheFingerprint: UserPluginMenuCardView.fingerprint(
-                snapshot: snapshot, error: error, resetStyle: self.settings.resetTimeDisplayStyle),
+                snapshot: snapshot, error: error, resetStyle: self.settings.menuResetTimeDisplayStyle),
             containsInteractiveControls: true,
             onClick: onClick)
     }
@@ -216,21 +224,30 @@ struct UserPluginQuotaPresentation: Equatable {
     let percent: Double
     let text: String
     let resetText: String?
+    let pacePercent: Double?
+    let paceOnTop: Bool
 
     static func make(
         title: String,
         window: RateWindow,
         showUsed: Bool,
         resetStyle: ResetTimeDisplayStyle,
+        paceVisible: Bool = true,
         now: Date = Date()) -> Self
     {
         let used = min(100, max(0, window.usedPercent))
         let remaining = 100 - used
+        let pace = paceVisible && window.windowMinutes != nil && remaining > 0
+            ? UsagePace.weekly(window: window, now: now) : nil
         return Self(
             title: window.title ?? L(title),
             percent: showUsed ? used : remaining,
             text: UsageFormatter.usageLine(remaining: remaining, used: used, showUsed: showUsed),
-            resetText: UsageFormatter.resetLine(for: window, style: resetStyle, now: now))
+            resetText: UsageFormatter.resetLine(for: window, style: resetStyle, now: now),
+            pacePercent: pace.flatMap { $0.stage == .onTrack ? nil :
+                (showUsed ? $0.expectedUsedPercent : 100 - $0.expectedUsedPercent)
+            },
+            paceOnTop: pace.map { $0.actualUsedPercent <= $0.expectedUsedPercent } ?? true)
     }
 }
 
@@ -342,7 +359,8 @@ struct UserPluginMenuCardView: View {
                 title: title,
                 window: window,
                 showUsed: self.showUsed,
-                resetStyle: self.resetStyle)
+                resetStyle: self.resetStyle,
+                paceVisible: self.paceVisible)
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(presentation.title).foregroundStyle(.secondary)
@@ -353,7 +371,9 @@ struct UserPluginMenuCardView: View {
                 UsageProgressBar(
                     percent: presentation.percent,
                     tint: self.tint,
-                    accessibilityLabel: presentation.title)
+                    accessibilityLabel: presentation.title,
+                    pacePercent: presentation.pacePercent,
+                    paceOnTop: presentation.paceOnTop)
                 if let reset = presentation.resetText {
                     Text(reset).font(.caption2).foregroundStyle(.secondary)
                 }

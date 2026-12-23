@@ -1,23 +1,26 @@
 import CodexBarCore
 import Foundation
 
+extension ClaudeUsageDataSource {
+    var sourceMode: ProviderSourceMode {
+        switch self {
+        case .auto: .auto
+        case .api: .api
+        case .oauth: .oauth
+        case .web: .web
+        case .cli: .cli
+        }
+    }
+}
+
 extension SettingsStore {
     var claudeUsageDataSource: ClaudeUsageDataSource {
         get {
-            let source = self.configSnapshot.providerConfig(for: .claude)?.source
-            return Self.claudeUsageDataSource(from: source)
+            ClaudeProviderDescriptor
+                .sourceDataSource(from: self.configSnapshot.providerConfig(for: .claude)?.source ?? .auto)
         }
         set {
-            let source: ProviderSourceMode? = switch newValue {
-            case .auto: .auto
-            case .api: .api
-            case .oauth: .oauth
-            case .web: .web
-            case .cli: .cli
-            }
-            self.updateProviderConfig(provider: .claude) { entry in
-                entry.source = source
-            }
+            self.updateProviderConfig(provider: .claude) { $0.source = newValue.sourceMode }
             self.logProviderModeChange(provider: .claude, field: "usageSource", value: newValue.rawValue)
             if newValue != .cli {
                 self.claudeWebExtrasEnabled = false
@@ -116,26 +119,12 @@ extension SettingsStore {
                 routing: routing,
                 hasSelectedAccount: account != nil),
             webExtrasEnabled: self.claudeWebExtrasEnabled,
-            cookieSource: self.claudeSnapshotCookieSource(tokenOverride: tokenOverride, routing: routing),
+            cookieSource: self.claudeSnapshotCookieSource(routing: routing),
             manualCookieHeader: self.claudeSnapshotCookieHeader(
                 routing: routing,
                 hasSelectedAccount: account != nil),
             organizationID: account?.sanitizedOrganizationID,
             desktopCookiesEnabled: self.claudeDesktopCookiesEnabled)
-    }
-
-    private static func claudeUsageDataSource(from source: ProviderSourceMode?) -> ClaudeUsageDataSource {
-        guard let source else { return .auto }
-        switch source {
-        case .auto, .api, .statusline:
-            return source == .api ? .api : .auto
-        case .web:
-            return .web
-        case .cli:
-            return .cli
-        case .oauth:
-            return .oauth
-        }
     }
 
     private func claudeSnapshotCookieHeader(
@@ -172,7 +161,6 @@ extension SettingsStore {
     }
 
     private func claudeSnapshotCookieSource(
-        tokenOverride: TokenAccountOverride?,
         routing: ClaudeCredentialRouting) -> ProviderCookieSource
     {
         let fallback = self.claudeCookieSource

@@ -340,7 +340,7 @@ enum MockProviderInjector {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         formatter.timeZone = TimeZone(identifier: "UTC")
-        /// 60/40 standard/priority split — synthetic but representative.
+        // 60/40 standard/priority split — synthetic but representative.
         func breakdown(_ label: String, _ cost: Double) -> SyncCostBreakdown {
             SyncCostBreakdown(
                 label: label,

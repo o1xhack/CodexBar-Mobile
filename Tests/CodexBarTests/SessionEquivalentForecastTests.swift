@@ -33,6 +33,33 @@ struct SessionEquivalentForecastTests {
     }
 
     @Test
+    func `tied captures use the lowest starting and highest ending usage after filtering invalid values`() throws {
+        let base = Self.weeklyReset.addingTimeInterval(-24 * 3600)
+        var sessions: [PlanUtilizationHistoryEntry] = []
+        var weekly: [PlanUtilizationHistoryEntry] = []
+        for index in 0..<3 {
+            let start = base.addingTimeInterval(Double(index) * 6 * 3600)
+            let end = start.addingTimeInterval(5 * 3600)
+            for value in [20.0, .nan, 0] {
+                sessions.append(planEntry(at: start, usedPercent: value, resetsAt: end))
+            }
+            for value in [100.0, .nan, 80] {
+                sessions.append(planEntry(at: end, usedPercent: value, resetsAt: end))
+            }
+            weekly.append(planEntry(at: start, usedPercent: Double(index) * 10, resetsAt: Self.weeklyReset))
+            weekly.append(planEntry(at: end, usedPercent: Double(index + 1) * 10, resetsAt: Self.weeklyReset))
+        }
+        let estimate = try #require(SessionEquivalentBurnEstimator.estimate(
+            histories: [
+                planSeries(name: .session, windowMinutes: 300, entries: sessions),
+                planSeries(name: .weekly, windowMinutes: 10080, entries: weekly),
+            ],
+            currentSessionResetsAt: nil,
+            now: Self.weeklyReset))
+        #expect(estimate.medianWeeklyPercentPerWindow == 10)
+    }
+
+    @Test
     func `rejects partial sessions whose weekly burn cannot be aligned`() {
         let fixture = Self.historyFixture(samples: [
             (sessionUsedPercent: 20, weeklyBurnPercent: 2),
@@ -232,10 +259,10 @@ struct SessionEquivalentForecastTests {
         let earlyText = UsagePaceText.sessionEquivalentDetail(forecast: early)
         let strandedText = UsagePaceText.sessionEquivalentDetail(forecast: stranded)
 
-        #expect(earlyText.leftText == "Estimated: 4 session quotas left")
+        #expect(earlyText.leftText == "Est. 4 session quotas left")
         #expect(earlyText.rightText == "9 windows until reset")
-        #expect(earlyText.accessibilityLabel == "Estimated: 4 session quotas left · 9 windows until reset")
-        #expect(strandedText.leftText == "Estimated: 10 session quotas left")
+        #expect(earlyText.accessibilityLabel == "Est. 4 session quotas left · 9 windows until reset")
+        #expect(strandedText.leftText == "Est. 10 session quotas left")
     }
 
     @Test
@@ -259,10 +286,10 @@ struct SessionEquivalentForecastTests {
             weeklyResetsAt: Self.weeklyReset,
             weeklyUsedPercent: 14))
 
-        #expect(equal.leftText == "Estimated: 2 session quotas left")
-        #expect(roundedSingular.leftText == "Estimated: 1 session quota left")
+        #expect(equal.leftText == "Est. 2 session quotas left")
+        #expect(roundedSingular.leftText == "Est. 1 session quota left")
         #expect(roundedSingular.rightText == "2 windows until reset")
-        #expect(close.leftText == "Estimated: 8.6 session quotas left")
+        #expect(close.leftText == "Est. 8.6 session quotas left")
         #expect(close.rightText == "9 windows until reset")
     }
 
@@ -271,12 +298,11 @@ struct SessionEquivalentForecastTests {
         let detail = UsagePaceText.sessionEquivalentDetail(forecast: SessionEquivalentForecast(
             estimatedWindowsToExhaustWeekly: 0.3,
             windowsUntilReset: 1,
-            availableWindowsUntilReset: 1.8,
             sampleCount: 7,
             weeklyResetsAt: Self.weeklyReset,
             weeklyUsedPercent: 95))
 
-        #expect(detail.leftText == "Estimated: 0.3 session quota left")
+        #expect(detail.leftText == "Est. 0.3 session quota left")
         #expect(detail.rightText == "1 window until reset")
     }
 
@@ -354,7 +380,7 @@ struct SessionEquivalentForecastTests {
             sampleCount: 7,
             weeklyResetsAt: Self.weeklyReset,
             weeklyUsedPercent: 1))
-        #expect(huge.leftText == "Estimated: 1,000,000 session quotas left")
+        #expect(huge.leftText == "Est. 1,000,000 session quotas left")
     }
 
     @Test
@@ -451,7 +477,7 @@ struct SessionEquivalentForecastTests {
         #expect(weeklyMetric.percentLabel == "5% left")
         #expect(weeklyMetric.detailLeftText == "On pace")
         #expect(weeklyMetric.detailRightText == "Lasts until reset")
-        #expect(weeklyMetric.sessionEquivalentDetail?.leftText == "Estimated: 0.3 session quota left")
+        #expect(weeklyMetric.sessionEquivalentDetail?.leftText == "Est. 0.3 session quota left")
         #expect(weeklyMetric.sessionEquivalentDetail?.rightText == "1 window until reset")
     }
 
@@ -527,7 +553,7 @@ struct SessionEquivalentForecastTests {
             sessionWindow: session,
             weeklyWindow: weekly,
             now: now) != nil)
-        #expect(store._sessionEquivalentHistoryScanCountForTesting == 1)
+        #expect(store.sessionEquivalentHistoryScanCount == 1)
 
         store.planUtilizationHistoryRevision = 2
         #expect(store.sessionEquivalentForecast(
@@ -535,7 +561,7 @@ struct SessionEquivalentForecastTests {
             sessionWindow: session,
             weeklyWindow: weekly,
             now: now) != nil)
-        #expect(store._sessionEquivalentHistoryScanCountForTesting == 2)
+        #expect(store.sessionEquivalentHistoryScanCount == 2)
     }
 
     @MainActor
@@ -669,7 +695,7 @@ extension SessionEquivalentForecastTests {
         #expect(forecast.estimatedWindowsToExhaustWeekly == 6)
         #expect(forecast.windowsUntilReset == 14)
         let detail = UsagePaceText.sessionEquivalentDetail(forecast: forecast)
-        #expect(detail.leftText == "Estimated: 6 session quotas left")
+        #expect(detail.leftText == "Est. 6 session quotas left")
         #expect(detail.rightText == "14 windows until reset")
     }
 
@@ -745,6 +771,15 @@ extension SessionEquivalentForecastTests {
     @Test
     func `generic pair identity parser rejects overflowing component lengths`() {
         #expect(UsageStore.sessionEquivalentPairComponents(from: "\(Int.max)#x1#y") == nil)
+    }
+
+    @Test
+    func `pair lengths count UTF8 bytes and require exactly two complete components`() {
+        let pair = UsageStore.sessionEquivalentPairComponents(from: "2#é3#x#y")
+        #expect(pair?.session == "é")
+        #expect(pair?.weekly == "x#y")
+        #expect(UsageStore.sessionEquivalentPairComponents(from: "1#é3#x#y") == nil)
+        #expect(UsageStore.sessionEquivalentPairComponents(from: "2#é3#x#y!") == nil)
     }
 
     @MainActor

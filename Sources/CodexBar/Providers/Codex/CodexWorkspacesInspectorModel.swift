@@ -52,10 +52,7 @@ final class CodexWorkspacesInspectorModel {
 
     convenience init(
         configuration: Configuration,
-        fetcher: CostUsageFetcher = CostUsageFetcher(),
-        projectIDRanker: @escaping ProjectIDRanker = { snapshot in
-            CodexWorkspacesInspectorPresentation.projection.rankedProjects(snapshot.projects).map(\.id)
-        })
+        fetcher: CostUsageFetcher = CostUsageFetcher())
     {
         self.init(
             configuration: configuration,
@@ -72,8 +69,7 @@ final class CodexWorkspacesInspectorModel {
                     historyDays: configuration.historyDays,
                     hidePersonalInfo: configuration.hidePersonalInfo,
                     progress: progress)
-            },
-            projectIDRanker: projectIDRanker)
+            })
     }
 
     init(
@@ -98,22 +94,21 @@ final class CodexWorkspacesInspectorModel {
     /// active task, and reopening valid content does not begin an equivalent scan.
     func load() {
         guard self.loadTask == nil, self.snapshot == nil else { return }
-        self.beginLoad(preferCachedSnapshot: true, forceRefresh: false)
+        self.beginLoad(forceRefresh: false)
     }
 
     /// Bypasses the cache path and asks the fetcher to rescan source data.
     func refresh() {
         guard self.loadTask == nil else { return }
-        self.beginLoad(preferCachedSnapshot: false, forceRefresh: true)
+        self.beginLoad(forceRefresh: true)
     }
 
     /// Cancels only this window's request. Previously displayed content remains
     /// useful while a later load is pending or after a cancellation.
     func cancelLoading() {
-        self.invalidateCurrentLoad()
-        self.isLoading = false
-        self.loadReason = nil
-        self.progress = nil
+        self.requestGeneration &+= 1
+        self.loadTask?.cancel()
+        self.finishLoading()
     }
 
     /// Configuration identifies a privacy and source scope boundary. Clearing
@@ -122,12 +117,9 @@ final class CodexWorkspacesInspectorModel {
     func updateConfiguration(_ configuration: Configuration) {
         guard configuration != self.configuration else { return }
 
-        self.invalidateCurrentLoad()
+        self.cancelLoading()
         self.configuration = configuration
         self.snapshot = nil
-        self.progress = nil
-        self.isLoading = false
-        self.loadReason = nil
         self.hasLoadFailure = false
         self.selectedProjectID = nil
         self.selectedSessionID = nil
@@ -138,7 +130,7 @@ final class CodexWorkspacesInspectorModel {
             self.selectedSessionID = nil
         }
         self.selectedProjectID = id
-        self.reconcileSelectionState()
+        self.reconcileSelections()
     }
 
     func selectSession(id: String?) {
@@ -146,23 +138,14 @@ final class CodexWorkspacesInspectorModel {
             self.selectedSessionID = nil
             return
         }
-        let belongsToSelectedProject = self.sessions(in: snapshot).contains {
-            $0.id == id && $0.projectId == self.selectedProjectID
-        }
-        self.selectedSessionID = belongsToSelectedProject ? id : nil
-    }
-
-    /// Lets the view reconcile after its fixed projection settings change
-    /// without making the model depend on SettingsStore or projection policy.
-    func reconcileSelections(rankedProjectIDs: [String]) {
-        self.reconcileSelectionState(rankedProjectIDs: rankedProjectIDs)
+        self.selectedSessionID = self.containsSession(id, in: snapshot) ? id : nil
     }
 
     func waitForCurrentLoad() async {
         await self.loadTask?.value
     }
 
-    private func beginLoad(preferCachedSnapshot: Bool, forceRefresh: Bool) {
+    private func beginLoad(forceRefresh: Bool) {
         self.requestGeneration &+= 1
         let generation = self.requestGeneration
         let configuration = self.configuration
@@ -175,61 +158,41 @@ final class CodexWorkspacesInspectorModel {
         self.hasLoadFailure = false
 
         self.loadTask = Task { @MainActor [weak self] in
-            if preferCachedSnapshot {
-                let cachedSnapshot = await cachedSnapshotLoader(configuration)
-                guard !Task.isCancelled else {
-                    self?.finishLoading(generation: generation, configuration: configuration)
-                    return
-                }
-                if let cachedSnapshot, Self.hasInspectorDetail(cachedSnapshot) {
-                    self?.publish(
-                        cachedSnapshot,
-                        generation: generation,
-                        configuration: configuration)
-                    return
-                }
-                if cachedSnapshot != nil {
-                    self?.markInspectorDetailLoad(generation: generation, configuration: configuration)
+            defer {
+                if let self, self.isCurrent(generation: generation, configuration: configuration) {
+                    self.finishLoading()
                 }
             }
-
-            let progressHandler: @Sendable (CodexLocalProjectUsageIndexProgress) -> Void = { [weak self] progress in
-                Task { @MainActor [weak self] in
-                    self?.receive(progress, generation: generation, configuration: configuration)
+            if !forceRefresh {
+                let cached = await cachedSnapshotLoader(configuration)
+                guard !Task.isCancelled else { return }
+                if let cached, Self.hasInspectorDetail(cached) {
+                    self?.publish(cached, generation: generation, configuration: configuration)
+                    return
+                }
+                if cached != nil, let self, self.isCurrent(generation: generation, configuration: configuration) {
+                    self.loadReason = .inspectorDetail
                 }
             }
 
             do {
-                let loadedSnapshot = try await snapshotLoader(configuration, forceRefresh, progressHandler)
-                guard !Task.isCancelled else {
-                    self?.finishLoading(generation: generation, configuration: configuration)
-                    return
+                let loaded = try await snapshotLoader(configuration, forceRefresh) { [weak self] progress in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.isCurrent(generation: generation, configuration: configuration) else {
+                            return
+                        }
+                        self.progress = progress
+                    }
                 }
-                self?.publish(loadedSnapshot, generation: generation, configuration: configuration)
+                guard !Task.isCancelled else { return }
+                self?.publish(loaded, generation: generation, configuration: configuration)
             } catch {
-                self?.failLoading(generation: generation, configuration: configuration)
+                guard !Task.isCancelled, let self,
+                      self.isCurrent(generation: generation, configuration: configuration) else { return }
+                // Error text may contain local paths or account details. Retain only the outcome.
+                self.hasLoadFailure = true
             }
         }
-    }
-
-    private func invalidateCurrentLoad() {
-        self.requestGeneration &+= 1
-        self.loadTask?.cancel()
-        self.loadTask = nil
-    }
-
-    private func receive(
-        _ progress: CodexLocalProjectUsageIndexProgress,
-        generation: Int,
-        configuration: Configuration)
-    {
-        guard self.isCurrent(generation: generation, configuration: configuration) else { return }
-        self.progress = progress
-    }
-
-    private func markInspectorDetailLoad(generation: Int, configuration: Configuration) {
-        guard self.isCurrent(generation: generation, configuration: configuration) else { return }
-        self.loadReason = .inspectorDetail
     }
 
     private func publish(
@@ -239,29 +202,15 @@ final class CodexWorkspacesInspectorModel {
     {
         guard self.isCurrent(generation: generation, configuration: configuration) else { return }
         guard Self.hasInspectorDetail(snapshot) else {
-            self.failLoading(generation: generation, configuration: configuration)
+            self.hasLoadFailure = true
             return
         }
         self.snapshot = snapshot
         self.hasLoadFailure = false
-        self.reconcileSelectionState()
-        self.finishLoading(generation: generation, configuration: configuration)
+        self.reconcileSelections()
     }
 
-    private func failLoading(generation: Int, configuration: Configuration) {
-        guard self.isCurrent(generation: generation, configuration: configuration) else { return }
-        guard !Task.isCancelled else {
-            self.finishLoading(generation: generation, configuration: configuration)
-            return
-        }
-        // Deliberately retain only an outcome bit. Error text may contain local
-        // paths or account-derived details and is not required to recover.
-        self.hasLoadFailure = true
-        self.finishLoading(generation: generation, configuration: configuration)
-    }
-
-    private func finishLoading(generation: Int, configuration: Configuration) {
-        guard self.isCurrent(generation: generation, configuration: configuration) else { return }
+    private func finishLoading() {
         self.loadTask = nil
         self.isLoading = false
         self.loadReason = nil
@@ -277,7 +226,7 @@ final class CodexWorkspacesInspectorModel {
         return snapshot.total.totalTokens == 0 || !snapshot.projects.isEmpty
     }
 
-    private func reconcileSelectionState(rankedProjectIDs: [String]? = nil) {
+    func reconcileSelections(rankedProjectIDs: [String]? = nil) {
         guard let snapshot else { return }
         let projectIDs = self.projectIDs(in: snapshot, rankedProjectIDs: rankedProjectIDs)
         guard !projectIDs.isEmpty else {
@@ -290,10 +239,7 @@ final class CodexWorkspacesInspectorModel {
             self.selectedProjectID = projectIDs.first
         }
 
-        let sessionIDs = self.sessions(in: snapshot)
-            .filter { $0.projectId == self.selectedProjectID }
-            .map(\.id)
-        if !sessionIDs.contains(self.selectedSessionID ?? "") {
+        if let selected = self.selectedSessionID, !self.containsSession(selected, in: snapshot) {
             self.selectedSessionID = nil
         }
     }
@@ -302,19 +248,24 @@ final class CodexWorkspacesInspectorModel {
         in snapshot: CodexLocalProjectUsageSnapshot,
         rankedProjectIDs: [String]? = nil) -> [String]
     {
-        let availableIDs = Set(snapshot.projects.map(\.id))
+        let projectIDs = snapshot.projects.map(\.id)
+        let availableIDs = Set(projectIDs)
         var seenIDs = Set<String>()
         let rankedIDs = (rankedProjectIDs ?? self.projectIDRanker(snapshot)).filter {
             availableIDs.contains($0) && seenIDs.insert($0).inserted
         }
-        return rankedIDs + snapshot.projects.map(\.id).filter { seenIDs.insert($0).inserted }
+        return rankedIDs + projectIDs.filter { seenIDs.insert($0).inserted }
     }
 
-    private func sessions(in snapshot: CodexLocalProjectUsageSnapshot) -> [CodexLocalSessionUsage] {
-        let indexedProjectIDs = Set(snapshot.sessions.map(\.projectId))
-        let fallbackSessions = snapshot.projects
-            .filter { !indexedProjectIDs.contains($0.id) }
-            .flatMap(\.topSessions)
-        return snapshot.sessions + fallbackSessions
+    private func containsSession(_ id: String, in snapshot: CodexLocalProjectUsageSnapshot) -> Bool {
+        guard let projectID = self.selectedProjectID else { return false }
+        var indexed = false
+        for session in snapshot.sessions where session.projectId == projectID {
+            if session.id == id { return true }
+            indexed = true
+        }
+        return !indexed && snapshot.projects.contains { project in
+            project.id == projectID && project.topSessions.contains { $0.projectId == projectID && $0.id == id }
+        }
     }
 }

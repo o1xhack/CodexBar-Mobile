@@ -105,11 +105,35 @@ fail before the command runs. For example, `codex-accounts promote` accepts one 
 a second identifier is an error. For an option value beginning with a dash, use the equals form
 (for example, `--output=-snapshot.json`).
 
+## HTTP proxies
+
+The CLI uses standard proxy environment variables independently of the macOS app setting.
+`https_proxy`/`HTTPS_PROXY` selects the HTTPS proxy; `http_proxy` selects the HTTP proxy;
+`all_proxy`/`ALL_PROXY` supplies the fallback. Lowercase forms take precedence.
+`no_proxy`/`NO_PROXY` accepts comma-separated hosts, domain suffixes, IP addresses, CIDR ranges, or `*`.
+
+On macOS, `HTTP_PROXY` also works outside CGI environments (`REQUEST_METHOD` unset). HTTP, HTTPS and
+SOCKS5 endpoints are supported without authentication. Configured proxies fail closed for remote requests.
+Localhost, loopback, link-local, and `.local` destinations connect directly. URLSession redirects that would change the
+selected proxy or direct route are refused. See [network proxy settings](configuration.md#network-proxy).
+
+The optional macOS WebKit dashboard source requires matching HTTP and HTTPS proxy routes. Use `ALL_PROXY`
+or matching scheme-specific variables. Host exclusions also require an explicit matching proxy route; `NO_PROXY`
+alone is rejected because WebKit cannot apply it over system proxy settings. Unset it to use system defaults.
+Incompatible routes and `NO_PROXY=*` are rejected before any dashboard request because WebKit has no supported
+match-all direct override. The URLSession path still honors `NO_PROXY=*`.
+
+On Linux, FoundationNetworking delegates to the installed libcurl without modifying the environment.
+In particular, libcurl ignores uppercase `HTTP_PROXY`; use lowercase `http_proxy`. Its native proxy
+protocols, redirects, and `NO_PROXY` grammar apply; CIDR exclusions require libcurl 7.86 or newer.
+Provider subprocesses retain the caller's environment on both platforms.
+
 ## Command
 - `codexbar` defaults to the `usage` command.
   - Multi-provider usage fetches run up to three providers concurrently. Text, JSON, and diagnostics retain selection order; a failed provider does not prevent the others from finishing. Refreshed credentials share a command-scoped writer, while externally changed credentials remain protected.
   - `--format text|json|toon` (default: text).
-  - Text output and full terminal cards include history already supplied by the selected provider, such as OpenRouter Activity spend or Grok local token totals. They preserve the source period, currency, known zero values, and reported/estimated cost labels. This live history remains separate from the ordinary usage JSON schema and the `cost` command.
+  - Text output and full terminal cards include history already supplied by the selected provider, such as OpenRouter Activity spend or Grok CLI token and cost totals. They preserve the source period, currency, known zero values, and reported/estimated cost labels. This live history remains separate from the ordinary usage JSON schema and the `cost` command.
+  - For uncapped Codex accounts, `credits.codexMonthlyCreditsUsed` and, when present, `openaiDashboard.codexMonthlyCreditsUsed` report this month's usage in credits. The optional number can be zero. It is independent of remaining balances, monthly limits and local USD cost estimates.
   - Codex usage JSON can supplement a fresh measurement with an ownership-compatible cached `openaiDashboard`.
     Cached dashboards are attached only when their `updatedAt` is no more than one hour old at attachment time,
     with a 60-second allowance for future timestamps due to clock skew. Older caches and caches more than 60 seconds
@@ -118,7 +142,8 @@ a second identifier is an error. For an option value beginning with a dash, use 
   - Usage JSON includes optional `rateWindowLabels` for present windows from built-in providers. Consumers can use these display labels when a window omits its cadence; missing windows and unknown provider IDs do not gain invented labels.
   - JSON uses the generic `usage.details` array for provider-specific information. Each section contains an optional
     `title`, `rows` (`label`, `value`, and optional `secondaryValue`), and an optional `bars` or `line` chart. The same
-    shape is returned by `GET /usage` from `codexbar serve`.
+    shape is returned by `GET /usage` from `codexbar serve`. Text and full cards keep section titles above the rows
+    and chart points so reporting periods remain distinguishable.
   - Legacy provider-specific keys such as `openRouterUsage`, `clawRouterUsage`, and `sub2APIUsage` are not compatibility
     aliases; clients must read `usage.details`. Unknown legacy keys in cached or iCloud-synced snapshots are ignored
     when decoding.
@@ -134,19 +159,23 @@ a second identifier is an error. For an option value beginning with a dash, use 
     the ordinary CLI source order (Web → CLI on macOS), so a browser signed into another account could supply usage.
     The result remains one Claude payload: `source` names the adapter and `usage.accountEmail` / `usage.identity.accountID`
     identify the active slot. Measurement timestamps and any last-known usage diagnostic are preserved.
+    For last-known readings, text shows the capture time and JSON includes `ageSeconds`. Windows past their reset
+    are omitted. If no quota or spend remains, the command exits 1 and includes a provider `error` alongside the
+    original `usage.updatedAt`, identity and diagnostic.
   - Explicit non-auto `--source` modes, a configured non-auto source, and `--account`, `--account-index`, or
     `--all-accounts` bypass this precedence. Without the integration, source selection is unchanged.
-  - If the adapter fails, returns no active slot, or has no usable usage for that slot, the ordinary source order
-    still applies. The actual winning source gains ` (claude-swap fallback)` (or ` (tcr fallback)`) in text and JSON,
+  - If the adapter fails, returns no active slot, or has no usable reading for that slot, the ordinary source order
+    still applies. This includes legacy unavailable rows with no capture time and no verifiable open limit. The actual winning source gains ` (claude-swap fallback)` (or ` (tcr fallback)`) in text and JSON,
     and the identity remains that of the fallback account. Another swap slot is never substituted. Pooled tcr
     adapters normally report no active slot and therefore use the labeled fallback.
-- `codexbar cost` prints token cost usage for Claude, Codex, Grok Build, Antigravity, Muse Code, and Pi.
+- `codexbar cost` prints token cost usage for Claude, Codex, Grok CLI, Grok Build, Antigravity, Muse Code, OpenCode Go, and Pi.
+  - [Grok CLI](grok.md) (`--provider grok`) estimates public API costs from local `usage.json` token counts in `agent-host/sessions` and `sessions` under `$GROK_HOME` (default `~/.grok`). API equivalents exclude subscription fees and quota credits. Unpriced turns and legacy signals still contribute tokens.
   - Claude and Codex are scanned from local session logs without web/CLI access.
   - [Pi](pi.md) reads supported Pi/OMP local assistant history. Selecting Pi alongside Claude/Codex keeps those providers native-only so combined totals count each source once.
-  - Muse Code reads bounded local session logs and reports recorded token history without credentials, provider requests, or invented dollar costs. Partial and unavailable history remain distinct from measured zero (see [Muse Code](muse.md)).
+  - Muse Code reads bounded local session logs and reports token history with standard API list-price estimates for known models, without credentials or provider requests. Unknown models retain tokens without an invented price; the shared custom-pricing overlay can provide a rate. Partial and unavailable history remain distinct from measured zero (see [Muse Code](muse.md)).
   - Antigravity reads supported local token history without provider CLI or credential access. Known models receive API-price estimates from the pricing catalog, which may be refreshed from public models.dev data over the network; unknown models remain unpriced. These estimates are not Antigravity charges or credit deductions. Unsupported timestamps leave history unavailable. An incomplete scan still reports the rows it decoded, with every total marked a lower bound (see `docs/antigravity.md`). The same provider selection applies to `serve /cost` and dashboard cost collection.
     Text output labels priced results as local estimates and token-only results as token history, and distinguishes unavailable or lower-bound history from a complete period with no recorded usage.
-  - Grok Build is fetched from the cookie-authenticated cursor.com dashboard API (macOS only; see `docs/cursor.md`) and honors the configured cookie source: a non-empty Manual header is required and forwarded, while Off fails explicitly instead of silently omitting Grok Build.
+  - On macOS, Grok Build queries the cursor.com dashboard. If the request fails in Auto mode, CodexBar can read the [local Tokscale cache](cursor.md#token-cost-dashboard-api). Manual requires a non-empty cookie header and never falls back to local history. Off fails explicitly.
   - `--format text|json` (default: text). `--json` includes the same cost concepts as Settings → Usage & Spend (token mix, `provenance`, coverage), but it is not the dashboard Export JSON schema. CLI places mix fields under each provider's `totals` and emits `provenance`/`coverage` on that provider object; Export JSON nests `tokenMix`, `provenance`, and `coverage` under `groups[]`.
   - OpenCodex appears as a separate `opencodex` payload only when **Include OpenCodex usage logs** is on in Settings. That payload does not invent `projects` (OpenCodex logs have no workspace path).
     It refreshes cached models.dev prices before estimating recorded provider/model usage. OpenRouter model namespaces
@@ -225,8 +254,9 @@ a second identifier is an error. For an option value beginning with a dash, use 
   - Force enhanced mode elsewhere with `CODEXBAR_CARDS_ENHANCED=1`.
   - Exit code is non-zero when any provider fetch fails.
 - `codexbar dashboard` prints one dashboard-v1 JSON snapshot and exits.
+  - `--all-accounts` uses the [live account expansion](dashboard-api.md#optional-live-multi-account-snapshots) from `serve --all-accounts`. It hides identity and uses numbered labels by default. Match rows by `id`, even after a rename or reorder. This runs live collection, including with `--no-cost`.
   - `--no-cost` skips cost collection entirely for quota-only consumers. Usage windows and account collection keep their normal behavior; cost fields remain unavailable. Without this flag, cost collection and the overall `--timeout` deadline are unchanged.
-  - Honors enabled providers in stable order, carries configured display sort keys, and defaults to full account identity; `--identity redacted` hides email local parts.
+  - Honors enabled providers in stable order, carries configured display sort keys, and defaults to full account identity without `--all-accounts`; `--identity redacted` hides email local parts.
   - Provider failures remain row-level errors alongside healthy rows; a valid partial snapshot exits `0`.
   - Claude's unavailable per-model breakdown adds `providers[].warnings: ["model-breakdown-unavailable"]` while retaining session and all-model weekly quotas. This optional schema-v1 field carries fixed codes only, never provider notice text, in every identity mode. It is omitted after recovery and from shell rows; an account with no model-specific limit does not receive the warning.
   - Stdout contains only the snapshot document. Diagnostics and optional `--json-output` logs go to stderr.
@@ -265,8 +295,11 @@ a second identifier is an error. For an option value beginning with a dash, use 
 - `codexbar cache clear` clears local CodexBar caches.
   - `--cookies` removes cached browser-cookie headers from the CodexBar Keychain cache.
   - `--cookies --provider <id>` removes browser-cookie cache entries for that provider, including managed Codex account scopes.
-  - `--cost` removes local cost-usage scan caches.
-  - `--all` clears both cookies and cost caches. `--provider` is cookie-only and cannot be combined with `--cost` or `--all`.
+  - `--cost` removes local cost caches and the Codex usage database, including any remaining legacy copy.
+    Clearing it permanently loses usage retained only for compressed Codex sessions.
+    For a symlinked database, the command removes the link. A target outside CodexBar’s storage directories
+    remains on disk and may still contain history.
+  - `--all` clears cookies, cost caches and stored usage history. `--provider` is cookie-only and cannot be combined with `--cost` or `--all`.
 - `codexbar cookie refresh` ignores the provider's current cookie caches while importing a replacement through its web strategy. A failed or interrupted import leaves existing cookies intact.
   - Choose exactly one of `--provider <id>` or `--all`; provider support comes from shared browser-cookie metadata rather than a fixed CLI list.
   - Prompt-capable Chromium imports require `--allow-keychain-prompt`. Without it, the command fails before cache mutation with an interactive-retry hint.
@@ -320,6 +353,9 @@ a second identifier is an error. For an option value beginning with a dash, use 
 - `codexbar config validate` checks the resolved config file for invalid fields.
   - `--format text|json`, `--pretty`, and `--json-only` are supported.
   - Warnings keep exit code 0; errors exit non-zero.
+- `codexbar plugin secret set <plugin> <key>` reads a non-empty UTF-8 secret from piped stdin only (for example, `codexbar plugin secret set acme-usage API_KEY < secret-file`). It refuses interactive terminal input and never prints the value. Trailing line endings are removed. `codexbar plugin secret unset <plugin> <key>` removes the saved value; both commands accept `--json` for a secret-free result.
+- Secret commands require an installed user plugin and a manifest setting declared `secure`. They replace only that plugin's losslessly decoded record in the app's private config file; every unrelated byte stays intact. Unsupported config versions, duplicate target records, and unreadable target schemas are refused. The store compares the original file bytes again under its write lock immediately before publishing; an intervening edit fails with `config changed, retry`.
+- The app also rejects a pending save when its disk baseline has changed, including during quit. The config watcher reloads the rotated value; retry any rejected local edits after reload. Concurrent changes to the same secret never silently overwrite the earlier published change. Environment secret overrides still take precedence for CLI fetches.
 - `codexbar config dump` prints normalized config JSON with secrets redacted by default. `--show-secrets` explicitly includes raw credentials; `--pretty` formats the output.
 - `codexbar hooks list` shows the local hook configuration; `--format json` and `--pretty` are supported.
 - `codexbar hooks enable|disable` changes the explicit top-level opt-in switch in the local config file.
@@ -372,7 +408,7 @@ payloads include the visible account label in `account`.
 The saved app reporting period applies by default. `--period month-to-date|all` selects a calendar month or available source history; `--days N` always overrides it with rolling days. `/cost` follows the saved selection without restarting the server. See [cost reporting periods](cost-reporting-periods.md).
 
 - `reportingPeriod`, `historyLabel`: semantic selection and its display label; `totals` describes that selected window.
-- `provider`, `source` (`local` for Claude/Codex log scans, `web` for Grok Build dashboard data), `updatedAt`
+- `provider`, `source`, `updatedAt`. Claude and Codex log scans report `local`. For successful Grok Build results (`provider: "cursor"`), both `codexbar cost` and `/cost` report `web` for dashboard data and `local` for a Tokscale cache fallback.
 - `sessionTokens`, `sessionCostUSD`
 - `last30DaysTokens`, `last30DaysCostUSD`: for histories longer than 30 days, totals for the latest 30 local calendar dates ending at `updatedAt` (today and the preceding 29 days). Histories of 30 days or fewer retain their available/requested-history totals. Missing amounts remain unavailable.
 - `historyCoverageIsEstablished`: `true` when the displayed Codex history covers the requested window, including an established same-scope snapshot retained while a newer bounded scan catches up; `false` when only incomplete history is available.
@@ -436,7 +472,8 @@ codexbar cost --provider claude --group-by project
 codexbar cost --provider pi --group-by session
 codexbar cost --provider claude --format json --pretty
 codexbar guard --provider codex --min-remaining 20 --window weekly --json
-codexbar cost --provider cursor   # Grok Build dashboard cost (API-rate + Grok Build-metered)
+codexbar cost --provider grok     # Grok CLI local API-equivalent estimate
+codexbar cost --provider cursor   # Grok Build cost (API-rate + metered when available)
 codexbar dashboard | jq '.providers[] | {id, windows, error}'
 codexbar serve --port 8080        # localhost HTTP JSON server
 codexbar serve --request-timeout 0 # disable serve request deadlines
@@ -608,7 +645,7 @@ windows (including extra quota rows) and fetch times, without credentials, costs
 window titles is stored as received. In a non-GUI session, when a default-account
 fetch without `--source` hits a locked keychain and ends with a missing-credential or cookie-access error (for example
 `No Claude session key found in browser cookies.`), `usage` and `cards` report the app's
-numbers instead (at most one hour old) as `"source": "codexbar-app"` with `"ageSeconds"` (whole seconds since the app fetched them). Other failures (timeouts, parse errors, HTTP rejections), token
+numbers instead (at most one hour old, excluding windows that have reset) as `"source": "codexbar-app"` with `"ageSeconds"` (whole seconds since the app fetched them). Other failures (timeouts, parse errors, HTTP rejections), token
 accounts, managed Codex accounts/profile homes, explicit account selections, and GUI sessions keep their normal behavior.
 Future-dated, corrupt, incorrectly owned, non-private, and symlinked cache files are ignored. Disabling sharing removes
 the file; providers that no longer have an eligible default-account snapshot are withdrawn on the next publication.

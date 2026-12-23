@@ -4,7 +4,6 @@ import SwiftUI
 @MainActor
 struct AdvancedPane: View {
     @Bindable var settings: SettingsStore
-    @Bindable var store: UsageStore
     @State private var isInstallingCLI = false
     @State private var cliStatus: String?
 
@@ -42,40 +41,34 @@ struct AdvancedPane: View {
             }
 
             Section {
-                Toggle(isOn: self.$settings.hidePersonalInfo) {
-                    SettingsRowLabel(
-                        L("hide_personal_info_title"),
-                        subtitle: L("hide_personal_info_subtitle") + " " + L("hide_cost_history_identity_subtitle"))
-                }
+                Toggle(
+                    L("hide_personal_info_title"),
+                    subtitle: L("hide_personal_info_subtitle") + " " + L("hide_cost_history_identity_subtitle"),
+                    isOn: self.$settings.hidePersonalInfo)
 
-                Toggle(isOn: self.$settings.debugDisableKeychainAccess) {
-                    SettingsRowLabel(
-                        L("disable_keychain_access_title"),
-                        subtitle: L("disable_keychain_access_subtitle"))
-                }
+                Toggle(
+                    L("disable_keychain_access_title"),
+                    subtitle: L("disable_keychain_access_subtitle"),
+                    isOn: self.$settings.debugDisableKeychainAccess)
             } header: {
                 Text(L("section_privacy"))
             } footer: {
                 SettingsSectionFooter(L("keychain_access_caption"))
             }
 
-            Section {
-                Toggle(isOn: self.$settings.providerStorageFootprintsEnabled) {
-                    SettingsRowLabel(
-                        L("show_provider_storage_usage_title"),
-                        subtitle: L("show_provider_storage_usage_subtitle"))
-                }
+            Section(L("section_diagnostics")) {
+                Toggle(
+                    L("show_provider_storage_usage_title"),
+                    subtitle: L("show_provider_storage_usage_subtitle"),
+                    isOn: self.$settings.providerStorageFootprintsEnabled)
 
-                Toggle(isOn: self.$settings.debugMenuEnabled) {
-                    SettingsRowLabel(L("show_debug_settings_title"), subtitle: L("show_debug_settings_subtitle"))
-                }
-            } header: {
-                Text(L("section_diagnostics"))
+                Toggle(
+                    L("show_debug_settings_title"),
+                    subtitle: L("show_debug_settings_subtitle"),
+                    isOn: self.$settings.debugMenuEnabled)
             }
         }
-        .formStyle(.grouped)
-        .toggleStyle(.switch)
-        .scrollContentBackground(.hidden)
+        .settingsFormStyle()
     }
 }
 

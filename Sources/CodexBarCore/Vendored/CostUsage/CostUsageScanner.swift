@@ -28,6 +28,7 @@ enum CostUsageScanner {
 
     static func resetCodexDirectoryCursorsForTesting(under root: URL) {
         self.codexDirectoryCursorRegistry.reset(under: root)
+        self.codexLiveDirectoryCursors.reset(under: root)
     }
 
     final class CodexSessionHeadParseObserverStore: @unchecked Sendable {
@@ -56,122 +57,61 @@ enum CostUsageScanner {
     }
 
     struct CodexScanWorkMetrics: Equatable, Sendable {
-        var usageRowsProcessed: Int
-        var usageRowsRepriced: Int
-        var tokenTimestampComparisons: Int
-        var cacheAliasEntriesIndexed: Int
-        var cacheAliasLookups: Int
-        var cacheAliasCandidatesVisited: Int
-        var activeLookbackCompletionCandidates: Int
-        var codexDiscoveryVisits: Int
-        var codexCandidateSelectionVisits: Int
-        var codexFileScanAttempts: Int
-        var codexProgressAccountingVisits: Int
-        var codexListingMetadataReads: Int
-        var codexListingRootStandardizations: Int
+        var usageRowsProcessed = 0
+        var usageRowsRepriced = 0
+        var tokenTimestampComparisons = 0
+        var cacheAliasEntriesIndexed = 0
+        var cacheAliasLookups = 0
+        var cacheAliasCandidatesVisited = 0
+        var activeLookbackCompletionCandidates = 0
+        var codexDiscoveryVisits = 0
+        var codexCandidateSelectionVisits = 0
+        var codexFileScanAttempts = 0
+        var codexProgressAccountingVisits = 0
+        var codexListingMetadataReads = 0
+        var codexListingRootStandardizations = 0
     }
 
     final class CodexScanWorkRecorder: @unchecked Sendable {
         private let lock = NSLock()
-        private var processed = 0
-        private var repriced = 0
-        private var tokenTimestampComparisons = 0
-        private var cacheAliasEntriesIndexed = 0
-        private var cacheAliasLookups = 0
-        private var cacheAliasCandidatesVisited = 0
-        private var activeLookbackCompletionCandidates = 0
-        private var codexDiscoveryVisits = 0
-        private var codexCandidateSelectionVisits = 0
-        private var codexFileScanAttempts = 0
+        private var metrics = CodexScanWorkMetrics()
         private var codexFileScanAttemptPaths: Set<String> = []
-        private var codexProgressAccountingVisits = 0
-        private var codexListingMetadataReads = 0
-        private var codexListingRootStandardizations = 0
+
+        func record(_ counter: WritableKeyPath<CodexScanWorkMetrics, Int>, count: Int = 1) {
+            self.lock.withLock { self.metrics[keyPath: counter] += count }
+        }
 
         func record(processed: Int, repriced: Int) {
-            self.lock.lock()
-            self.processed += max(0, processed)
-            self.repriced += max(0, repriced)
-            self.lock.unlock()
+            self.lock.withLock {
+                self.metrics.usageRowsProcessed += processed
+                self.metrics.usageRowsRepriced += repriced
+            }
         }
 
         func recordTokenTimestampComparison() {
-            self.lock.withLock { self.tokenTimestampComparisons += 1 }
-        }
-
-        func recordCacheAliasIndex(entries: Int) {
-            self.lock.lock()
-            self.cacheAliasEntriesIndexed += max(0, entries)
-            self.lock.unlock()
+            self.record(\.tokenTimestampComparisons)
         }
 
         func recordCacheAliasLookup(candidatesVisited: Int) {
-            self.lock.lock()
-            self.cacheAliasLookups += 1
-            self.cacheAliasCandidatesVisited += max(0, candidatesVisited)
-            self.lock.unlock()
-        }
-
-        func recordActiveLookbackFinalization(completionCandidates: Int) {
-            self.lock.lock()
-            self.activeLookbackCompletionCandidates += max(0, completionCandidates)
-            self.lock.unlock()
-        }
-
-        func recordCodexDiscoveryVisit() {
-            self.lock.lock()
-            self.codexDiscoveryVisits += 1
-            self.lock.unlock()
-        }
-
-        func recordCodexCandidateSelectionVisit() {
-            self.lock.lock()
-            self.codexCandidateSelectionVisits += 1
-            self.lock.unlock()
+            self.lock.withLock {
+                self.metrics.cacheAliasLookups += 1
+                self.metrics.cacheAliasCandidatesVisited += candidatesVisited
+            }
         }
 
         func recordCodexFileScanAttempt(path: String) {
-            self.lock.lock()
-            self.codexFileScanAttempts += 1
-            self.codexFileScanAttemptPaths.insert(path)
-            self.lock.unlock()
+            self.lock.withLock {
+                self.metrics.codexFileScanAttempts += 1
+                self.codexFileScanAttemptPaths.insert(path)
+            }
         }
 
         func attemptedCodexFilePaths() -> Set<String> {
             self.lock.withLock { self.codexFileScanAttemptPaths }
         }
 
-        func recordCodexProgressAccountingVisit() {
-            self.lock.lock()
-            self.codexProgressAccountingVisits += 1
-            self.lock.unlock()
-        }
-
-        func recordCodexListingMetadataRead() {
-            self.lock.withLock { self.codexListingMetadataReads += 1 }
-        }
-
-        func recordCodexListingRootStandardization() {
-            self.lock.withLock { self.codexListingRootStandardizations += 1 }
-        }
-
         func snapshot() -> CodexScanWorkMetrics {
-            self.lock.lock()
-            defer { self.lock.unlock() }
-            return CodexScanWorkMetrics(
-                usageRowsProcessed: self.processed,
-                usageRowsRepriced: self.repriced,
-                tokenTimestampComparisons: self.tokenTimestampComparisons,
-                cacheAliasEntriesIndexed: self.cacheAliasEntriesIndexed,
-                cacheAliasLookups: self.cacheAliasLookups,
-                cacheAliasCandidatesVisited: self.cacheAliasCandidatesVisited,
-                activeLookbackCompletionCandidates: self.activeLookbackCompletionCandidates,
-                codexDiscoveryVisits: self.codexDiscoveryVisits,
-                codexCandidateSelectionVisits: self.codexCandidateSelectionVisits,
-                codexFileScanAttempts: self.codexFileScanAttempts,
-                codexProgressAccountingVisits: self.codexProgressAccountingVisits,
-                codexListingMetadataReads: self.codexListingMetadataReads,
-                codexListingRootStandardizations: self.codexListingRootStandardizations)
+            self.lock.withLock { self.metrics }
         }
     }
 
@@ -241,16 +181,15 @@ enum CostUsageScanner {
     /// monopolizing a core for hours while still allowing progressive catch-up.
     final class CodexScanBudget: @unchecked Sendable {
         let maxFileBytes: Int64
-        let maxBytesPerRefresh: Int64
+        private(set) var maxBytesPerRefresh: Int64
         var fileAttempts = 0
         private(set) var bytesConsumed: Int64 = 0
         private(set) var resumedPartialFileCount = 0
         private(set) var deferredByBudgetFileCount = 0
         private(set) var deferredByTimeBudgetFileCount = 0
         private var bytesReserved: Int64 = 0
-        private let deadline: ContinuousClock.Instant?
+        private var deadline: ContinuousClock.Instant?
         private let now: @Sendable () -> ContinuousClock.Instant
-        private var recordedTimeDeferral = false
 
         init(
             maxFileBytes: Int64,
@@ -279,6 +218,29 @@ enum CostUsageScanner {
         enum Admission {
             case allow(Int64)
             case deferBudget
+        }
+
+        /// Leave most of the remaining time for parsing both queues.
+        func liveDiscoveryLimit() -> () -> Bool {
+            guard let deadline else { return { false } }
+            let start = self.now()
+            let limit = start + start.duration(to: deadline) / 4
+            return { self.now() >= limit }
+        }
+
+        /// Even a continuously growing rollout must leave a turn for the durable queue.
+        func withLiveScanBudget(_ scan: () throws -> Void) rethrows {
+            let bytes = self.maxBytesPerRefresh
+            let end = self.deadline
+            defer {
+                self.maxBytesPerRefresh = bytes
+                self.deadline = end
+            }
+            self.maxBytesPerRefresh -= bytes / 4
+            if let end {
+                self.deadline = end - max(.zero, self.now().duration(to: end)) / 4
+            }
+            try scan()
         }
 
         func admit(workBytes: Int64) -> Admission {
@@ -321,13 +283,9 @@ enum CostUsageScanner {
         }
 
         func shouldYield(additionalBytes: Int64) -> Bool {
-            guard let deadline else { return false }
-            guard self.bytesConsumed + self.bytesReserved + max(0, additionalBytes) > 0 else { return false }
-            guard self.now() >= deadline else { return false }
-            if !self.recordedTimeDeferral {
-                self.recordedTimeDeferral = true
-                self.deferredByTimeBudgetFileCount += 1
-            }
+            guard let deadline, self.bytesConsumed + self.bytesReserved + max(0, additionalBytes) > 0,
+                  self.now() >= deadline else { return false }
+            self.deferredByTimeBudgetFileCount = 1
             return true
         }
 
@@ -463,6 +421,13 @@ enum CostUsageScanner {
             self.pendingLegacyNearMirror = nil
         }
 
+        mutating func updatePerformance(_ turnID: String, _ update: (inout CodexTurnPerformanceState) -> Void) {
+            if self.turnPerformance == nil { self.turnPerformance = [:] }
+            var performance = self.turnPerformance?[turnID] ?? CodexTurnPerformanceState()
+            update(&performance)
+            self.turnPerformance?[turnID] = performance
+        }
+
         mutating func rememberLegacyCounter(_ total: CostUsageCodexTotals?, when accepted: Bool) {
             if let total, accepted { self.lastLegacyTotal = total }
         }
@@ -478,10 +443,10 @@ enum CostUsageScanner {
             }
             defer { self.clearPendingMirrors() }
             guard let keys, let pending = self.pendingLedgerMirrors,
-                  let snapshot, let responseID = self.pendingLedgerResponseID else { return nil }
-            guard self.mirroredResponses?[snapshot] == responseID
-                || !keys.isDisjoint(with: pending)
-                || near?.matches(self.pendingLedgerNearMirror, allowDelayed: true) == true else { return nil }
+                  let snapshot, let responseID = self.pendingLedgerResponseID,
+                  self.mirroredResponses?[snapshot] == responseID
+                  || !keys.isDisjoint(with: pending)
+                  || near?.matches(self.pendingLedgerNearMirror, allowDelayed: true) == true else { return nil }
             self.rememberMirrors([snapshot], responseID: responseID)
             return self.pendingLedgerPricingResponseID
         }
@@ -573,16 +538,6 @@ enum CostUsageScanner {
         var deferredCachePaths: Set<String> = []
     }
 
-    struct CodexScannedSession {
-        let id: String?
-        let contributedUsage: Bool
-
-        init(id: String?, days: [String: [String: [Int]]]) {
-            self.id = id
-            self.contributedUsage = !days.isEmpty
-        }
-    }
-
     enum CodexForkBaseline {
         case resolved(CostUsageCodexTotals?)
         case unresolved
@@ -594,10 +549,6 @@ enum CostUsageScanner {
 
     static func codexTotalsAtLeast(_ lhs: CostUsageCodexTotals, _ rhs: CostUsageCodexTotals) -> Bool {
         lhs.input >= rhs.input && lhs.cached >= rhs.cached && lhs.output >= rhs.output
-    }
-
-    private static func codexTotalsAtMost(_ lhs: CostUsageCodexTotals, _ rhs: CostUsageCodexTotals) -> Bool {
-        lhs.input <= rhs.input && lhs.cached <= rhs.cached && lhs.output <= rhs.output
     }
 
     private static func codexLooksLikeStaleRegression(
@@ -629,18 +580,6 @@ enum CostUsageScanner {
             || currentTotal + lastTotal * 2 >= previousTotal
     }
 
-    private static func codexShouldPreferTotalDelta(
-        rawBaseline: CostUsageCodexTotals?,
-        currentTotal: CostUsageCodexTotals,
-        totalDelta: CostUsageCodexTotals,
-        lastDelta: CostUsageCodexTotals,
-        sawDivergentTotals: Bool) -> Bool
-    {
-        guard !sawDivergentTotals, let rawBaseline else { return false }
-        return Self.codexTotalsAtLeast(currentTotal, rawBaseline)
-            && Self.codexTotalsAtMost(totalDelta, lastDelta)
-    }
-
     private static func codexAddTotals(
         _ lhs: CostUsageCodexTotals,
         _ rhs: CostUsageCodexTotals) -> CostUsageCodexTotals
@@ -667,41 +606,17 @@ enum CostUsageScanner {
         from baseline: CostUsageCodexTotals?,
         to current: CostUsageCodexTotals) -> CostUsageCodexTotals
     {
-        let reasoning = Self.codexOptionalDelta(
-            from: baseline?.reasoning,
-            to: current.reasoning,
-            hasBaseline: baseline != nil)
+        let reasoning: Int? = if let baseline {
+            current.reasoning.flatMap { value in baseline.reasoning.map { max(0, value - $0) } }
+        } else {
+            current.reasoning
+        }
         let baseline = baseline ?? .init(input: 0, cached: 0, output: 0)
         return CostUsageCodexTotals(
             input: max(0, current.input - baseline.input),
             cached: max(0, current.cached - baseline.cached),
             output: max(0, current.output - baseline.output),
             reasoning: reasoning)
-    }
-
-    private static func codexDivergentTotalDelta(
-        rawBaseline: CostUsageCodexTotals?,
-        countedBaseline: CostUsageCodexTotals?,
-        current: CostUsageCodexTotals) -> CostUsageCodexTotals
-    {
-        let rawBaseline = rawBaseline ?? .init(input: 0, cached: 0, output: 0)
-        let countedBaseline = countedBaseline ?? .init(input: 0, cached: 0, output: 0)
-
-        func delta(raw: Int, counted: Int, current: Int) -> Int {
-            if current >= raw {
-                return max(0, current - raw)
-            }
-            return max(0, current - counted)
-        }
-
-        return CostUsageCodexTotals(
-            input: delta(raw: rawBaseline.input, counted: countedBaseline.input, current: current.input),
-            cached: delta(raw: rawBaseline.cached, counted: countedBaseline.cached, current: current.cached),
-            output: delta(raw: rawBaseline.output, counted: countedBaseline.output, current: current.output),
-            reasoning: Self.codexDivergentOptionalDelta(
-                raw: rawBaseline.reasoning,
-                counted: countedBaseline.reasoning,
-                current: current.reasoning))
     }
 
     private static func codexMaxTotals(
@@ -716,35 +631,32 @@ enum CostUsageScanner {
             reasoning: Self.codexMaxOptional(lhs.reasoning, rhs.reasoning))
     }
 
-    /// Post-latch totals containment for interleaved cumulative counters (issue #2037 Phase 1).
-    ///
-    /// - When `current` is below the watermark, resume from the counted baseline so #968-style
-    ///   recovery still works (`current - counted`).
-    /// - When `current` is at/above the watermark, advance from `max(watermark, counted)` so a
-    ///   high/low lineage flip cannot re-count the gap between lineages.
-    private static func codexContainedTotalDelta(
+    /// Divergent counters below their watermark resume from counted usage. Once interleaving is
+    /// latched, use the higher baseline on advances too, so a lineage switch cannot recount the gap.
+    private static func codexRecoveryDelta(
         watermark: CostUsageCodexTotals?,
         counted: CostUsageCodexTotals?,
-        current: CostUsageCodexTotals) -> CostUsageCodexTotals
+        current: CostUsageCodexTotals,
+        interleaved: Bool) -> CostUsageCodexTotals
     {
         let watermark = watermark ?? .init(input: 0, cached: 0, output: 0)
         let counted = counted ?? .init(input: 0, cached: 0, output: 0)
-
-        func component(water: Int, counted: Int, current: Int) -> Int {
-            if current >= water {
-                return max(0, current - max(water, counted))
-            }
-            return max(0, current - counted)
+        func component(_ water: Int, _ counted: Int, _ current: Int) -> Int {
+            if current < water { return max(0, current - counted) }
+            return max(0, current - (interleaved ? max(water, counted) : water))
         }
-
+        let reasoning: Int? = if let water = watermark.reasoning, let base = counted.reasoning,
+                                 let value = current.reasoning
+        {
+            component(water, base, value)
+        } else {
+            nil
+        }
         return CostUsageCodexTotals(
-            input: component(water: watermark.input, counted: counted.input, current: current.input),
-            cached: component(water: watermark.cached, counted: counted.cached, current: current.cached),
-            output: component(water: watermark.output, counted: counted.output, current: current.output),
-            reasoning: Self.codexContainedOptionalDelta(
-                water: watermark.reasoning,
-                counted: counted.reasoning,
-                current: current.reasoning))
+            input: component(watermark.input, counted.input, current.input),
+            cached: component(watermark.cached, counted.cached, current.cached),
+            output: component(watermark.output, counted.output, current.output),
+            reasoning: reasoning)
     }
 
     private static func codexAddOptional(_ lhs: Int?, _ rhs: Int?) -> Int? {
@@ -766,59 +678,11 @@ enum CostUsageScanner {
         }
     }
 
-    private static func codexSubtractOptional(_ value: Int?, _ baseline: Int?) -> Int? {
-        guard let value, let baseline else { return nil }
-        return max(0, value - baseline)
-    }
-
-    private static func codexOptionalDelta(from baseline: Int?, to current: Int?, hasBaseline: Bool) -> Int? {
-        guard let current else { return nil }
-        if !hasBaseline {
-            return current
-        }
-        guard let baseline else { return nil }
-        return max(0, current - baseline)
-    }
-
-    private static func codexDivergentOptionalDelta(raw: Int?, counted: Int?, current: Int?) -> Int? {
-        guard let raw, let counted, let current else { return nil }
-        if current >= raw {
-            return max(0, current - raw)
-        }
-        return max(0, current - counted)
-    }
-
-    private static func codexContainedOptionalDelta(water: Int?, counted: Int?, current: Int?) -> Int? {
-        guard let water, let counted, let current else { return nil }
-        if current >= water {
-            return max(0, current - max(water, counted))
-        }
-        return max(0, current - counted)
-    }
-
-    /// Post-latch event delta: contained totals growth, optionally capped by `last`.
-    ///
-    /// `last` alone must never increase counted usage when the contained totals delta is zero
-    /// (smaller lineage below the watermark is an accepted Phase 1 undercount).
-    private static func codexPostLatchEventDelta(
-        watermark: CostUsageCodexTotals?,
-        counted: CostUsageCodexTotals?,
-        current: CostUsageCodexTotals,
-        adjustedLast: CostUsageCodexTotals?) -> CostUsageCodexTotals
-    {
-        let contained = Self.codexContainedTotalDelta(
-            watermark: watermark,
-            counted: counted,
-            current: current)
-        guard let adjustedLast else { return contained }
-        return Self.codexMinTotals(adjustedLast, contained)
-    }
-
     /// Shared accounting guard for cumulative Codex token counters (issue #2037).
     ///
     /// Ultra-mode sessions interleave cumulative snapshots from several fork lineages inside one
     /// session file. The tracker keeps a monotonic high watermark (never lowered). After a drop
-    /// latches interleaved mode, deltas use `codexPostLatchEventDelta` so gap recounting is
+    /// latches interleaved mode, deltas use `codexRecoveryDelta` so gap recounting is
     /// impossible. `seenRawTotals` is an optional precision optimization for exact re-emissions;
     /// correctness does not depend on it once post-latch containment is active.
     struct CodexTotalsTracker {
@@ -847,10 +711,7 @@ enum CostUsageScanner {
         /// a second lineage or a reset; both must stop trusting gap-sized totals deltas.
         mutating func latchIfBelowWatermark(_ totals: CostUsageCodexTotals) {
             guard let watermark = self.watermark else { return }
-            if totals.input < watermark.input
-                || totals.cached < watermark.cached
-                || totals.output < watermark.output
-            {
+            if !CostUsageScanner.codexTotalsAtLeast(totals, watermark) {
                 self.sawInterleavedTotals = true
             }
         }
@@ -859,11 +720,9 @@ enum CostUsageScanner {
         /// value for best-effort re-emission suppression. Call after computing the event's delta.
         mutating func commitObserved(_ totals: CostUsageCodexTotals) {
             self.raiseWatermark(to: totals)
-            if !self.seenRawTotals.contains(where: { CostUsageScanner.codexTotalsEqual($0, totals) }) {
-                self.seenRawTotals.append(totals)
-                if self.seenRawTotals.count > Self.seenRawTotalsLimit {
-                    self.seenRawTotals.removeFirst(self.seenRawTotals.count - Self.seenRawTotalsLimit)
-                }
+            self.seenRawTotals.append(totals)
+            if self.seenRawTotals.count > Self.seenRawTotalsLimit {
+                self.seenRawTotals.removeFirst(self.seenRawTotals.count - Self.seenRawTotalsLimit)
             }
         }
 
@@ -913,97 +772,86 @@ enum CostUsageScanner {
             if self.countedTotals == nil, let total, let last {
                 self.countedTotals = CostUsageScanner.codexTotalDelta(from: last, to: total)
             }
-            let hasReasoning = last?.reasoning != nil || total?.reasoning != nil
-            let base = self.countedTotals ?? .init(
+            var remaining: CostUsageCodexTotals?
+            _ = self.count(last: last, total: total, forked: false, remainingInherited: &remaining)
+            return self.countedTotals ?? .init(
                 input: 0,
                 cached: 0,
                 output: 0,
-                reasoning: hasReasoning ? 0 : nil)
+                reasoning: last?.reasoning != nil || total?.reasoning != nil ? 0 : nil)
+        }
+
+        /// Update both the replay checkpoints and live billing with the same counter rules.
+        /// A rejected observation must not advance either the inherited prefix or the watermark.
+        mutating func count(
+            last: CostUsageCodexTotals?,
+            total: CostUsageCodexTotals?,
+            forked: Bool,
+            remainingInherited: inout CostUsageCodexTotals?) -> CostUsageCodexTotals?
+        {
+            let baseline = self.tracker.watermark ?? self.rawTotalsBaseline
             if let total {
-                // Best-effort exact re-emission suppression (precision only; containment is load-bearing).
-                if self.tracker.isSeen(total) {
-                    return base
-                }
-                let staleBaseline = self.tracker.watermark ?? self.rawTotalsBaseline
-                if let previousTotal = staleBaseline,
-                   CostUsageScanner.codexLooksLikeStaleRegression(
-                       current: total,
-                       previous: previousTotal,
-                       last: last ?? .init(input: 0, cached: 0, output: 0))
+                guard !self.tracker.isSeen(total) else { return nil }
+                if let baseline, CostUsageScanner.codexLooksLikeStaleRegression(
+                    current: total,
+                    previous: baseline,
+                    last: last ?? .init(input: 0, cached: 0, output: 0))
                 {
-                    // Mirrors tokscale: a cumulative snapshot that regressed by roughly
-                    // one recent increment is stale, not a second lineage or hard reset.
-                    return base
+                    return nil
                 }
                 self.tracker.latchIfBelowWatermark(total)
             }
-            let watermarkBaseline = self.tracker.watermark ?? self.rawTotalsBaseline
-            defer {
-                if let total {
-                    self.tracker.commitObserved(total)
-                }
+
+            let hadInherited = remainingInherited != nil
+            var adjustedLast = last
+            if let last, let remaining = remainingInherited,
+               total == nil || !forked || self.tracker.sawInterleavedTotals
+            {
+                adjustedLast = CostUsageScanner.codexTotalDelta(from: remaining, to: last)
+                let rest = CostUsageScanner.codexTotalDelta(from: last, to: remaining)
+                remainingInherited = rest.input == 0 && rest.cached == 0 && rest.output == 0 ? nil : rest
             }
 
-            if let last {
-                var countedDelta = last
-                if let total {
-                    if self.tracker.sawInterleavedTotals {
-                        countedDelta = CostUsageScanner.codexPostLatchEventDelta(
-                            watermark: watermarkBaseline,
-                            counted: self.countedTotals,
-                            current: total,
-                            adjustedLast: last)
-                    } else {
-                        let totalDelta = CostUsageScanner.codexTotalDelta(from: watermarkBaseline, to: total)
-                        if CostUsageScanner.codexShouldPreferTotalDelta(
-                            rawBaseline: watermarkBaseline,
-                            currentTotal: total,
-                            totalDelta: totalDelta,
-                            lastDelta: last,
-                            sawDivergentTotals: self.sawDivergentTotals)
-                        {
-                            countedDelta = totalDelta
-                        }
-                    }
-                    let next = CostUsageScanner.codexAddTotals(base, countedDelta)
-                    self.countedTotals = next
-                    self.rawTotalsBaseline = total
-                    if !CostUsageScanner.codexTotalsEqual(total, next) {
-                        self.sawDivergentTotals = true
-                    }
-                    return next
-                }
-                let next = CostUsageScanner.codexAddTotals(base, countedDelta)
-                self.countedTotals = next
-                self.rawTotalsBaseline = next
-                self.tracker.raiseWatermark(to: next)
-                return next
-            }
-
+            let delta: CostUsageCodexTotals
             if let total {
-                let delta: CostUsageCodexTotals = if self.tracker.sawInterleavedTotals {
-                    CostUsageScanner.codexContainedTotalDelta(
-                        watermark: watermarkBaseline,
-                        counted: self.countedTotals,
-                        current: total)
-                } else if self.sawDivergentTotals {
-                    CostUsageScanner.codexDivergentTotalDelta(
-                        rawBaseline: watermarkBaseline,
-                        countedBaseline: self.countedTotals,
-                        current: total)
+                // Ordinary forks bill only cumulative growth. Interleaved counters also cap
+                // growth at the latest increment, even when the counter changes lineage.
+                if self.tracker.sawInterleavedTotals {
+                    let growth = CostUsageScanner.codexRecoveryDelta(
+                        watermark: baseline, counted: self.countedTotals, current: total, interleaved: true)
+                    delta = adjustedLast.map { CostUsageScanner.codexMinTotals($0, growth) } ?? growth
+                    remainingInherited = nil
+                } else if !forked, let adjustedLast {
+                    let growth = CostUsageScanner.codexTotalDelta(from: baseline, to: total)
+                    let preferGrowth = !hadInherited && !self.sawDivergentTotals
+                        && baseline.map { CostUsageScanner.codexTotalsAtLeast(total, $0) } == true
+                        && CostUsageScanner.codexTotalsAtLeast(adjustedLast, growth)
+                    delta = preferGrowth ? growth : adjustedLast
                 } else {
-                    CostUsageScanner.codexTotalDelta(from: watermarkBaseline, to: total)
+                    delta = self.sawDivergentTotals
+                        ? CostUsageScanner.codexRecoveryDelta(
+                            watermark: baseline, counted: self.countedTotals, current: total, interleaved: false)
+                        : CostUsageScanner.codexTotalDelta(from: baseline, to: total)
+                    remainingInherited = nil
                 }
-                let counted = CostUsageScanner.codexAddTotals(base, delta)
-                self.countedTotals = counted
-                self.rawTotalsBaseline = total
-                if !CostUsageScanner.codexTotalsEqual(total, counted) {
-                    self.sawDivergentTotals = true
-                }
-                return counted
+                self.tracker.commitObserved(total)
+            } else if let adjustedLast {
+                delta = adjustedLast
+            } else {
+                return nil
             }
 
-            return base
+            let base = self.countedTotals ?? .init(
+                input: 0, cached: 0, output: 0, reasoning: delta.reasoning == nil ? nil : 0)
+            let counted = CostUsageScanner.codexAddTotals(base, delta)
+            self.countedTotals = counted
+            self.rawTotalsBaseline = total ?? counted
+            if let total {
+                if !CostUsageScanner.codexTotalsEqual(total, counted) { self.sawDivergentTotals = true }
+            } else {
+                self.tracker.raiseWatermark(to: counted)
+            }
+            return delta
         }
     }
 
@@ -1050,8 +898,6 @@ enum CostUsageScanner {
         let cachePathAliasIndex: CodexCachePathAliasIndex
         let scanHistoryHydrator: CodexScanHistoryHydrator
         let projectPathResolver: CodexCanonicalProjectPathResolver
-        let modelsDevCatalog: ModelsDevCatalog?
-        let modelsDevCacheRoot: URL?
         let priorityTurns: [String: CodexPriorityTurnMetadata]
     }
 
@@ -1062,14 +908,13 @@ enum CostUsageScanner {
 
         init(files: [String: CostUsageFileUsage], workRecorder: CodexScanWorkRecorder? = nil) {
             self.workRecorder = workRecorder
-            var indexedEntries = 0
             for (path, usage) in files {
-                guard let fileID = usage.codexScanFileId else { continue }
+                // A compressed rollout no longer owns its old inode, which another Mac may reuse.
+                guard usage.codexArchived != true, let fileID = usage.codexScanFileId else { continue }
                 self.pathsByFileID[fileID, default: []].insert(path)
                 self.fileIDByPath[path] = fileID
-                indexedEntries += 1
             }
-            workRecorder?.recordCacheAliasIndex(entries: indexedEntries)
+            workRecorder?.record(\.cacheAliasEntriesIndexed, count: self.fileIDByPath.count)
         }
 
         func aliases(fileID: String, excludingPath path: String) -> [String] {
@@ -1187,7 +1032,7 @@ enum CostUsageScanner {
         private func isPrivacyProtected(_ path: String) -> Bool {
             let roots = ["Desktop", "Documents", "Downloads", "Library/Mobile Documents", "Library/CloudStorage"]
                 .map { self.homeDirectory + "/" + $0 } + ["/Volumes"]
-            /// macOS commonly uses case-insensitive volumes. Comparing strings must not probe those volumes.
+            // macOS commonly uses case-insensitive volumes. Comparing strings must not probe those volumes.
             func comparisonPath(_ value: String) -> String {
                 let value = value.lowercased()
                 let dataVolume = "/system/volumes/data"
@@ -1218,12 +1063,10 @@ enum CostUsageScanner {
     }
 
     struct CodexRefreshPlan {
-        let refreshMs: Int64
         let roots: [URL]
         let rootsFingerprint: [String: Int64]
         let rootsChanged: Bool
         let windowExpanded: Bool
-        let needsPricingMetadataMigration: Bool
         let needsProjectMetadataMigration: Bool
         let modelsDevCatalog: ModelsDevCatalog?
         let codexPricingKey: String
@@ -1236,7 +1079,6 @@ enum CostUsageScanner {
         let priorityValidationPending: Bool
         let priorityTurnsCursor: CodexPriorityTurnsPersistedCursor?
         let priorityMetadataChanged: Bool
-        let priorityTurnsChanged: Bool
         let needsTurnIDCacheMigration: Bool
         let changedPriorityTurnIDs: Set<String>
         let requiresAllFilesForCacheWideMigration: Bool
@@ -1426,27 +1268,25 @@ enum CostUsageScanner {
             }
         }
 
+        private func admitDiscoveryStep() -> Bool {
+            guard let scanBudget else { return true }
+            // A one-byte request is either admitted in full or deferred.
+            if case .allow = scanBudget.admit(workBytes: 1) { return true }
+            return false
+        }
+
         private func scanNextFileHead() throws -> Bool {
             let path = self.discovery.filePaths[self.discovery.nextFileIndex]
             let fileURL = URL(fileURLWithPath: path)
             let metadata = CostUsageScanner.codexFileMetadata(fileURL: fileURL)
             guard metadata.fileId != nil else {
-                if let scanBudget = self.scanBudget {
-                    switch scanBudget.admit(workBytes: 1) {
-                    case let .allow(allowance):
-                        scanBudget.complete(admittedWorkBytes: allowance, actualWorkBytes: allowance)
-                    case .deferBudget:
-                        return false
-                    }
-                }
+                guard self.admitDiscoveryStep() else { return false }
+                self.scanBudget?.consume(workBytes: 1)
                 self.advancePastHead(path: path, stamp: nil)
                 return true
             }
 
-            var head = self.discovery.headScan
-            if head?.path != path {
-                head = CostUsageCodexSessionDiscovery.HeadScan(path: path, offset: 0, resumeState: nil)
-            }
+            let head = self.discovery.headScan.flatMap { $0.path == path ? $0 : nil }
             let startOffset = head?.resumeState?.offset ?? head?.offset ?? 0
             let remainingBytes = max(0, metadata.size - startOffset)
             let admittedBytes: Int64
@@ -1503,19 +1343,8 @@ enum CostUsageScanner {
         }
 
         private func enumerateNextDirectory() throws -> Bool {
-            let admittedWork: Int64
-            if let scanBudget = self.scanBudget {
-                switch scanBudget.admit(workBytes: 1) {
-                case let .allow(allowance): admittedWork = allowance
-                case .deferBudget: return false
-                }
-            } else {
-                admittedWork = 1
-            }
-            defer {
-                self.scanBudget?.complete(admittedWorkBytes: admittedWork, actualWorkBytes: admittedWork)
-            }
-
+            guard self.admitDiscoveryStep() else { return false }
+            defer { self.scanBudget?.consume(workBytes: 1) }
             try self.checkCancellation?()
             let path = self.discovery.directoryPaths[self.discovery.nextDirectoryIndex]
             let directoryURL = URL(fileURLWithPath: path, isDirectory: true)
@@ -1565,14 +1394,8 @@ enum CostUsageScanner {
             defer { self.discovery.pendingSessionIds.removeFirst(processedCount) }
             for sessionId in self.discovery.pendingSessionIds {
                 try self.checkCancellation?()
-                if let scanBudget = self.scanBudget {
-                    switch scanBudget.admit(workBytes: 1) {
-                    case let .allow(allowance):
-                        scanBudget.complete(admittedWorkBytes: allowance, actualWorkBytes: allowance)
-                    case .deferBudget:
-                        return false
-                    }
-                }
+                guard self.admitDiscoveryStep() else { return false }
+                self.scanBudget?.consume(workBytes: 1)
                 // Cached mappings can outlive files already passed by the discovery cursor.
                 if self.cachedFileURL(for: sessionId) == nil,
                    !self.discovery.missingSessionIds.contains(sessionId)
@@ -1595,20 +1418,11 @@ enum CostUsageScanner {
 
         private func validateInventory() throws -> InventoryValidation {
             while self.discovery.validationDirectoryIndex < self.discovery.directoryPaths.count {
-                let admittedWork: Int64
-                if let scanBudget = self.scanBudget {
-                    switch scanBudget.admit(workBytes: 1) {
-                    case let .allow(allowance): admittedWork = allowance
-                    case .deferBudget: return .deferred
-                    }
-                } else {
-                    admittedWork = 1
-                }
-
+                guard self.admitDiscoveryStep() else { return .deferred }
                 try self.checkCancellation?()
                 let path = self.discovery.directoryPaths[self.discovery.validationDirectoryIndex]
                 let currentMtime = Self.directoryModificationTime(atPath: path)
-                self.scanBudget?.complete(admittedWorkBytes: admittedWork, actualWorkBytes: admittedWork)
+                self.scanBudget?.consume(workBytes: 1)
                 guard currentMtime == self.discovery.directoryStamps[path]?.mtimeUnixMs else {
                     self.discovery.validationDirectoryIndex = 0
                     return .changed
@@ -1623,14 +1437,9 @@ enum CostUsageScanner {
         }
 
         private func scanBudgetExhausted() -> Bool {
-            guard let scanBudget = self.scanBudget else { return false }
-            switch scanBudget.admit(workBytes: 1) {
-            case let .allow(allowance):
-                scanBudget.release(workBytes: allowance)
-                return false
-            case .deferBudget:
-                return true
-            }
+            guard self.admitDiscoveryStep() else { return true }
+            self.scanBudget?.release(workBytes: 1)
+            return false
         }
 
         private static func makeFreshDiscovery(
@@ -1767,41 +1576,13 @@ enum CostUsageScanner {
     final class CodexInheritedTotalsResolver {
         private struct SnapshotResolution {
             let dependencyKey: String?
-            let indexedEvents: [CostUsageCodexTokenSnapshot]?
-            let checkpoints: [CostUsageCodexTokenCheckpoint]
-            let indexedTimestampsMonotonic: Bool
+            var indexedEvents: [CostUsageCodexTokenSnapshot]?
+            var checkpoints: [CostUsageCodexTokenCheckpoint] = []
+            var indexedTimestampsMonotonic = false
             let isComplete: Bool
-            let isFork: Bool
-            let forkOrigin: CodexForkAccountingState?
-            let forkOriginDependencyKey: String?
-
-            init(
-                dependencyKey: String?,
-                indexedEvents: [CostUsageCodexTokenSnapshot]? = nil,
-                checkpoints: [CostUsageCodexTokenCheckpoint] = [],
-                indexedTimestampsMonotonic: Bool = false,
-                isComplete: Bool,
-                isFork: Bool = false,
-                forkOrigin: CodexForkAccountingState? = nil,
-                forkOriginDependencyKey: String? = nil)
-            {
-                self.dependencyKey = dependencyKey
-                self.indexedEvents = indexedEvents
-                self.checkpoints = checkpoints
-                self.indexedTimestampsMonotonic = indexedTimestampsMonotonic
-                self.isComplete = isComplete
-                self.isFork = isFork
-                self.forkOrigin = forkOrigin
-                self.forkOriginDependencyKey = forkOriginDependencyKey
-            }
-
-            var lastTimestamp: String? {
-                self.indexedEvents?.last?.timestamp
-            }
-
-            var hasSnapshotSource: Bool {
-                self.indexedEvents != nil
-            }
+            var isFork = false
+            var forkOrigin: CodexForkAccountingState?
+            var forkOriginDependencyKey: String?
         }
 
         private let fileIndex: CodexSessionFileIndex
@@ -1830,13 +1611,8 @@ enum CostUsageScanner {
             let standardizedPath = fileURL.standardizedFileURL.path
             let previousSessionId = self.cachedFiles[path]?.sessionId
                 ?? self.cachedFiles[standardizedPath]?.sessionId
-            if let usage {
-                self.cachedFiles[path] = usage
-                self.cachedFiles[standardizedPath] = usage
-            } else {
-                self.cachedFiles.removeValue(forKey: path)
-                self.cachedFiles.removeValue(forKey: standardizedPath)
-            }
+            self.cachedFiles[path] = usage
+            self.cachedFiles[standardizedPath] = usage
             for sessionId in Set([previousSessionId, usage?.sessionId].compactMap(\.self)) {
                 self.snapshotResolutions.removeValue(forKey: sessionId)
                 self.resolvedDependencyKeys.removeValue(forKey: sessionId)
@@ -1863,13 +1639,13 @@ enum CostUsageScanner {
             let dependencyKey = resolution.dependencyKey.map {
                 $0 + (resolution.forkOriginDependencyKey.map { "|inherited|" + $0 } ?? "")
             }
-            guard resolution.hasSnapshotSource else {
+            guard resolution.indexedEvents != nil else {
                 self.resolvedDependencyKeys[sessionId] = dependencyKey
                     .flatMap { CostUsageScanner.codexDependencyIsMissing($0) ? $0 : nil }
                 return .unresolved
             }
             if !resolution.isComplete {
-                guard let lastTimestamp = resolution.lastTimestamp else { return .unresolved }
+                guard let lastTimestamp = resolution.indexedEvents?.last?.timestamp else { return .unresolved }
                 let lastDate = CostUsageScanner.dateFromTimestamp(lastTimestamp)
                 let coversCutoff: Bool = if let lastDate, let cutoffDate {
                     lastDate >= cutoffDate
@@ -1892,8 +1668,8 @@ enum CostUsageScanner {
             cutoffTimestamp: String,
             cutoffDate: Date?) -> CostUsageCodexTotals?
         {
-            func isAtOrBefore(_ timestamp: String, date: Date? = nil) -> Bool {
-                if let date = date ?? CostUsageScanner.dateFromTimestamp(timestamp), let cutoffDate {
+            func isAtOrBefore(_ timestamp: String) -> Bool {
+                if let date = CostUsageScanner.dateFromTimestamp(timestamp), let cutoffDate {
                     return date <= cutoffDate
                 }
                 return timestamp <= cutoffTimestamp
@@ -2008,26 +1784,22 @@ enum CostUsageScanner {
 
         private func snapshotResolution(for sessionId: String) throws -> SnapshotResolution {
             try self.checkCancellation?()
-            let lookup = try self.fileIndex.lookup(sessionId: sessionId)
+            func remember(_ resolution: SnapshotResolution) -> SnapshotResolution {
+                self.snapshotResolutions[sessionId] = resolution
+                return resolution
+            }
+
             let fileURL: URL
-            switch lookup {
+            switch try self.fileIndex.lookup(sessionId: sessionId) {
             case let .found(foundURL):
                 fileURL = foundURL
             case let .missing(dependencyKey):
                 CostUsageScanner.log.warning(
                     "Codex cost usage parent session file not found",
                     metadata: ["sessionId": sessionId])
-                let resolution = SnapshotResolution(
-                    dependencyKey: dependencyKey,
-                    isComplete: false)
-                self.snapshotResolutions[sessionId] = resolution
-                return resolution
+                return remember(SnapshotResolution(dependencyKey: dependencyKey, isComplete: false))
             case .deferred:
-                let resolution = SnapshotResolution(
-                    dependencyKey: nil,
-                    isComplete: false)
-                self.snapshotResolutions[sessionId] = resolution
-                return resolution
+                return remember(SnapshotResolution(dependencyKey: nil, isComplete: false))
             }
 
             if let cached = self.snapshotResolutions[sessionId],
@@ -2050,19 +1822,16 @@ enum CostUsageScanner {
                 if self.scanBudget != nil, !cachedResolution.isComplete {
                     self.pendingParentFiles[fileURL.standardizedFileURL.path] = fileURL
                 }
-                self.snapshotResolutions[sessionId] = cachedResolution
-                return cachedResolution
+                return remember(cachedResolution)
             }
             if self.scanBudget != nil {
                 // A parent discovered while parsing a child must use the same persistent,
                 // resumable scan path as ordinary files. Queue it for this refresh instead of
                 // opening it here and bypassing the byte or wall-clock budget.
                 self.pendingParentFiles[fileURL.standardizedFileURL.path] = fileURL
-                let resolution = SnapshotResolution(
+                return remember(SnapshotResolution(
                     dependencyKey: self.dependencyKey(for: sessionId, fileURL: fileURL),
-                    isComplete: false)
-                self.snapshotResolutions[sessionId] = resolution
-                return resolution
+                    isComplete: false))
             }
 
             // Direct resolver construction without a scan budget is retained for focused parser
@@ -2081,12 +1850,7 @@ enum CostUsageScanner {
                     CostUsageScanner.log.warning(
                         "Codex cost usage parent session missing session metadata",
                         metadata: ["sessionId": sessionId, "path": fileURL.path])
-                    let resolution = SnapshotResolution(
-                        dependencyKey: dependencyKeyAfterParse,
-                        isComplete: false)
-                    self.snapshotResolutions[sessionId] = resolution
-                    self.scanBudget?.consume(workBytes: parentMetadata.size)
-                    return resolution
+                    return remember(SnapshotResolution(dependencyKey: dependencyKeyAfterParse, isComplete: false))
                 }
                 if parsedSessionId != sessionId {
                     CostUsageScanner.log.warning(
@@ -2096,12 +1860,7 @@ enum CostUsageScanner {
                             "resolvedSessionId": parsedSessionId,
                             "path": fileURL.path,
                         ])
-                    let resolution = SnapshotResolution(
-                        dependencyKey: dependencyKeyAfterParse,
-                        isComplete: false)
-                    self.snapshotResolutions[sessionId] = resolution
-                    self.scanBudget?.consume(workBytes: parentMetadata.size)
-                    return resolution
+                    return remember(SnapshotResolution(dependencyKey: dependencyKeyAfterParse, isComplete: false))
                 }
                 let resolution = SnapshotResolution(
                     dependencyKey: dependencyKeyAfterParse,
@@ -2112,17 +1871,13 @@ enum CostUsageScanner {
                     forkOrigin: parsed.forkAccountingState,
                     forkOriginDependencyKey: parsed.forkAccountingState != nil
                         ? parsed.forkedFromId.flatMap { self.dependencyKeyUsed(for: $0) } : nil)
-                self.snapshotResolutions[sessionId] = resolution
-                self.scanBudget?.consume(workBytes: parentMetadata.size)
-                return resolution
+                return remember(resolution)
             }
 
             CostUsageScanner.log.warning(
                 "Codex cost usage parent session changed while reading; deferring inherited baseline",
                 metadata: ["sessionId": sessionId, "path": fileURL.path])
-            let resolution = SnapshotResolution(dependencyKey: nil, isComplete: false)
-            self.snapshotResolutions[sessionId] = resolution
-            return resolution
+            return remember(SnapshotResolution(dependencyKey: nil, isComplete: false))
         }
 
         private func cachedSnapshotResolution(
@@ -2231,6 +1986,8 @@ enum CostUsageScanner {
         until: Date,
         now: Date = Date(),
         options: Options = Options(),
+        reportContext: CostUsageReportContext? = nil,
+        buildCodexReport: Bool = true,
         checkCancellation: CancellationCheck?) throws -> CostUsageDailyReport
     {
         let range = CostUsageDayRange(since: since, until: until, calendar: options.calendar)
@@ -2242,27 +1999,22 @@ enum CostUsageScanner {
         case .codex:
             return try self.loadCodexDaily(
                 range: range,
+                buildReport: buildCodexReport,
                 now: now,
                 options: options,
                 checkCancellation: checkCancellation)
-        case .claude:
-            return try self.loadClaudeDaily(
-                provider: .claude,
-                range: range,
-                now: now,
-                options: options,
-                checkCancellation: checkCancellation)
-        case .vertexai:
+        case .claude, .vertexai:
             var filtered = options
-            if filtered.claudeLogProviderFilter == .all {
+            if provider == .vertexai, filtered.claudeLogProviderFilter == .all {
                 filtered.claudeLogProviderFilter = .vertexAIOnly
             }
-            return try self.loadClaudeDaily(
-                provider: .vertexai,
+            return try self.loadClaudeReport(
+                provider: provider,
                 range: range,
                 now: now,
                 options: filtered,
-                checkCancellation: checkCancellation)
+                reportContext: reportContext,
+                checkCancellation: checkCancellation).daily
         default:
             return emptyReport
         }
@@ -2301,6 +2053,14 @@ enum CostUsageScanner {
 
         static func dayKey(from date: Date, calendar: Calendar = .current) -> String {
             CostUsageLocalDay.key(from: date, calendar: calendar)
+        }
+
+        func contains(_ day: String) -> Bool {
+            Self.isInRange(dayKey: day, since: self.sinceKey, until: self.untilKey)
+        }
+
+        func scans(_ day: String) -> Bool {
+            Self.isInRange(dayKey: day, since: self.scanSinceKey, until: self.scanUntilKey)
         }
 
         static func isInRange(dayKey: String, since: String, until: String) -> Bool {
@@ -2347,7 +2107,7 @@ enum CostUsageScanner {
         calendar: Calendar = .current,
         workRecorder: CodexScanWorkRecorder? = nil) -> [URL]
     {
-        workRecorder?.recordCodexListingRootStandardization()
+        workRecorder?.record(\.codexListingRootStandardizations)
         let root = root.standardizedFileURL
         let partitioned = self.listCodexSessionFilesByDatePartition(
             root: root,
@@ -2381,12 +2141,11 @@ enum CostUsageScanner {
                   !excludingPaths.contains(Self.codexPathKey(URL(fileURLWithPath: path, isDirectory: false)))
             else { return nil }
             let hasRelevantDay = usage.days.keys.contains {
-                CostUsageDayRange.isInRange(dayKey: $0, since: range.scanSinceKey, until: range.scanUntilKey)
+                range.scans($0)
             }
             guard hasRelevantDay || usage.hasBufferedCodexForkRetryLines || usage.hasPendingCodexScanWork
-                || !usage.hasCurrentCodexParser
-            else { return nil }
-            guard FileManager.default.fileExists(atPath: path) else { return nil }
+                || !usage.hasCurrentCodexParser,
+                FileManager.default.fileExists(atPath: path) else { return nil }
             let fileURL = URL(fileURLWithPath: path)
             guard Self.isWithinCodexRoots(fileURL: fileURL, roots: roots) else { return nil }
             return fileURL
@@ -2401,8 +2160,8 @@ enum CostUsageScanner {
     {
         var out: [String: URL] = [:]
         for (path, usage) in cache.files {
-            guard !archivedOnly || usage.codexArchived == true else { continue }
-            guard let sessionId = usage.sessionId, !sessionId.isEmpty else { continue }
+            guard !archivedOnly || usage.codexArchived == true, let sessionId = usage.sessionId,
+                  !sessionId.isEmpty else { continue }
             if knownExistingPaths.contains(Self.codexPathKey(URL(fileURLWithPath: path))) {
                 out[sessionId] = URL(fileURLWithPath: path)
                 continue
@@ -2503,7 +2262,7 @@ enum CostUsageScanner {
         range: CostUsageDayRange) -> Bool
     {
         Set((old ?? [:]).keys).union(new.keys).contains { dayKey in
-            CostUsageDayRange.isInRange(dayKey: dayKey, since: range.scanSinceKey, until: range.scanUntilKey)
+            range.scans(dayKey)
                 && old?[dayKey] != new[dayKey]
         }
     }
@@ -2517,7 +2276,7 @@ enum CostUsageScanner {
     {
         var out = Set<String>()
         for dayKey in Set((old ?? [:]).keys).union(new.keys)
-            where CostUsageDayRange.isInRange(dayKey: dayKey, since: range.scanSinceKey, until: range.scanUntilKey)
+            where range.scans(dayKey)
         {
             let oldIDs = Set(old?[dayKey] ?? [])
             let newIDs = Set(new[dayKey] ?? [])
@@ -2539,7 +2298,7 @@ enum CostUsageScanner {
     {
         var out = existing ?? [:]
         for dayKey in Set(out.keys).union(new.keys)
-            where CostUsageDayRange.isInRange(dayKey: dayKey, since: range.scanSinceKey, until: range.scanUntilKey)
+            where range.scans(dayKey)
         {
             out[dayKey] = new[dayKey]
         }
@@ -2576,7 +2335,7 @@ enum CostUsageScanner {
         var out = existing.filter { _, turn in
             guard let day = Self.codexPriorityDayKey(turn, calendar: range.calendar) else { return false }
             return CostUsageDayRange.isInRange(dayKey: day, since: retainedSinceKey, until: retainedUntilKey)
-                && !CostUsageDayRange.isInRange(dayKey: day, since: range.scanSinceKey, until: range.scanUntilKey)
+                && !range.scans(day)
         }
         out.merge(new) { _, replacement in replacement }
         return out
@@ -2590,11 +2349,9 @@ enum CostUsageScanner {
         fileURL: URL,
         indexedBytes: Int64) -> CostUsageCodexTokenIndexAnchor?
     {
-        let indexedBytes = max(0, indexedBytes)
         guard indexedBytes > 0 else { return nil }
         let windowStart = max(0, indexedBytes - 64 * 1024)
         let byteCount = Int(indexedBytes - windowStart)
-        guard byteCount > 0 else { return nil }
 
         do {
             let handle = try FileHandle(forReadingFrom: fileURL)
@@ -2627,39 +2384,26 @@ enum CostUsageScanner {
             indexedBytes: anchor.indexedBytes) == anchor
     }
 
-    private static func listCodexRecentlyModifiedPartitionFiles(
-        root: URL,
-        scanSinceKey: String,
-        modifiedSince: Date,
-        scanBudget: CodexScanBudget,
-        resumeDayKey: String?,
-        calendar: Calendar = .current) -> CodexDatePartitionListing
-    {
-        let lookbackSinceKey = self.dayKey(
-            scanSinceKey,
-            addingDays: -self.codexActiveSessionLookbackDays,
-            calendar: calendar)
-            ?? scanSinceKey
-        let lookbackUntilKey = self.dayKey(scanSinceKey, addingDays: -1, calendar: calendar)
-            ?? lookbackSinceKey
-        let partitioned = self.listCodexSessionFilesByDatePartition(
-            root: root,
-            scanSinceKey: lookbackSinceKey,
-            scanUntilKey: lookbackUntilKey,
-            calendar: calendar,
-            scanBudget: scanBudget,
-            resumeDayKey: resumeDayKey)
-        return CodexDatePartitionListing(
-            files: self.filterRecentlyModified(files: partitioned.files, modifiedSince: modifiedSince),
-            isComplete: partitioned.isComplete,
-            nextDayKey: partitioned.nextDayKey)
+    private static func codexLookbackKeys(_ range: CostUsageDayRange) -> (since: String, until: String) {
+        let since = self.dayKey(
+            range.scanSinceKey, addingDays: -self.codexActiveSessionLookbackDays, calendar: range.calendar)
+            ?? range.scanSinceKey
+        let until = self.dayKey(range.scanSinceKey, addingDays: -1, calendar: range.calendar) ?? since
+        return (since, until)
+    }
+
+    private static func codexPartitionDirectory(root: URL, date: Date, calendar: Calendar) -> URL {
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        return root
+            .appendingPathComponent(String(format: "%04d", components.year ?? 1970), isDirectory: true)
+            .appendingPathComponent(String(format: "%02d", components.month ?? 1), isDirectory: true)
+            .appendingPathComponent(String(format: "%02d", components.day ?? 1), isDirectory: true)
     }
 
     private static func filterRecentlyModified(files: [URL], modifiedSince: Date) -> [URL] {
         files.filter { fileURL in
             let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey])
-            guard values?.isRegularFile == true else { return false }
-            guard let modifiedAt = values?.contentModificationDate else { return false }
+            guard values?.isRegularFile == true, let modifiedAt = values?.contentModificationDate else { return false }
             return modifiedAt >= modifiedSince
         }
     }
@@ -2674,8 +2418,10 @@ enum CostUsageScanner {
         calendar: Calendar = .current) -> String?
     {
         let calendar = CostUsageDayRange.localGregorianCalendar(matching: calendar)
-        guard let date = self.parseDayKey(dayKey, calendar: calendar) else { return nil }
-        guard let shifted = calendar.date(byAdding: .day, value: days, to: date) else { return nil }
+        guard let date = self.parseDayKey(dayKey, calendar: calendar), let shifted = calendar.date(
+            byAdding: .day,
+            value: days,
+            to: date) else { return nil }
         return CostUsageDayRange.dayKey(from: shifted, calendar: calendar)
     }
 
@@ -2695,8 +2441,8 @@ enum CostUsageScanner {
         while let fileURL = enumerator.nextObject() as? URL {
             guard fileURL.pathExtension.lowercased() == "jsonl" else { continue }
             let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey])
-            guard values?.isRegularFile == true else { continue }
-            guard let modifiedAt = values?.contentModificationDate, modifiedAt >= modifiedSince else { continue }
+            guard values?.isRegularFile == true, let modifiedAt = values?.contentModificationDate,
+                  modifiedAt >= modifiedSince else { continue }
             out.append(fileURL)
         }
         return out
@@ -2783,9 +2529,11 @@ enum CostUsageScanner {
             filter: (String) -> Bool,
             workRecorder: CodexScanWorkRecorder?) -> CodexDirectoryPage
         {
+            guard visitLimit > 0 else {
+                return CodexDirectoryPage(files: [], nextOffset: max(0, resumeOffset), visits: 0)
+            }
             self.lock.lock()
             defer { self.lock.unlock() }
-
             let path = directoryURL.path
             let resumeOffset = max(0, resumeOffset)
             if resumeOffset == 0 || (self.cursors[path]?.logicalOffset ?? 0) > resumeOffset {
@@ -2814,7 +2562,7 @@ enum CostUsageScanner {
                 guard name != ".", name != ".." else { continue }
                 cursor.logicalOffset += 1
                 visits += 1
-                workRecorder?.recordCodexDiscoveryVisit()
+                workRecorder?.record(\.codexDiscoveryVisits)
                 guard cursor.logicalOffset > resumeOffset, filter(name) else { continue }
                 files.append(directoryURL.appendingPathComponent(name, isDirectory: false))
             }
@@ -2835,24 +2583,6 @@ enum CostUsageScanner {
     }
 
     private static let codexDirectoryCursorRegistry = CodexDirectoryCursorRegistry()
-
-    private static func listCodexDirectoryPage(
-        directoryURL: URL,
-        resumeOffset: Int64,
-        visitLimit: Int,
-        filter: (String) -> Bool,
-        workRecorder: CodexScanWorkRecorder?) -> CodexDirectoryPage
-    {
-        guard visitLimit > 0 else {
-            return CodexDirectoryPage(files: [], nextOffset: max(0, resumeOffset), visits: 0)
-        }
-        return self.codexDirectoryCursorRegistry.page(
-            directoryURL: directoryURL,
-            resumeOffset: resumeOffset,
-            visitLimit: visitLimit,
-            filter: filter,
-            workRecorder: workRecorder)
-    }
 
     /// Skip calendar dates before the first existing partition; all-history scans must not probe empty centuries.
     private static func firstPartitionDate(root: URL, sinceKey: String, calendar: Calendar) -> Date {
@@ -2901,12 +2631,8 @@ enum CostUsageScanner {
                     nextDirectoryOffset: directoryOffset,
                     visits: totalVisits)
             }
-            let comps = calendar.dateComponents([.year, .month, .day], from: date)
-            let dayDirectory = root
-                .appendingPathComponent(String(format: "%04d", comps.year ?? 1970), isDirectory: true)
-                .appendingPathComponent(String(format: "%02d", comps.month ?? 1), isDirectory: true)
-                .appendingPathComponent(String(format: "%02d", comps.day ?? 1), isDirectory: true)
-            let page = Self.listCodexDirectoryPage(
+            let dayDirectory = Self.codexPartitionDirectory(root: root, date: date, calendar: calendar)
+            let page = Self.codexDirectoryCursorRegistry.page(
                 directoryURL: dayDirectory,
                 resumeOffset: directoryOffset,
                 visitLimit: remainingVisits,
@@ -2957,29 +2683,13 @@ enum CostUsageScanner {
         }
 
         while date <= untilDate {
-            let admittedWork: Int64
-            if let scanBudget {
-                switch scanBudget.admit(workBytes: 1) {
-                case let .allow(allowance): admittedWork = allowance
-                case .deferBudget:
-                    return CodexDatePartitionListing(
-                        files: out,
-                        isComplete: false,
-                        nextDayKey: CostUsageDayRange.dayKey(from: date, calendar: calendar))
-                }
-            } else {
-                admittedWork = 0
+            if let scanBudget, case .deferBudget = scanBudget.admit(workBytes: 1) {
+                return CodexDatePartitionListing(
+                    files: out,
+                    isComplete: false,
+                    nextDayKey: CostUsageDayRange.dayKey(from: date, calendar: calendar))
             }
-
-            let comps = calendar.dateComponents([.year, .month, .day], from: date)
-            let y = String(format: "%04d", comps.year ?? 1970)
-            let m = String(format: "%02d", comps.month ?? 1)
-            let d = String(format: "%02d", comps.day ?? 1)
-
-            let dayDir = root.appendingPathComponent(y, isDirectory: true)
-                .appendingPathComponent(m, isDirectory: true)
-                .appendingPathComponent(d, isDirectory: true)
-
+            let dayDir = Self.codexPartitionDirectory(root: root, date: date, calendar: calendar)
             if let items = try? FileManager.default.contentsOfDirectory(
                 at: dayDir,
                 includingPropertiesForKeys: [.isRegularFileKey],
@@ -2989,7 +2699,7 @@ enum CostUsageScanner {
                     out.append(item)
                 }
             }
-            scanBudget?.complete(admittedWorkBytes: admittedWork, actualWorkBytes: admittedWork)
+            scanBudget?.consume(workBytes: 1)
 
             date = calendar.date(byAdding: .day, value: 1, to: date) ?? untilDate.addingTimeInterval(1)
         }
@@ -3030,24 +2740,194 @@ enum CostUsageScanner {
             && state.pendingFilePaths.isEmpty
     }
 
-    // swiftlint:disable:next function_parameter_count
+    private struct CodexPageDiscovery {
+        let range: CostUsageDayRange
+        let preferNewest: Bool
+        let excludedPendingPathKeys: Set<String>
+        let workRecorder: CodexScanWorkRecorder?
+        let listingMetadata: CodexListingMetadataReader
+
+        func hasTail(_ url: URL, usage: CostUsageFileUsage) -> Bool {
+            guard usage.codexArchived != true, !usage.hasPendingCodexForkRetry else { return false }
+            let metadata = self.listingMetadata(url)
+            return usage.codexScanFileId == metadata.fileId &&
+                CostUsageScanner.codexLogicalTargetHasUnconsumedTail(metadata: metadata, cached: usage)
+        }
+
+        func candidates(_ files: [URL]) -> [URL] {
+            files.compactMap { file in
+                let url = URL(fileURLWithPath: CostUsageScanner.codexResolvedPath(file))
+                return self.excludedPendingPathKeys.contains(CostUsageScanner.codexPathKey(url)) ? nil : url
+            }
+        }
+
+        func enqueue(_ files: [URL], state: inout CostUsageCodexActiveLookbackState) {
+            guard !files.isEmpty else { return }
+            let ordered = self.preferNewest
+                ? CostUsageScanner.sortedCodexSessionFilesNewestFirst(files, metadata: self.listingMetadata) : files
+            CostUsageScanner.appendCodexActiveLookbackPaths(ordered, state: &state)
+        }
+    }
+
+    private static let codexLiveDirectoryCursors = CodexDirectoryCursorRegistry()
+
+    /// The main cursor can spend hours in older partitions. Check only directory mtimes for
+    /// earlier visible days, and always revisit today and yesterday across midnight.
+    private static func refreshCodexLiveDays(
+        state: inout CostUsageCodexActiveLookbackState,
+        cache: CostUsageCache,
+        discovery: CodexPageDiscovery,
+        listed: [URL]?,
+        shouldStop: () throws -> Bool) throws -> [String: Int]
+    {
+        let range = discovery.range
+        let calendar = range.calendar
+        guard let today = Self.parseDayKey(range.untilKey, calendar: calendar),
+              let yesterday = calendar.date(byAdding: .day, value: -1, to: today) else { return [:] }
+        var directories: [String: Int] = [:]
+        var cursor = state.liveDiscovery ?? CostUsageCodexLiveDiscovery()
+        let waiting = Set(cursor.directories.map(\.path))
+        let since = Self.parseDayKey(range.sinceKey, calendar: calendar)
+        // A later pass must check each waiting folder against its original scan timestamp.
+        for path in state.rootPaths {
+            let root = URL(fileURLWithPath: path, isDirectory: true)
+            let first = if let since, since.timeIntervalSince1970 >= 0 {
+                since
+            } else {
+                Self.firstPartitionDate(root: root, sinceKey: range.sinceKey, calendar: calendar)
+            }
+            var date = today
+            var age = 0
+            while date >= min(first, yesterday) {
+                let directory = Self.codexPartitionDirectory(root: root, date: date, calendar: calendar)
+                let key = directory.path
+                directories[key] = age
+                if listed == nil, !waiting.contains(key) {
+                    cursor.directories.append(.init(path: key, modifiedSince: cache.lastScanUnixMs))
+                }
+                guard let prior = calendar.date(byAdding: .day, value: -1, to: date) else { break }
+                date = prior
+                age += 1
+            }
+        }
+        if try shouldStop() {
+            state.liveDiscovery = cursor
+            return [:]
+        }
+        var queued = Set(state.pendingFilePaths)
+        func enqueue(_ url: URL, age: Int) {
+            guard !queued.contains(url.path) else { return }
+            // A session may append again just after its turn in the rotating metadata scan.
+            if let usage = cache.files[url.path], age >= 2 || !discovery.hasTail(url, usage: usage) { return }
+            let file = Self.codexResolvedPath(url)
+            guard file == url.path || cache.files[file] == nil,
+                  state.rootPaths.contains(where: { file.hasPrefix($0 + "/") }),
+                  queued.insert(file).inserted else { return }
+            state.pendingFilePaths.append(file)
+        }
+        if let listed {
+            for file in listed {
+                if let age = Self.codexLiveAge(file.path, directories: directories) {
+                    enqueue(file, age: age)
+                }
+            }
+            state.liveDiscovery = nil
+            return directories
+        }
+
+        // Resume the entire round, including other roots, before revisiting a busy day.
+        var remaining = cursor.directories[...]
+        while let folder = remaining.first {
+            if try shouldStop() { break }
+            let directory = URL(fileURLWithPath: folder.path, isDirectory: true)
+            if let age = directories[folder.path], age < 2 || cursor.offset > 0 ||
+                Self.codexFileMetadata(fileURL: directory).mtimeUnixMs >= folder.modifiedSince
+            {
+                let page = Self.codexLiveDirectoryCursors.page(
+                    directoryURL: directory,
+                    resumeOffset: cursor.offset,
+                    visitLimit: 64,
+                    filter: { !$0.hasPrefix(".") && $0.lowercased().hasSuffix(".jsonl") },
+                    workRecorder: discovery.workRecorder)
+                for url in page.files {
+                    enqueue(url, age: age)
+                }
+                if let offset = page.nextOffset {
+                    cursor.offset = offset
+                    continue
+                }
+            }
+            cursor.offset = 0
+            remaining = remaining.dropFirst()
+        }
+        cursor.directories = Array(remaining)
+        state.liveDiscovery = remaining.isEmpty ? nil : cursor
+        return directories
+    }
+
+    private static func codexLiveAge(_ path: String, directories: [String: Int]) -> Int? {
+        guard let slash = path.lastIndex(of: "/") else { return nil }
+        return directories[String(path[..<slash])]
+    }
+
+    private static func promoteCodexLiveFiles(
+        _ appends: [String],
+        directories: [String: Int],
+        state: inout CostUsageCodexActiveLookbackState) -> [Int]
+    {
+        guard !appends.isEmpty || !directories.isEmpty else { return [] }
+        if !appends.isEmpty {
+            let queued = Set(state.pendingFilePaths)
+            state.pendingFilePaths.append(contentsOf: appends.filter { !queued.contains($0) })
+        }
+
+        // Keep FIFO within each queue so that new arrivals cannot displace waiting files.
+        let tails = Set(appends)
+        var visible: [(path: String, age: Int)] = []
+        var history: [String] = []
+        for path in state.pendingFilePaths {
+            if let age = Self.codexLiveAge(path, directories: directories) {
+                visible.append((path, age))
+            } else if tails.contains(path) {
+                visible.append((path, 0))
+            } else {
+                history.append(path)
+            }
+        }
+        guard let newest = visible.map(\.age).min() else { return [] }
+        let recent = visible.compactMap { $0.age == newest ? $0.path : nil }
+        let older = visible.compactMap { $0.age == newest ? nil : $0.path }
+        let limit = Self.codexCatchUpScanCandidateLimit / (history.isEmpty ? 1 : 2)
+        let first = min(recent.count, limit - min(older.count, limit / 4))
+        let second = min(older.count, limit - first)
+        var ordered = Array(recent.prefix(first))
+        ordered.append(contentsOf: older.prefix(second))
+        ordered.append(contentsOf: history)
+        ordered.append(contentsOf: recent.dropFirst(first))
+        ordered.append(contentsOf: older.dropFirst(second))
+        state.pendingFilePaths = ordered
+
+        // Only split the budget where another group is actually waiting.
+        var boundaries: [Int] = []
+        if second > 0 { boundaries.append(first) }
+        if !history.isEmpty { boundaries.append(first + second) }
+        return boundaries
+    }
+
     private static func advanceCodexCurrentWindow(
         root: URL,
-        range: CostUsageDayRange,
-        preferNewest: Bool,
+        discovery: CodexPageDiscovery,
         remainingDiscoveryVisits: inout Int,
-        excludedPendingPathKeys: Set<String>,
-        workRecorder: CodexScanWorkRecorder?,
-        listingMetadata: CodexListingMetadataReader,
         state: inout CostUsageCodexActiveLookbackState)
     {
+        let range = discovery.range
         let rootPath = Self.codexResolvedPath(root)
         state.currentWindowNextDayKeyByRoot = state.currentWindowNextDayKeyByRoot ?? [:]
         state.currentWindowDirectoryOffsetByRoot = state.currentWindowDirectoryOffsetByRoot ?? [:]
         state.currentWindowFlatDirectoryOffsetByRoot = state.currentWindowFlatDirectoryOffsetByRoot ?? [:]
         var completedPartitionRoots = Set(state.completedCurrentWindowRootPaths ?? [])
         var completedFlatRoots = Set(state.completedCurrentWindowFlatRootPaths ?? [])
-        var discoveredFilePaths: [String] = []
+        var discoveredFiles: [URL] = []
 
         if !completedPartitionRoots.contains(rootPath), remainingDiscoveryVisits > 0 {
             let page = Self.listCodexSessionFilesByDatePartitionPage(
@@ -3057,16 +2937,11 @@ enum CostUsageScanner {
                 resumeDayKey: state.currentWindowNextDayKeyByRoot?[rootPath],
                 resumeDirectoryOffset: state.currentWindowDirectoryOffsetByRoot?[rootPath] ?? 0,
                 visitLimit: remainingDiscoveryVisits,
-                preferNewest: preferNewest,
+                preferNewest: discovery.preferNewest,
                 calendar: range.calendar,
-                workRecorder: workRecorder)
+                workRecorder: discovery.workRecorder)
             remainingDiscoveryVisits -= page.visits
-            discoveredFilePaths.append(contentsOf: page.files.compactMap { fileURL in
-                let path = Self.codexResolvedPath(fileURL)
-                return excludedPendingPathKeys.contains(Self.codexPathKey(URL(fileURLWithPath: path)))
-                    ? nil
-                    : path
-            })
+            discoveredFiles.append(contentsOf: discovery.candidates(page.files))
             if page.isComplete {
                 completedPartitionRoots.insert(rootPath)
                 state.currentWindowNextDayKeyByRoot?.removeValue(forKey: rootPath)
@@ -3081,26 +2956,18 @@ enum CostUsageScanner {
            !completedFlatRoots.contains(rootPath),
            remainingDiscoveryVisits > 0
         {
-            let page = Self.listCodexDirectoryPage(
+            let page = Self.codexDirectoryCursorRegistry.page(
                 directoryURL: root,
                 resumeOffset: state.currentWindowFlatDirectoryOffsetByRoot?[rootPath] ?? 0,
                 visitLimit: remainingDiscoveryVisits,
                 filter: { name in
                     guard name.lowercased().hasSuffix(".jsonl") else { return false }
                     guard let dayKey = Self.dayKeyFromFilename(name) else { return true }
-                    return CostUsageDayRange.isInRange(
-                        dayKey: dayKey,
-                        since: range.scanSinceKey,
-                        until: range.scanUntilKey)
+                    return range.scans(dayKey)
                 },
-                workRecorder: workRecorder)
+                workRecorder: discovery.workRecorder)
             remainingDiscoveryVisits -= page.visits
-            discoveredFilePaths.append(contentsOf: page.files.compactMap { fileURL in
-                let path = Self.codexResolvedPath(fileURL)
-                return excludedPendingPathKeys.contains(Self.codexPathKey(URL(fileURLWithPath: path)))
-                    ? nil
-                    : path
-            })
+            discoveredFiles.append(contentsOf: discovery.candidates(page.files))
             if let nextOffset = page.nextOffset {
                 state.currentWindowFlatDirectoryOffsetByRoot?[rootPath] = nextOffset
             } else {
@@ -3109,13 +2976,7 @@ enum CostUsageScanner {
             }
         }
 
-        if !discoveredFilePaths.isEmpty {
-            let discoveredFiles = discoveredFilePaths.map { URL(fileURLWithPath: $0) }
-            Self.appendCodexActiveLookbackPaths(
-                preferNewest ? Self
-                    .sortedCodexSessionFilesNewestFirst(discoveredFiles, metadata: listingMetadata) : discoveredFiles,
-                state: &state)
-        }
+        discovery.enqueue(discoveredFiles, state: &state)
         state.completedCurrentWindowRootPaths = completedPartitionRoots.sorted()
         state.completedCurrentWindowFlatRootPaths = completedFlatRoots.sorted()
     }
@@ -3130,14 +2991,16 @@ enum CostUsageScanner {
         let rootPath = Self.codexResolvedPath(root)
         var completedRootPaths = Set(state.completedRootPaths)
         if !completedRootPaths.contains(rootPath) {
-            let listing = Self.listCodexRecentlyModifiedPartitionFiles(
+            let keys = Self.codexLookbackKeys(range)
+            let listing = Self.listCodexSessionFilesByDatePartition(
                 root: root,
-                scanSinceKey: range.scanSinceKey,
-                modifiedSince: modifiedSince,
+                scanSinceKey: keys.since,
+                scanUntilKey: keys.until,
+                calendar: range.calendar,
                 scanBudget: scanBudget,
-                resumeDayKey: state.nextDayKeyByRoot[rootPath],
-                calendar: range.calendar)
-            Self.appendCodexActiveLookbackPaths(listing.files, state: &state)
+                resumeDayKey: state.nextDayKeyByRoot[rootPath])
+            let recent = Self.filterRecentlyModified(files: listing.files, modifiedSince: modifiedSince)
+            Self.appendCodexActiveLookbackPaths(recent, state: &state)
             if listing.isComplete {
                 completedRootPaths.insert(rootPath)
                 state.nextDayKeyByRoot.removeValue(forKey: rootPath)
@@ -3159,56 +3022,32 @@ enum CostUsageScanner {
         state.legacyRecursivePendingRootPaths = legacyPendingRoots.sorted()
     }
 
-    // swiftlint:disable:next function_parameter_count
     private static func advanceCodexActiveLookbackPage(
         root: URL,
-        range: CostUsageDayRange,
+        discovery: CodexPageDiscovery,
         modifiedSince: Date,
-        preferNewest: Bool,
         remainingDiscoveryVisits: inout Int,
-        excludedPendingPathKeys: Set<String>,
-        workRecorder: CodexScanWorkRecorder?,
-        listingMetadata: CodexListingMetadataReader,
         state: inout CostUsageCodexActiveLookbackState)
     {
+        let range = discovery.range
         let rootPath = Self.codexResolvedPath(root)
         var completedRootPaths = Set(state.completedRootPaths)
         guard !completedRootPaths.contains(rootPath), remainingDiscoveryVisits > 0 else { return }
         state.nextDirectoryOffsetByRoot = state.nextDirectoryOffsetByRoot ?? [:]
-        let lookbackSinceKey = Self.dayKey(
-            range.scanSinceKey,
-            addingDays: -Self.codexActiveSessionLookbackDays,
-            calendar: range.calendar) ?? range.scanSinceKey
-        let lookbackUntilKey = Self.dayKey(
-            range.scanSinceKey,
-            addingDays: -1,
-            calendar: range.calendar) ?? lookbackSinceKey
+        let keys = Self.codexLookbackKeys(range)
         let page = Self.listCodexSessionFilesByDatePartitionPage(
             root: root,
-            scanSinceKey: lookbackSinceKey,
-            scanUntilKey: lookbackUntilKey,
+            scanSinceKey: keys.since,
+            scanUntilKey: keys.until,
             resumeDayKey: state.nextDayKeyByRoot[rootPath],
             resumeDirectoryOffset: state.nextDirectoryOffsetByRoot?[rootPath] ?? 0,
             visitLimit: remainingDiscoveryVisits,
-            preferNewest: preferNewest,
+            preferNewest: discovery.preferNewest,
             calendar: range.calendar,
-            workRecorder: workRecorder)
+            workRecorder: discovery.workRecorder)
         remainingDiscoveryVisits -= page.visits
-        let discoveredFilePaths = Self.filterRecentlyModified(
-            files: page.files,
-            modifiedSince: modifiedSince).compactMap { fileURL in
-            let path = Self.codexResolvedPath(fileURL)
-            return excludedPendingPathKeys.contains(Self.codexPathKey(URL(fileURLWithPath: path)))
-                ? nil
-                : path
-        }
-        if !discoveredFilePaths.isEmpty {
-            let discoveredFiles = discoveredFilePaths.map { URL(fileURLWithPath: $0) }
-            Self.appendCodexActiveLookbackPaths(
-                preferNewest ? Self
-                    .sortedCodexSessionFilesNewestFirst(discoveredFiles, metadata: listingMetadata) : discoveredFiles,
-                state: &state)
-        }
+        let recent = Self.filterRecentlyModified(files: page.files, modifiedSince: modifiedSince)
+        discovery.enqueue(discovery.candidates(recent), state: &state)
         if page.isComplete {
             completedRootPaths.insert(rootPath)
             state.nextDayKeyByRoot.removeValue(forKey: rootPath)
@@ -3242,47 +3081,6 @@ enum CostUsageScanner {
             guard queuedPaths.insert(resolvedPath).inserted else { continue }
             state.pendingFilePaths.append(resolvedPath)
         }
-    }
-
-    private struct CodexActiveLookbackQueueUpdateContext {
-        let seedFiles: [URL]
-        let migrationSeedPathKeys: [String]?
-        let discoveredFiles: [URL]
-        let previousDiscovery: CostUsageCodexSessionDiscovery?
-        let shouldBoundCatchUp: Bool
-        let shouldSeedBoundedQueue: Bool
-        let preferNewest: Bool
-        let listingMetadata: CodexListingMetadataReader
-    }
-
-    private static func seedOrExtendCodexActiveLookbackQueue(
-        context: CodexActiveLookbackQueueUpdateContext,
-        state: inout CostUsageCodexActiveLookbackState)
-    {
-        guard context.shouldBoundCatchUp else { return }
-        if context.shouldSeedBoundedQueue {
-            if let migrationSeedPathKeys = context.migrationSeedPathKeys {
-                self.reseedCodexActiveLookbackPathKeys(migrationSeedPathKeys, state: &state)
-            } else {
-                self.appendCodexActiveLookbackPaths(
-                    context.preferNewest ? self.sortedCodexSessionFilesNewestFirst(
-                        context.seedFiles,
-                        metadata: context.listingMetadata) : context
-                        .seedFiles,
-                    normalizeExisting: true,
-                    state: &state)
-            }
-            return
-        }
-        guard let previousDiscovery = context.previousDiscovery else { return }
-        let previousPaths = Set(previousDiscovery.fileStamps.keys.map {
-            Self.codexResolvedPath(URL(fileURLWithPath: $0, isDirectory: false))
-        })
-        let newFiles = context.discoveredFiles.filter { !previousPaths.contains(Self.codexResolvedPath($0)) }
-        Self.appendCodexActiveLookbackPaths(
-            context.preferNewest ? self
-                .sortedCodexSessionFilesNewestFirst(newFiles, metadata: context.listingMetadata) : newFiles,
-            state: &state)
     }
 
     /// Keep waiting paths ahead of revisits when changing pricing or priority metadata reseeds the inventory.
@@ -3356,59 +3154,6 @@ enum CostUsageScanner {
         return normalizedPrefix.count
     }
 
-    private struct CodexRefreshCandidateSelectionContext {
-        let fileURLsByPathKey: [String: URL]
-        let shouldBoundCatchUp: Bool
-        let boundedQueuePathCount: Int
-        let preferNewest: Bool
-        let listingMetadata: CodexListingMetadataReader
-        let workRecorder: CodexScanWorkRecorder?
-    }
-
-    private struct CodexRefreshCandidateSelection {
-        let files: [URL]
-        let exhaustedVisitBudget: Bool
-    }
-
-    private static func codexFilesScheduledForRefresh(
-        _ files: [URL],
-        activeLookbackState: inout CostUsageCodexActiveLookbackState,
-        context: CodexRefreshCandidateSelectionContext) -> CodexRefreshCandidateSelection
-    {
-        guard context.shouldBoundCatchUp else {
-            return CodexRefreshCandidateSelection(
-                files: context.preferNewest ? self.sortedCodexSessionFilesNewestFirst(
-                    files,
-                    metadata: context.listingMetadata) : files,
-                exhaustedVisitBudget: false)
-        }
-
-        let candidateLimit = Self.codexCatchUpScanCandidateLimit
-        var candidates: [URL] = []
-        candidates.reserveCapacity(candidateLimit)
-        var selectionVisits = 0
-
-        func appendPendingCandidate(path: String) {
-            guard selectionVisits < candidateLimit else { return }
-            selectionVisits += 1
-            context.workRecorder?.recordCodexCandidateSelectionVisit()
-            let pendingURL = URL(fileURLWithPath: path)
-            let pathKey = Self.codexPathKey(pendingURL)
-            candidates.append(context.fileURLsByPathKey[pathKey] ?? pendingURL)
-        }
-
-        let pendingPaths = activeLookbackState.pendingFilePaths.prefix(context.boundedQueuePathCount)
-        for path in pendingPaths {
-            appendPendingCandidate(path: path)
-            if selectionVisits == candidateLimit {
-                break
-            }
-        }
-        return CodexRefreshCandidateSelection(
-            files: candidates,
-            exhaustedVisitBudget: activeLookbackState.pendingFilePaths.count > candidates.count)
-    }
-
     // swiftlint:disable:next function_parameter_count
     private static func finalizedCodexActiveLookbackState(
         _ state: CostUsageCodexActiveLookbackState,
@@ -3420,7 +3165,7 @@ enum CostUsageScanner {
         workRecorder: CodexScanWorkRecorder?) -> CostUsageCodexActiveLookbackState?
     {
         var state = state
-        workRecorder?.recordActiveLookbackFinalization(completionCandidates: completedFilePaths.count)
+        workRecorder?.record(\.activeLookbackCompletionCandidates, count: completedFilePaths.count)
         let prefixCount = min(completionCandidateCount, state.pendingFilePaths.count)
         let retainedPrefix = state.pendingFilePaths.prefix(prefixCount).filter { path in
             completedFilePaths.contains(path)
@@ -3464,24 +3209,29 @@ enum CostUsageScanner {
             guard let usage = cache.files[fileURL.path],
                   Self.completedCodexLogicalTargetSize(metadata: metadata, usage: usage) != nil
             else { return nil }
+            // A deferred append still owns its turn even when its old target was complete.
+            if !processedPaths.contains(fileURL.path),
+               Self.codexLogicalTargetHasUnconsumedTail(metadata: metadata, cached: usage) { return nil }
             return resolvedPath
         })
     }
 
     private static func listCodexSessionFilesFlat(root: URL, scanSinceKey: String, scanUntilKey: String) -> [URL] {
-        guard FileManager.default.fileExists(atPath: root.path) else { return [] }
-        guard let items = try? FileManager.default.contentsOfDirectory(
-            at: root.resolvingSymlinksInPath(),
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles, .skipsPackageDescendants])
+        guard FileManager.default.fileExists(atPath: root.path),
+              let items = try? FileManager.default.contentsOfDirectory(
+                  at: root.resolvingSymlinksInPath(),
+                  includingPropertiesForKeys: [.isRegularFileKey],
+                  options: [.skipsHiddenFiles, .skipsPackageDescendants])
         else { return [] }
 
         var out: [URL] = []
         for item in items where item.pathExtension.lowercased() == "jsonl" {
-            if let dayKey = Self.dayKeyFromFilename(item.lastPathComponent) {
-                if !CostUsageDayRange.isInRange(dayKey: dayKey, since: scanSinceKey, until: scanUntilKey) {
-                    continue
-                }
+            if let dayKey = Self.dayKeyFromFilename(item.lastPathComponent), !CostUsageDayRange.isInRange(
+                dayKey: dayKey,
+                since: scanSinceKey,
+                until: scanUntilKey)
+            {
+                continue
             }
             out.append(item)
         }
@@ -3522,8 +3272,9 @@ enum CostUsageScanner {
     private static func dayKeyFromFilename(_ filename: String) -> String? {
         guard let regex = self.codexFilenameDateRegex else { return nil }
         let range = NSRange(filename.startIndex..<filename.endIndex, in: filename)
-        guard let match = regex.firstMatch(in: filename, range: range) else { return nil }
-        guard let matchRange = Range(match.range(at: 1), in: filename) else { return nil }
+        guard let match = regex.firstMatch(in: filename, range: range), let matchRange = Range(
+            match.range(at: 1),
+            in: filename) else { return nil }
         return String(filename[matchRange])
     }
 
@@ -3662,16 +3413,12 @@ enum CostUsageScanner {
         infoModel: String?,
         infoModelName: String?) -> String?
     {
-        var sawCandidate = false
-        for candidate in [payloadModel, payloadModelName, infoModel, infoModelName] {
-            guard let candidate else { continue }
-            sawCandidate = true
-            if let model = self.codexModelEvidence(candidate) {
-                return model
-            }
+        let candidates = [payloadModel, payloadModelName, infoModel, infoModelName]
+        // Missing fields preserve context, while blank fields explicitly clear it.
+        for candidate in candidates {
+            if let model = self.codexModelEvidence(candidate) { return model }
         }
-        // nil means the context omitted every model field; an empty value explicitly clears stale context.
-        return sawCandidate ? "" : nil
+        return candidates.contains { $0 != nil } ? "" : nil
     }
 
     private static func codexForkParentId(from payload: [String: Any]?) -> String? {
@@ -4039,13 +3786,6 @@ enum CostUsageScanner {
         return Int(number.stringValue)
     }
 
-    static func parseCodexSessionIdentifier(
-        fileURL: URL,
-        checkCancellation: CancellationCheck? = nil) throws -> String?
-    {
-        try self.parseCodexSessionMetadata(fileURL: fileURL, checkCancellation: checkCancellation)?.sessionId
-    }
-
     static let codexSessionMetadataMaxLineBytes = 256 * 1024
 
     static func codexSessionMetadata(from obj: [String: Any]) -> CodexSessionMetadata? {
@@ -4178,15 +3918,6 @@ enum CostUsageScanner {
         return nil
     }
 
-    static func codexFileIsSubagentThread(
-        fileURL: URL,
-        checkCancellation: CancellationCheck? = nil) throws -> Bool
-    {
-        try self.parseCodexSessionMetadata(
-            fileURL: fileURL,
-            checkCancellation: checkCancellation)?.isSubagentThread == true
-    }
-
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     static func parseCodexFileCancellable(
         fileURL: URL,
@@ -4229,7 +3960,6 @@ enum CostUsageScanner {
         // needs an ordinal pin. Outside replay, ordinary requests keep the usual ownership rules.
         var pinnedSubagentRow: Bool?
         var currentModel = initialModel
-        var previousTotals = initialTotals
         var sessionId = initialForkAccountingState?.metadata.sessionId ?? initialSessionID
         var forkedFromId = initialForkAccountingState?.metadata.forkedFromId
         var historyBaseThreadId = initialForkAccountingState?.metadata.historyBaseThreadId
@@ -4256,12 +3986,13 @@ enum CostUsageScanner {
         var hasUnresolvedForkBaseline = false
         var currentTurnID = initialCodexTurnID
         var codexUsageRowIndex = initialCodexUsageRowIndex
-        var rawTotalsBaseline = initialRawTotalsBaseline ?? initialTotals
-        var sawDivergentTotals = initialHasDivergentTotals
-        var tracker = CodexTotalsTracker(
-            watermark: initialRawTotalsWatermark ?? initialRawTotalsBaseline ?? initialTotals,
+        var accumulator = CodexSnapshotAccumulator(state: .init(
+            countedTotals: initialTotals,
+            rawTotalsBaseline: initialRawTotalsBaseline ?? initialTotals,
+            sawDivergentTotals: initialHasDivergentTotals,
+            rawTotalsWatermark: initialRawTotalsWatermark ?? initialRawTotalsBaseline ?? initialTotals,
             seenRawTotals: initialSeenRawTotals,
-            sawInterleavedTotals: initialHasInterleavedTotals)
+            sawInterleavedTotals: initialHasInterleavedTotals))
         var deferredError: Error?
 
         var days: [String: [String: [Int]]] = [:]
@@ -4364,13 +4095,17 @@ enum CostUsageScanner {
             return (snapshot, adjacent, near, owningResponseID)
         }
 
+        func ownsRequest(thread: String, session: String?) -> Bool {
+            !suppressUnownedCopiedPrefix && thread == sessionId
+                && (session == nil || session == (requestLedger.sessionID ?? sessionId))
+        }
+
         func handleRequestLedger(
             _ record: CodexRequestUsageRecord,
             endOffset: Int64?,
             deferredMirror: CodexNearMirror?) -> CodexNearMirror?
         {
-            guard !suppressUnownedCopiedPrefix, record.threadID == sessionId,
-                  record.sessionID == nil || record.sessionID == (requestLedger.sessionID ?? sessionId),
+            guard ownsRequest(thread: record.threadID, session: record.sessionID),
                   let day = Self.dayKeyFromTimestamp(record.timestamp, calendar: range.calendar)
                   ?? Self.dayKeyFromParsedISO(record.timestamp, calendar: range.calendar)
             else { return nil }
@@ -4484,10 +4219,7 @@ enum CostUsageScanner {
             // Borrowed pending evidence must not become a replay record's own persisted evidence.
             guard !isReplay else { return deferredMirror }
             if let turnID {
-                if requestLedger.turnPerformance == nil { requestLedger.turnPerformance = [:] }
-                var performance = requestLedger.turnPerformance?[turnID] ?? CodexTurnPerformanceState()
-                performance.reportedOutputTokens = record.turnTotal?.output
-                requestLedger.turnPerformance?[turnID] = performance
+                requestLedger.updatePerformance(turnID) { $0.reportedOutputTokens = record.turnTotal?.output }
             }
             requestLedger.countedUsage = Self.codexAddTotals(base, usage)
             appendUsage(
@@ -4505,8 +4237,8 @@ enum CostUsageScanner {
             return near
         }
 
-        /// An older parser saved this mirrored token_count observation as its own row. Keep its key on the
-        /// ledger row that owns the request so a parser upgrade can recover that row's saved pricing.
+        // An older parser saved this mirrored token_count observation as its own row. Keep its key on the
+        // ledger row that owns the request so a parser upgrade can recover that row's saved pricing.
         func rememberMirroredLegacyPricingKey(
             responseID: String,
             legacyRow: CodexUsageRow,
@@ -4516,23 +4248,22 @@ enum CostUsageScanner {
             guard let ledger = rows.last(where: { $0.responseID == responseID })
                 ?? retainedRows.values.first(where: { $0.responseID == responseID }),
                 let ledgerIndex = ledger.eventIndex, ledger.model == legacyRow.model,
-                let legacyKey = CodexSourcePricingKey(legacyRow)
-            else { return }
-            guard mirror.owningResponseID == responseID
+                let legacyKey = CodexSourcePricingKey(legacyRow),
+                mirror.owningResponseID == responseID
                 || ledger.requestMirrorKeys?.contains(mirror.snapshot) == true else { return }
             ledgerLegacyPricingKeys[ledgerIndex] = legacyKey
         }
 
         func add(dayKey: String, model: String, input: Int, cached: Int, output: Int) {
-            guard CostUsageDayRange.isInRange(dayKey: dayKey, since: range.scanSinceKey, until: range.scanUntilKey)
+            guard range.scans(dayKey)
             else { return }
             let normModel = CostUsagePricing.normalizeCodexModel(model)
 
             var dayModels = days[dayKey] ?? [:]
             var packed = dayModels[normModel] ?? [0, 0, 0]
-            packed[0] = (packed[safe: 0] ?? 0) + input
-            packed[1] = (packed[safe: 1] ?? 0) + cached
-            packed[2] = (packed[safe: 2] ?? 0) + output
+            packed[0] += input
+            packed[1] += cached
+            packed[2] += output
             dayModels[normModel] = packed
             days[dayKey] = dayModels
         }
@@ -4553,7 +4284,7 @@ enum CostUsageScanner {
             codexUsageRowIndex += 1
             let normalizedModel = CostUsagePricing.normalizeCodexModel(model)
             add(dayKey: day, model: normalizedModel, input: usage.input, cached: usage.cached, output: usage.output)
-            guard CostUsageDayRange.isInRange(dayKey: day, since: range.scanSinceKey, until: range.scanUntilKey)
+            guard range.scans(day)
             else { return index }
             // A typed mirror changes request identity, not the matching row's saved billing evidence.
             let pricing = retainedPricing.flatMap { $0.model == normalizedModel ? $0 : nil }
@@ -4597,10 +4328,10 @@ enum CostUsageScanner {
             return Int64((date.timeIntervalSince1970 * 1000).rounded())
         }
 
-        /// Counts one-shot codex exec / headless rollout rows whose usage object is not wrapped in the
-        /// interactive event_msg/token_count envelope. Tokscale parity: accept OpenAI and completion-style
-        /// aliases, keep cached input as a subset of input, and fall back to the last accepted timestamp
-        /// so timestamp-less responses remain attributable to the active day.
+        // Counts one-shot codex exec / headless rollout rows whose usage object is not wrapped in the
+        // interactive event_msg/token_count envelope. Tokscale parity: accept OpenAI and completion-style
+        // aliases, keep cached input as a subset of input, and fall back to the last accepted timestamp
+        // so timestamp-less responses remain attributable to the active day.
         func handleBareUsage(
             totals: CostUsageCodexTotals,
             modelEvidence: String?,
@@ -4650,8 +4381,7 @@ enum CostUsageScanner {
         }
 
         func resolveForkBaseline(parentSessionId: String, forkedAt: String) throws {
-            guard !forkBaselineResolved else { return }
-            guard let inheritedTotalsResolver else { return }
+            guard !forkBaselineResolved, let inheritedTotalsResolver else { return }
             forkBaselineResolved = true
             switch try inheritedTotalsResolver(parentSessionId, forkedAt) {
             case let .resolved(totals):
@@ -4680,25 +4410,22 @@ enum CostUsageScanner {
                 forkedAt: forkTimestamp ?? "")
         }
 
-        /// Codex Desktop paginated rollouts keep the original `forked_from_id` while continuing the
-        /// same cumulative counter in a new file. The ancestor snapshot is then far below the first
-        /// `total - last` gap (the previous page's last total), and totals-only fork accounting bills
-        /// the whole thread to the new page. Raise the inherited baseline to that local proof only
-        /// when `history_base.thread_id` is not the fork parent already subtracted by #1164.
+        // Codex Desktop paginated rollouts keep the original `forked_from_id` while continuing the
+        // same cumulative counter in a new file. The ancestor snapshot is then far below the first
+        // `total - last` gap (the previous page's last total), and totals-only fork accounting bills
+        // the whole thread to the new page. Raise the inherited baseline to that local proof only
+        // when `history_base.thread_id` is not the fork parent already subtracted by #1164.
         func raiseInheritedBaselineIfContinuedCounter(
             total: CostUsageCodexTotals,
             last: CostUsageCodexTotals)
         {
-            guard previousTotals == nil, let currentInherited = inheritedTotals else { return }
-            guard let historyBaseThreadId,
-                  !CodexSubagentRolloutShape.sameConcreteSessionID(historyBaseThreadId, forkedFromId)
-            else { return }
-            guard Self.codexTotalsAtLeast(total, last) else { return }
+            guard accumulator.countedTotals == nil, let currentInherited = inheritedTotals,
+                  let historyBaseThreadId,
+                  !CodexSubagentRolloutShape.sameConcreteSessionID(historyBaseThreadId, forkedFromId),
+                  Self.codexTotalsAtLeast(total, last) else { return }
             let localInherited = Self.codexTotalDelta(from: last, to: total)
-            guard localInherited.input > 0 || localInherited.cached > 0 || localInherited.output > 0 else {
-                return
-            }
-            guard Self.codexTotalsAtLeast(localInherited, currentInherited),
+            guard localInherited.input > 0 || localInherited.cached > 0 || localInherited.output > 0,
+                  Self.codexTotalsAtLeast(localInherited, currentInherited),
                   !Self.codexTotalsEqual(localInherited, currentInherited)
             else { return }
             self.log.debug(
@@ -4712,6 +4439,20 @@ enum CostUsageScanner {
                 ])
             inheritedTotals = localInherited
             remainingInheritedTotals = localInherited
+        }
+
+        func enrichLeaf(_ metadata: CodexSessionMetadata, restarting: Bool) throws {
+            if forkedFromId == nil, let enrichedParentID = metadata.forkedFromId {
+                forkedFromId = enrichedParentID
+                codexSession.forkedFromId = enrichedParentID
+                forkTimestamp = metadata.forkTimestamp ?? forkTimestamp
+                if restarting { try configureForkAccountingIfReady() }
+            }
+            projectPath = projectPath ?? metadata.projectPath
+            subagentHistoryStartOrdinal = subagentHistoryStartOrdinal ?? metadata.subagentHistoryStartOrdinal
+            if restarting { historyBaseThreadId = historyBaseThreadId ?? metadata.historyBaseThreadId }
+            observeTimestamp(metadata.forkTimestamp)
+            if codexSession.cwd == nil { observeCwd(metadata.projectPath) }
         }
 
         func handleSessionMetadata(_ metadata: CodexSessionMetadata) throws {
@@ -4730,25 +4471,7 @@ enum CostUsageScanner {
                 if requestLedger.sessionID == nil {
                     requestLedger.sessionID = metadata.requestSessionID ?? metadata.sessionId
                 }
-                if forkedFromId == nil, let enrichedParentID = metadata.forkedFromId {
-                    forkedFromId = enrichedParentID
-                    codexSession.forkedFromId = enrichedParentID
-                    forkTimestamp = metadata.forkTimestamp ?? forkTimestamp
-                    try configureForkAccountingIfReady()
-                }
-                if projectPath == nil {
-                    projectPath = metadata.projectPath
-                }
-                if subagentHistoryStartOrdinal == nil {
-                    subagentHistoryStartOrdinal = metadata.subagentHistoryStartOrdinal
-                }
-                if historyBaseThreadId == nil {
-                    historyBaseThreadId = metadata.historyBaseThreadId
-                }
-                observeTimestamp(metadata.forkTimestamp)
-                if codexSession.cwd == nil {
-                    observeCwd(metadata.projectPath)
-                }
+                try enrichLeaf(metadata, restarting: true)
                 return
             }
             didCaptureLeafMetadata = true
@@ -4770,13 +4493,11 @@ enum CostUsageScanner {
             try configureForkAccountingIfReady()
         }
 
-        // swiftlint:disable:next function_body_length
-        func handleTokenCount(_ record: CodexTokenCountRecord, sourceEndOffset: Int64?) throws {
+        func handleTokenCount(_ record: CodexTokenCountRecord, sourceEndOffset: Int64?) {
             observeTimestamp(record.timestamp)
             guard let dayKey = Self.dayKeyFromTimestamp(record.timestamp, calendar: range.calendar)
-                ?? Self.dayKeyFromParsedISO(record.timestamp, calendar: range.calendar)
-            else { return }
-            guard !suppressUnownedCopiedPrefix else { return }
+                ?? Self.dayKeyFromParsedISO(record.timestamp, calendar: range.calendar),
+                !suppressUnownedCopiedPrefix else { return }
 
             let model = Self.codexModelEvidence(currentModel)
                 ?? Self.codexModelEvidence(record.model)
@@ -4808,178 +4529,18 @@ enum CostUsageScanner {
                 raiseInheritedBaselineIfContinuedCounter(total: total, last: last)
             }
 
-            var deltaInput = 0
-            var deltaCached = 0
-            var deltaOutput = 0
-            var deltaReasoning: Int?
-
-            func adjustedLastDelta(_ rawDelta: CostUsageCodexTotals) -> CostUsageCodexTotals {
-                guard var remaining = remainingInheritedTotals else { return rawDelta }
-
-                let adjusted = CostUsageCodexTotals(
-                    input: max(0, rawDelta.input - remaining.input),
-                    cached: max(0, rawDelta.cached - remaining.cached),
-                    output: max(0, rawDelta.output - remaining.output),
-                    reasoning: Self.codexSubtractOptional(rawDelta.reasoning, remaining.reasoning))
-
-                remaining.input = max(0, remaining.input - rawDelta.input)
-                remaining.cached = max(0, remaining.cached - rawDelta.cached)
-                remaining.output = max(0, remaining.output - rawDelta.output)
-                remaining.reasoning = Self.codexSubtractOptional(remaining.reasoning, rawDelta.reasoning)
-                remainingInheritedTotals = if remaining.input == 0, remaining.cached == 0,
-                                              remaining.output == 0
-                {
-                    nil
-                } else {
-                    remaining
-                }
-
-                return adjusted
+            let adjustedTotal = total.map { raw in
+                guard let inheritedTotals else { return raw }
+                return Self.codexTotalDelta(from: inheritedTotals, to: raw)
             }
+            guard let deltaUsage = accumulator.count(
+                last: last,
+                total: adjustedTotal,
+                forked: forkedFromId != nil,
+                remainingInherited: &remainingInheritedTotals)
+            else { return }
+            defer { requestLedger.rememberLegacyCounter(total, when: owner == nil) }
 
-            // Fork totals are normalized against the selected baseline. Classified independent
-            // counters and locally delimited suffixes intentionally bypass the parent baseline.
-            let adjustedTotal: CostUsageCodexTotals? = total.map { rawTotals in
-                guard let inheritedTotals, !hasUnresolvedForkBaseline else { return rawTotals }
-                return CostUsageCodexTotals(
-                    input: max(0, rawTotals.input - inheritedTotals.input),
-                    cached: max(0, rawTotals.cached - inheritedTotals.cached),
-                    output: max(0, rawTotals.output - inheritedTotals.output),
-                    reasoning: Self.codexSubtractOptional(rawTotals.reasoning, inheritedTotals.reasoning))
-            }
-
-            if let adjustedTotal {
-                // Only committed observations enter the seen set. Replacing this with a bare
-                // watermark-equality check would skip first-time fork baseline bookkeeping.
-                // Post-latch containment remains the load-bearing overcount guard.
-                if tracker.isSeen(adjustedTotal) {
-                    return
-                }
-                let staleBaseline = tracker.watermark ?? rawTotalsBaseline
-                if let previousTotal = staleBaseline,
-                   !hasUnresolvedForkBaseline,
-                   Self.codexLooksLikeStaleRegression(
-                       current: adjustedTotal,
-                       previous: previousTotal,
-                       last: last ?? .init(input: 0, cached: 0, output: 0))
-                {
-                    // Keep the cancellable parser aligned with the snapshot accumulator:
-                    // stale regressions are skipped before they can reset the baseline or
-                    // latch interleaved mode.
-                    return
-                }
-                tracker.latchIfBelowWatermark(adjustedTotal)
-            }
-            let watermarkBaseline = tracker.watermark ?? rawTotalsBaseline
-            defer {
-                requestLedger.rememberLegacyCounter(total, when: owner == nil)
-                if let adjustedTotal {
-                    tracker.commitObserved(adjustedTotal)
-                }
-            }
-
-            func totalsDerivedDelta(to currentTotals: CostUsageCodexTotals) -> CostUsageCodexTotals {
-                if tracker.sawInterleavedTotals {
-                    return Self.codexContainedTotalDelta(
-                        watermark: watermarkBaseline,
-                        counted: previousTotals,
-                        current: currentTotals)
-                }
-                if sawDivergentTotals {
-                    return Self.codexDivergentTotalDelta(
-                        rawBaseline: watermarkBaseline,
-                        countedBaseline: previousTotals,
-                        current: currentTotals)
-                }
-                return Self.codexTotalDelta(from: watermarkBaseline, to: currentTotals)
-            }
-
-            func commitDelta(_ delta: CostUsageCodexTotals, rawBaseline: CostUsageCodexTotals) {
-                deltaInput = delta.input
-                deltaCached = delta.cached
-                deltaOutput = delta.output
-                deltaReasoning = delta.reasoning
-                let prev = previousTotals ?? .init(
-                    input: 0,
-                    cached: 0,
-                    output: 0,
-                    reasoning: delta.reasoning == nil ? nil : 0)
-                previousTotals = Self.codexAddTotals(prev, delta)
-                rawTotalsBaseline = rawBaseline
-                if !Self.codexTotalsEqual(rawTotalsBaseline, previousTotals) {
-                    sawDivergentTotals = true
-                }
-            }
-
-            if let currentTotals = adjustedTotal,
-               forkedFromId != nil,
-               !hasUnresolvedForkBaseline
-            {
-                // Non-interleaved forks keep totals-only accounting (#1164 / 45b68c34).
-                // After latch, use post-latch containment capped by last when present.
-                let delta: CostUsageCodexTotals = if tracker.sawInterleavedTotals {
-                    Self.codexPostLatchEventDelta(
-                        watermark: watermarkBaseline,
-                        counted: previousTotals,
-                        current: currentTotals,
-                        adjustedLast: last.map { adjustedLastDelta($0) })
-                } else {
-                    totalsDerivedDelta(to: currentTotals)
-                }
-                commitDelta(delta, rawBaseline: currentTotals)
-                remainingInheritedTotals = nil
-            } else if let last {
-                let rawDelta = last
-                let hadRemainingInheritedTotals = remainingInheritedTotals != nil
-                var adjustedDelta = adjustedLastDelta(rawDelta)
-                let prev = previousTotals ?? .init(
-                    input: 0,
-                    cached: 0,
-                    output: 0,
-                    reasoning: adjustedDelta.reasoning == nil ? nil : 0)
-
-                if let currentTotals = adjustedTotal, !hasUnresolvedForkBaseline {
-                    if tracker.sawInterleavedTotals {
-                        adjustedDelta = Self.codexPostLatchEventDelta(
-                            watermark: watermarkBaseline,
-                            counted: previousTotals,
-                            current: currentTotals,
-                            adjustedLast: adjustedDelta)
-                        remainingInheritedTotals = nil
-                    } else {
-                        let totalDelta = Self.codexTotalDelta(from: watermarkBaseline, to: currentTotals)
-                        if !hadRemainingInheritedTotals,
-                           Self.codexShouldPreferTotalDelta(
-                               rawBaseline: watermarkBaseline,
-                               currentTotal: currentTotals,
-                               totalDelta: totalDelta,
-                               lastDelta: rawDelta,
-                               sawDivergentTotals: sawDivergentTotals)
-                        {
-                            adjustedDelta = totalDelta
-                            remainingInheritedTotals = nil
-                        }
-                    }
-                    commitDelta(adjustedDelta, rawBaseline: currentTotals)
-                } else {
-                    let countedTotals = Self.codexAddTotals(prev, adjustedDelta)
-                    deltaInput = adjustedDelta.input
-                    deltaCached = adjustedDelta.cached
-                    deltaOutput = adjustedDelta.output
-                    deltaReasoning = adjustedDelta.reasoning
-                    previousTotals = countedTotals
-                    rawTotalsBaseline = countedTotals
-                    tracker.raiseWatermark(to: countedTotals)
-                }
-            } else if let currentTotals = adjustedTotal {
-                commitDelta(totalsDerivedDelta(to: currentTotals), rawBaseline: currentTotals)
-                remainingInheritedTotals = nil
-            } else {
-                return
-            }
-
-            let deltaUsage = CostUsageCodexTotals(
-                input: deltaInput, cached: deltaCached, output: deltaOutput, reasoning: deltaReasoning)
             mirror = mirror ?? observeLegacyMirror(
                 usage: deltaUsage, turnID: mirrorTurnID, total: total, timestamp: record.timestamp)
 
@@ -5002,7 +4563,7 @@ enum CostUsageScanner {
                     mirror: (key, mirror?.owningResponseID))
                 return
             }
-            if deltaInput == 0, deltaCached == 0, deltaOutput == 0 {
+            if deltaUsage.input == 0, deltaUsage.cached == 0, deltaUsage.output == 0 {
                 return
             }
             let mirrorKeys = mirror.map { [$0.snapshot] + (last == nil ? [observationKey] : []) }
@@ -5024,16 +4585,11 @@ enum CostUsageScanner {
 
         func observePerformanceEffort(_ metadata: CodexTurnContextMetadata) {
             guard !suppressUnownedCopiedPrefix, let turnID = metadata.turnID else { return }
-            if requestLedger.turnPerformance == nil { requestLedger.turnPerformance = [:] }
-            var performance = requestLedger.turnPerformance?[turnID] ?? CodexTurnPerformanceState()
-            performance.observeReasoningEffort(metadata.reasoningEffort)
-            requestLedger.turnPerformance?[turnID] = performance
+            requestLedger.updatePerformance(turnID) { $0.observeReasoningEffort(metadata.reasoningEffort) }
         }
 
         func handleRejectedUsage(_ record: CodexInvalidRequestUsage) {
-            guard !suppressUnownedCopiedPrefix, record.threadID == sessionId,
-                  record.sessionID == nil || record.sessionID == (requestLedger.sessionID ?? sessionId)
-            else { return }
+            guard ownsRequest(thread: record.threadID, session: record.sessionID) else { return }
             rejectedRequestObserver?(record)
             if let publishLeaf, publishLeaf.sessionId == record.threadID,
                pinnedSubagentRow ?? !(isSubagentThread || publishLeaf.isSubagentThread),
@@ -5045,11 +4601,9 @@ enum CostUsageScanner {
                     "codex", record.threadID, response,
                 ])))
             }
-            guard let turnID = record.turnID ?? currentTurnID ?? requestLedger.activeTurnID else { return }
-            if requestLedger.turnPerformance == nil { requestLedger.turnPerformance = [:] }
-            var performance = requestLedger.turnPerformance?[turnID] ?? CodexTurnPerformanceState()
-            performance.hasRejectedUsage = true
-            requestLedger.turnPerformance?[turnID] = performance
+            if let turnID = record.turnID ?? currentTurnID ?? requestLedger.activeTurnID {
+                requestLedger.updatePerformance(turnID) { $0.hasRejectedUsage = true }
+            }
         }
 
         func applyRequestPricingSettings(_ tier: CodexNativePricingTier) {
@@ -5134,12 +4688,9 @@ enum CostUsageScanner {
                 if let turnID { requestLedger.turnPerformance?[turnID]?.completion = nil }
             case let .taskCompleted(completion):
                 guard !suppressUnownedCopiedPrefix else { return nil }
-                if requestLedger.turnPerformance == nil { requestLedger.turnPerformance = [:] }
-                var performance = requestLedger.turnPerformance?[completion.turnID] ?? CodexTurnPerformanceState()
-                performance.completion = completion
-                requestLedger.turnPerformance?[completion.turnID] = performance
+                requestLedger.updatePerformance(completion.turnID) { $0.completion = completion }
             case let .tokenCount(record):
-                try handleTokenCount(record, sourceEndOffset: sourceEndOffset)
+                handleTokenCount(record, sourceEndOffset: sourceEndOffset)
             case let .tokenUsageRecord(record):
                 return handleRequestLedger(
                     record,
@@ -5151,15 +4702,7 @@ enum CostUsageScanner {
             return nil
         }
 
-        let maxLineBytes = 256 * 1024
-        // Bumped from 32KB to maxLineBytes in 0.23.3: Codex CLI 0.125+ emits
-        // turn_context lines ~38–41KB (bundled user_instructions / project
-        // AGENTS.md). The previous 32KB cap silently truncated every
-        // turn_context, so currentModel never updated and ~93%+ of tokens
-        // fell through to the `?? "gpt-5"` default below — masking real
-        // gpt-5.4 / gpt-5.5 attribution. Matching Claude/Pi scanners which
-        // already use maxLineBytes here.
-        let prefixBytes = maxLineBytes
+        let maxLineBytes = Self.codexSessionMetadataMaxLineBytes
 
         var pendingSubagentLines = initialBufferedSubagentLines
         var bufferedUnresolvedForkLines = initialBufferedUnresolvedForkLines
@@ -5201,7 +4744,7 @@ enum CostUsageScanner {
             _ fastLine: CodexFastLine,
             lineIndex: Int,
             ordinal: Int?,
-            endOffset: Int64) throws
+            endOffset: Int64)
         {
             var bufferedLine = Self.CodexBufferedFastLine(
                 lineIndex: lineIndex,
@@ -5218,7 +4761,12 @@ enum CostUsageScanner {
             if pendingSubagentLines != nil {
                 pendingSubagentLines?.append(bufferedLine)
             } else {
-                bufferedLine.ledgerMirror = try processFastLine(fastLine, sourceEndOffset: endOffset)
+                do {
+                    bufferedLine.ledgerMirror = try processFastLine(fastLine, sourceEndOffset: endOffset)
+                } catch {
+                    deferredError = error
+                    return
+                }
                 if hasUnresolvedForkBaseline {
                     if bufferedUnresolvedForkLines == nil {
                         bufferedUnresolvedForkLines = []
@@ -5242,7 +4790,7 @@ enum CostUsageScanner {
                 fileURL: fileURL,
                 offset: startOffset,
                 maxLineBytes: maxLineBytes,
-                prefixBytes: prefixBytes,
+                prefixBytes: maxLineBytes,
                 maxBytesToRead: boundedBytesToRead,
                 resumeState: initialJSONLResumeState,
                 shouldStop: shouldStopReading,
@@ -5267,38 +4815,30 @@ enum CostUsageScanner {
                         // only accept the canonical root discriminator to avoid prompt-text hits.
                         let truncatedTurnContext = Self.extractCodexTruncatedTurnContext(from: line.bytes)
                         if truncatedTurnContext.isValid {
-                            do {
-                                try routeFastLine(
-                                    .turnContext(CodexTurnContextMetadata(
-                                        timestamp: nil,
-                                        model: truncatedTurnContext.model,
-                                        cwd: nil,
-                                        title: nil)),
-                                    lineIndex: lineIndex,
-                                    ordinal: nil,
-                                    endOffset: line.endOffset)
-                            } catch {
-                                deferredError = error
-                            }
+                            routeFastLine(
+                                .turnContext(CodexTurnContextMetadata(
+                                    timestamp: nil,
+                                    model: truncatedTurnContext.model,
+                                    cwd: nil,
+                                    title: nil)),
+                                lineIndex: lineIndex,
+                                ordinal: nil,
+                                endOffset: line.endOffset)
                         }
                         if pendingSubagentLines != nil {
                             let truncatedMetadata = Self.extractCodexTruncatedSessionMetadata(from: line.bytes)
                             if truncatedMetadata.isSessionMetadata {
-                                do {
-                                    try routeFastLine(
-                                        .sessionMeta(CodexSessionMetadata(
-                                            sessionId: truncatedMetadata.sessionID,
-                                            forkedFromId: nil,
-                                            forkTimestamp: nil,
-                                            projectPath: nil,
-                                            isSubagentThread: false,
-                                            subagentHistoryStartOrdinal: nil)),
-                                        lineIndex: lineIndex,
-                                        ordinal: nil,
-                                        endOffset: line.endOffset)
-                                } catch {
-                                    deferredError = error
-                                }
+                                routeFastLine(
+                                    .sessionMeta(CodexSessionMetadata(
+                                        sessionId: truncatedMetadata.sessionID,
+                                        forkedFromId: nil,
+                                        forkTimestamp: nil,
+                                        projectPath: nil,
+                                        isSubagentThread: false,
+                                        subagentHistoryStartOrdinal: nil)),
+                                    lineIndex: lineIndex,
+                                    ordinal: nil,
+                                    endOffset: line.endOffset)
                             }
                         }
                         return
@@ -5358,15 +4898,11 @@ enum CostUsageScanner {
                             ? Self.codexFastLineTimestampValidity(line.bytes)
                             : true
                         if timestampValidity == true {
-                            do {
-                                try routeFastLine(
-                                    fastLine,
-                                    lineIndex: lineIndex,
-                                    ordinal: ordinal,
-                                    endOffset: line.endOffset)
-                            } catch {
-                                deferredError = error
-                            }
+                            routeFastLine(
+                                fastLine,
+                                lineIndex: lineIndex,
+                                ordinal: ordinal,
+                                endOffset: line.endOffset)
                             return
                         }
                         if timestampValidity == false {
@@ -5385,15 +4921,11 @@ enum CostUsageScanner {
                             if object["type"] as? String == "token_usage_record" { scanIssueObserver?() }
                             return
                         }
-                        do {
-                            try routeFastLine(
-                                parsedLine,
-                                lineIndex: lineIndex,
-                                ordinal: Self.codexOrdinal(object["ordinal"]),
-                                endOffset: line.endOffset)
-                        } catch {
-                            deferredError = error
-                        }
+                        routeFastLine(
+                            parsedLine,
+                            lineIndex: lineIndex,
+                            ordinal: Self.codexOrdinal(object["ordinal"]),
+                            endOffset: line.endOffset)
                     }
                 })
             parsedBytes = scanProgress.readOffset
@@ -5428,21 +4960,7 @@ enum CostUsageScanner {
                     guard case let .sessionMeta(metadata) = buffered.line,
                           CodexSubagentRolloutShape.sameConcreteSessionID(metadata.sessionId, sessionId)
                     else { continue }
-                    if forkedFromId == nil, let enrichedParentID = metadata.forkedFromId {
-                        forkedFromId = enrichedParentID
-                        codexSession.forkedFromId = enrichedParentID
-                        forkTimestamp = metadata.forkTimestamp ?? forkTimestamp
-                    }
-                    if projectPath == nil {
-                        projectPath = metadata.projectPath
-                    }
-                    if subagentHistoryStartOrdinal == nil {
-                        subagentHistoryStartOrdinal = metadata.subagentHistoryStartOrdinal
-                    }
-                    observeTimestamp(metadata.forkTimestamp)
-                    if codexSession.cwd == nil {
-                        observeCwd(metadata.projectPath)
-                    }
+                    try enrichLeaf(metadata, restarting: false)
                 }
                 let observations = subagentLines.compactMap { buffered -> CodexSubagentRolloutShape
                     .Observation? in
@@ -5552,16 +5070,12 @@ enum CostUsageScanner {
                     && ownedSuffix == nil
                     && (hasExplicitBoundary || forkedFromId == nil)
                 if let ownedSuffix {
-                    previousTotals = nil
+                    accumulator = CodexSnapshotAccumulator()
                     // Keep totals-derived accounting after the boundary. Real flat-total rows
                     // repeat the previous token payload with a fresh outer timestamp; their
                     // non-zero `last` is replay evidence, not new usage (#2037).
-                    rawTotalsBaseline = ownedSuffix.rawTotalsBaseline
-                    sawDivergentTotals = false
-                    tracker = CodexTotalsTracker(
-                        watermark: ownedSuffix.rawTotalsBaseline,
-                        seenRawTotals: [],
-                        sawInterleavedTotals: false)
+                    accumulator.rawTotalsBaseline = ownedSuffix.rawTotalsBaseline
+                    accumulator.tracker = CodexTotalsTracker(watermark: ownedSuffix.rawTotalsBaseline)
                     currentModel = nil
                     currentTurnID = nil
                 }
@@ -5628,6 +5142,8 @@ enum CostUsageScanner {
         } else {
             nil
         }
+        let divergent = accumulator.sawDivergentTotals
+            && !Self.codexTotalsEqual(accumulator.rawTotalsBaseline, accumulator.countedTotals)
         if let productivityCollectionID {
             // Provider-specific by design: Codex can replay a refused batch from the rollout that supplied these rows.
             ProductivityNativeSources.send(
@@ -5640,15 +5156,13 @@ enum CostUsageScanner {
             parsedBytes: parsedBytes,
             scanTargetSize: effectiveTargetSize,
             lastModel: currentModel,
-            lastTotals: sawDivergentTotals && !Self.codexTotalsEqual(rawTotalsBaseline, previousTotals)
-                ? nil
-                : previousTotals,
-            lastCountedTotals: previousTotals,
-            lastRawTotalsBaseline: rawTotalsBaseline,
-            lastRawTotalsWatermark: tracker.watermark,
-            seenRawTotals: tracker.seenRawTotals,
-            hasDivergentTotals: sawDivergentTotals && !Self.codexTotalsEqual(rawTotalsBaseline, previousTotals),
-            hasInterleavedTotals: tracker.sawInterleavedTotals,
+            lastTotals: divergent ? nil : accumulator.countedTotals,
+            lastCountedTotals: accumulator.countedTotals,
+            lastRawTotalsBaseline: accumulator.rawTotalsBaseline,
+            lastRawTotalsWatermark: accumulator.tracker.watermark,
+            seenRawTotals: accumulator.tracker.seenRawTotals,
+            hasDivergentTotals: divergent,
+            hasInterleavedTotals: accumulator.tracker.sawInterleavedTotals,
             lastCodexTurnID: currentTurnID,
             sessionId: sessionId,
             forkedFromId: forkedFromId,
@@ -5756,11 +5270,7 @@ enum CostUsageScanner {
             return .processed
         }
         if let deferredAliasPath = Self.reconcileCodexCachePathAliases(
-            metadata: metadata,
-            cache: &cache,
-            aliasIndex: context.resources.cachePathAliasIndex,
-            history: context.resources.scanHistoryHydrator,
-            inheritedResolver: context.resources.inheritedResolver)
+            metadata: metadata, cache: &cache, context: context)
         {
             state.deferredCachePaths.insert(deferredAliasPath)
             return .deferred
@@ -5881,19 +5391,11 @@ enum CostUsageScanner {
             let startOffset = cached.parsedBytes ?? cached.size
             return max(0, metadata.size - startOffset)
         }
-        if cached.codexScanComplete == false {
-            if let targetSize = Self.codexResumableScanTargetSize(metadata: metadata, cached: cached),
-               let parsedBytes = cached.parsedBytes
-            {
-                return max(0, targetSize - parsedBytes)
-            }
-            if Self.isValidatedCodexFrozenTargetTail(metadata: metadata, cached: cached),
-               cached.forkedFromId == nil || cached.codexBufferedSubagentLines?.isEmpty == false
-            {
-                let startOffset = cached.parsedBytes ?? cached.size
-                return max(0, metadata.size - startOffset)
-            }
-            return max(0, metadata.size)
+        if cached.codexScanComplete == false,
+           let targetSize = Self.codexResumableScanTargetSize(metadata: metadata, cached: cached),
+           let parsedBytes = cached.parsedBytes
+        {
+            return max(0, targetSize - parsedBytes)
         }
         let startOffset = cached.parsedBytes ?? cached.size
         if Self.isValidatedCodexFrozenTargetTail(metadata: metadata, cached: cached),
@@ -5901,6 +5403,7 @@ enum CostUsageScanner {
         {
             return max(0, metadata.size - startOffset)
         }
+        guard cached.codexScanComplete != false else { return max(0, metadata.size) }
         if metadata.size > cached.size,
            startOffset > 0,
            startOffset <= metadata.size,
@@ -6001,14 +5504,13 @@ enum CostUsageScanner {
             : nil
         let priorityTurnKeys = Self.codexPriorityTurnKeys(priorityTurns, calendar: range.calendar)
         let priorityTurnIDsByDay = Self.codexPriorityTurnIDsByDay(priorityTurns, calendar: range.calendar)
-        let priorityTurnsChanged = shouldInspectPriorityTurns
-            && !priorityValidationPending
-            && hasPriorityMetadata
+        let comparePriorityTurns = shouldInspectPriorityTurns && !priorityValidationPending && hasPriorityMetadata
+        let priorityTurnsChanged = comparePriorityTurns
             && Self.codexPriorityTurnKeysChanged(
                 old: cache.codexPriorityTurnKeys,
                 new: priorityTurnKeys,
                 range: range)
-        let changedPriorityTurnIDs = shouldInspectPriorityTurns && !priorityValidationPending && hasPriorityMetadata
+        let changedPriorityTurnIDs = comparePriorityTurns
             ? Self.changedPriorityTurnIDs(
                 old: cache.codexPriorityTurnIDsByDay,
                 new: priorityTurnIDsByDay,
@@ -6027,29 +5529,14 @@ enum CostUsageScanner {
             .union(sourceRowRecoveryPathKeys)
         let requiresCacheWideFileReprocessing = requiresAllFilesForCacheWideMigration
             || !cacheWideMigrationPendingPathKeys.isEmpty
-        let shouldRefresh = options.forceRescan
-            || !eventWhitespaceMigrationPathKeys.isEmpty
-            || !sourceRowRecoveryPathKeys.isEmpty
-            || windowExpanded
-            || rootsChanged
-            || needsPricingMetadataMigration
-            || pricingKeyChanged
-            || needsProjectMetadataMigration
-            || needsTurnIDCacheMigration
-            || priorityMetadataChanged
-            || priorityTurnsChanged
-            || priorityValidationPending
-            || refreshMs == 0
-            || cache.lastScanUnixMs == 0
-            || nowMs - cache.lastScanUnixMs > refreshMs
+        let shouldRefresh = shouldInspectPriorityTurns || pricingKeyChanged
+            || !eventWhitespaceMigrationPathKeys.isEmpty || !sourceRowRecoveryPathKeys.isEmpty
 
         return CodexRefreshPlan(
-            refreshMs: refreshMs,
             roots: roots,
             rootsFingerprint: rootsFingerprint,
             rootsChanged: rootsChanged,
             windowExpanded: windowExpanded,
-            needsPricingMetadataMigration: needsPricingMetadataMigration,
             needsProjectMetadataMigration: needsProjectMetadataMigration,
             modelsDevCatalog: modelsDevCatalog,
             codexPricingKey: codexPricingKey,
@@ -6062,7 +5549,6 @@ enum CostUsageScanner {
             priorityValidationPending: priorityValidationPending,
             priorityTurnsCursor: priorityTurnsCursor,
             priorityMetadataChanged: priorityMetadataChanged,
-            priorityTurnsChanged: priorityTurnsChanged,
             needsTurnIDCacheMigration: needsTurnIDCacheMigration,
             changedPriorityTurnIDs: changedPriorityTurnIDs,
             requiresAllFilesForCacheWideMigration: requiresAllFilesForCacheWideMigration,
@@ -6113,6 +5599,17 @@ enum CostUsageScanner {
             if let sessionID = usage.sessionId, !sessionID.isEmpty {
                 self.sessionIDByPath[path] = sessionID
                 self.pathsBySessionID[sessionID, default: []].insert(path)
+            }
+        }
+
+        /// Archived rollouts skip scanCodexFile. Seed only this session's keys before accepting
+        /// newly parsed requests, leaving the active file's partial-scan checkpoints intact.
+        func rememberArchivedRows(for sessionID: String?, cache: CostUsageCache, state: inout CodexScanState) {
+            guard let sessionID, let paths = self.pathsBySessionID[sessionID] else { return }
+            for path in paths {
+                guard let usage = cache.files[path], usage.codexArchived == true,
+                      let rows = usage.codexRows else { continue }
+                CostUsageScanner.rememberCodexRows(rows, sessionId: sessionID, fileIdentity: path, state: &state)
             }
         }
 
@@ -6180,11 +5677,44 @@ enum CostUsageScanner {
         }
     }
 
+    /// Keep the same daily, hourly and quota evidence together. A partial reparse can temporarily
+    /// lose earlier rows, so never advance one day's subtotal at another day's expense.
+    private static func advancingCodexReport(
+        _ previous: CostUsageCodexPreviousReport,
+        cache: CostUsageCache,
+        range: CostUsageDayRange,
+        plan: CodexRefreshPlan,
+        cacheRoot: URL?) -> CostUsageCodexPreviousReport
+    {
+        let tokens = Dictionary(previous.data.map { ($0.date, $0.totalTokens ?? 0) }, uniquingKeysWith: max)
+        // Skip row pricing on historical passes that did not add any visible usage.
+        var changes = cache
+        changes.days = cache.days.filter { day, models in
+            guard range.contains(day) else { return false }
+            let counts = models.compactMap { model, packed in
+                OpenCodexRouteDispatcher.countsTowardCodexSubscription(modelName: model)
+                    ? CheckedSum.integers([packed[safe: 0] ?? 0, packed[safe: 2] ?? 0]) : nil
+            }
+            return (CheckedSum.integers(counts) ?? 0) > tokens[day, default: 0]
+        }
+        guard !changes.days.isEmpty else { return previous }
+        changes.files = cache.files.filter { _, usage in
+            usage.days.keys.contains { changes.days[$0] != nil }
+        }
+        let report = Self.buildCodexReportFromCache(
+            cache: changes,
+            range: range,
+            modelsDevCatalog: plan.modelsDevCatalog,
+            modelsDevCacheRoot: cacheRoot,
+            priorityTurns: plan.priorityTurns)
+        return previous.advancing(with: report, range: range, updatedAt: cache.lastScanUnixMs)
+    }
+
     private static func codexPreviousReportCandidate(
         cache: CostUsageCache,
         range: CostUsageDayRange,
         plan: CodexRefreshPlan,
-        options: Options) -> CostUsageCodexPreviousReport?
+        options: Options) -> (() -> CostUsageCodexPreviousReport?)?
     {
         let currentScanIsPending = cache.codexScanCatchUpPending == true
             || Self.hasRunnableCodexScanWork(cache: cache)
@@ -6194,17 +5724,15 @@ enum CostUsageScanner {
                range: range,
                rootsFingerprint: plan.rootsFingerprint)
         {
-            return previous
+            return { previous }
         }
 
-        // A routine bounded refresh can turn an established cache back into pending while it
-        // validates a growing active tail. Snapshot the established report before any refresh,
-        // not only explicit rescans, so presentation can remain stable until catch-up converges.
+        // Freeze coverage and pricing before the scan. Only materialize the old window if a bounded
+        // pass or failed save actually needs it, including a settled missing-parent lower bound.
         guard plan.shouldRefresh,
               !currentScanIsPending,
-              !cache.days.isEmpty,
-              CostUsageStoreReadView(cache: cache, purpose: .report).historyCoverageIsEstablished(
-                  range: range, rootsFingerprint: plan.rootsFingerprint)
+              CostUsageStoreReadView(cache: cache, purpose: .report).historyCoverage(
+                  range: range, rootsFingerprint: plan.rootsFingerprint) != .unavailable
         else { return nil }
 
         let priorityTurns = if plan.priorityValidationPending {
@@ -6212,17 +5740,22 @@ enum CostUsageScanner {
         } else {
             plan.priorityTurns
         }
-        let report = self.buildCodexReportFromCache(
-            cache: cache,
-            range: range,
-            modelsDevCatalog: plan.modelsDevCatalog,
-            modelsDevCacheRoot: options.cacheRoot,
-            priorityTurns: priorityTurns)
-        return CostUsageCodexPreviousReport(
-            report: report,
-            cache: cache,
-            reportSinceKey: range.sinceKey,
-            reportUntilKey: range.untilKey)
+        let customPricing = CostUsagePricing.customPricingOverlay()
+        return {
+            let report = self.buildCodexReportFromCache(
+                cache: cache,
+                range: range,
+                modelsDevCatalog: plan.modelsDevCatalog,
+                modelsDevCacheRoot: options.cacheRoot,
+                priorityTurns: priorityTurns,
+                customPricing: customPricing)
+            return CostUsageCodexPreviousReport(
+                report: report,
+                cache: cache,
+                reportSinceKey: range.sinceKey,
+                reportUntilKey: range.untilKey,
+                calendar: range.calendar)
+        }
     }
 
     static func codexPreviousReport(
@@ -6248,7 +5781,7 @@ enum CostUsageScanner {
         receipt: CostUsageStore.CodexBaselineReceipt,
         range: CostUsageDayRange,
         history: CodexScanHistoryHydrator,
-        previousReport: CostUsageCodexPreviousReport?)
+        previousReport: (() -> CostUsageCodexPreviousReport?)?)
     {
         // The serial scan queue remains the per-process writer boundary. The store actor owns
         // the sole writable connection; app and CLI readers take independent WAL snapshots.
@@ -6263,13 +5796,14 @@ enum CostUsageScanner {
             receipt: receipt)
         if saveResult.catchUpRequired {
             cache.codexScanCatchUpPending = true
-            cache.codexPreviousReport = previousReport
+            cache.codexPreviousReport = cache.codexPreviousReport ?? previousReport?()
         }
     }
 
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     private static func loadCodexDaily(
         range: CostUsageDayRange,
+        buildReport: Bool,
         now: Date,
         options: Options,
         checkCancellation: CancellationCheck?) throws -> CostUsageDailyReport
@@ -6343,10 +5877,10 @@ enum CostUsageScanner {
         // last published cache (including its freshness timestamp and durable priority cursor)
         // untouched so the next refresh retries validation against the same baseline.
         if plan.priorityValidationPending {
-            guard cache.roots == plan.rootsFingerprint,
+            guard buildReport, cache.roots == plan.rootsFingerprint,
                   cache.timeZoneIdentifier == range.calendar.timeZone.identifier
             else { return CostUsageDailyReport(data: [], summary: nil) }
-            return previousReport?.report ?? Self.buildCodexReportFromCache(
+            return previousReport?()?.report(in: range) ?? Self.buildCodexReportFromCache(
                 cache: cache,
                 range: range,
                 modelsDevCatalog: plan.modelsDevCatalog,
@@ -6374,11 +5908,16 @@ enum CostUsageScanner {
             func listingMetadata(_ url: URL) -> CodexFileMetadata {
                 let path = url.path
                 if let cached = listingMetadataByPath[path] { return cached }
-                options.codexScanWorkRecorderForTesting?.recordCodexListingMetadataRead()
+                options.codexScanWorkRecorderForTesting?.record(\.codexListingMetadataReads)
                 let metadata = Self.codexFileMetadata(fileURL: url)
                 listingMetadataByPath[path] = metadata
                 return metadata
             }
+            func ordered(_ urls: [URL]) -> [URL] {
+                options.preferNewestCodexSessionsFirst
+                    ? Self.sortedCodexSessionFilesNewestFirst(urls, metadata: listingMetadata) : urls
+            }
+
             let cachedSinceKey = cache.scanSinceKey
             let cachedUntilKey = cache.scanUntilKey
             let shouldRunColdCacheLookback = cache.files.isEmpty || plan.rootsChanged
@@ -6409,8 +5948,18 @@ enum CostUsageScanner {
                     || Self.hasRunnableCodexScanWork(cache: cache)
                     || cache.codexActiveLookbackState != nil
                     || plan.requiresCacheWideFileReprocessing)
-            let shouldPageDiscovery = scanBudget.hasTimeLimit && shouldBoundCatchUp && !isExactInventoryProofPass
-            if shouldBoundCatchUp, !scanBudget.hasTimeLimit || activeLookbackStateWasReset {
+            let catchingUp = shouldBoundCatchUp && cache.codexScanCatchUpPending == true && !isExactInventoryProofPass
+            let refreshLiveDays = catchingUp && (cache.codexPreviousReport != nil ||
+                !activeLookbackState.pendingFilePaths.isEmpty ||
+                activeLookbackState.currentWindowNextDayKeyByRoot?.values.contains { $0 < range.untilKey } == true)
+            // Keep byte-only refreshes paged too while a backlog exceeds one pass. Leave the
+            // exhaustive final inventory check in charge of confirming coverage.
+            let largeBacklog = refreshLiveDays &&
+                activeLookbackState.pendingFilePaths.count > Self.codexCatchUpScanCandidateLimit
+            let shouldPageDiscovery = largeBacklog ||
+                (scanBudget.hasTimeLimit && shouldBoundCatchUp && !isExactInventoryProofPass)
+            let fullByteDiscovery = shouldBoundCatchUp && !scanBudget.hasTimeLimit && !largeBacklog
+            if fullByteDiscovery || (shouldBoundCatchUp && activeLookbackStateWasReset) {
                 Self.appendCodexActiveLookbackPaths(
                     cache.files.keys.sorted().filter {
                         cache.files[$0]?.hasPendingCodexScanWork == true
@@ -6428,17 +5977,19 @@ enum CostUsageScanner {
             var seenPaths: Set<String> = []
             var fileURLsByPathKey: [String: URL] = [:]
             var files: [URL] = []
+            let discovery = CodexPageDiscovery(
+                range: range,
+                preferNewest: options.preferNewestCodexSessionsFirst,
+                excludedPendingPathKeys: discoveryExcludedPathKeys,
+                workRecorder: options.codexScanWorkRecorderForTesting,
+                listingMetadata: listingMetadata)
             var remainingDiscoveryVisits = Self.codexCatchUpScanCandidateLimit
             for root in plan.roots {
                 if shouldPageDiscovery {
                     Self.advanceCodexCurrentWindow(
                         root: root,
-                        range: range,
-                        preferNewest: options.preferNewestCodexSessionsFirst,
+                        discovery: discovery,
                         remainingDiscoveryVisits: &remainingDiscoveryVisits,
-                        excludedPendingPathKeys: discoveryExcludedPathKeys,
-                        workRecorder: options.codexScanWorkRecorderForTesting,
-                        listingMetadata: listingMetadata,
                         state: &activeLookbackState)
                 } else {
                     let rootFiles = Self.listCodexSessionFiles(
@@ -6477,13 +6028,9 @@ enum CostUsageScanner {
                     if shouldPageDiscovery {
                         Self.advanceCodexActiveLookbackPage(
                             root: root,
-                            range: range,
+                            discovery: discovery,
                             modifiedSince: coldCacheLookbackStart,
-                            preferNewest: options.preferNewestCodexSessionsFirst,
                             remainingDiscoveryVisits: &remainingDiscoveryVisits,
-                            excludedPendingPathKeys: discoveryExcludedPathKeys,
-                            workRecorder: options.codexScanWorkRecorderForTesting,
-                            listingMetadata: listingMetadata,
                             state: &activeLookbackState)
                     } else {
                         Self.advanceCodexActiveLookback(
@@ -6501,6 +6048,53 @@ enum CostUsageScanner {
                 activeLookbackState.completedCurrentWindowFlatRootPaths = activeLookbackState.rootPaths
             }
             let discoveredFiles = files
+
+            // Discovery skips known migration paths, including growing sessions already drained
+            // from the queue. Rotate metadata probes through the visible window on timed passes.
+            var liveBoundaries: [Int] = []
+            if catchingUp {
+                let stopDiscovery = scanBudget.liveDiscoveryLimit()
+                let directories = refreshLiveDays ? try Self.refreshCodexLiveDays(
+                    state: &activeLookbackState,
+                    cache: cache,
+                    discovery: discovery,
+                    listed: shouldPageDiscovery ? nil : files,
+                    shouldStop: {
+                        try checkCancellation?()
+                        return stopDiscovery()
+                    }) : [:]
+                let candidates = cache.files.compactMap { path, usage -> String? in
+                    guard usage.codexArchived != true, !usage.hasPendingCodexForkRetry,
+                          usage.codexScanComplete == true || cache.codexPreviousReport != nil,
+                          usage.days.keys.contains(where: {
+                              range.contains($0) || $0 == cache.codexPreviousReport?.scanUntilKey
+                          }) || (usage.days.isEmpty && Self.codexLiveAge(path, directories: directories) != nil)
+                    else { return nil }
+                    return path
+                }.sorted(by: >)
+                let offset = activeLookbackState.nextLiveFileIndex ?? 0
+                let start = candidates.indices.contains(offset) ? offset : 0
+                let limit = Self.codexCatchUpScanCandidateLimit
+                var live: [String] = []
+                let stopProbing = scanBudget.liveDiscoveryLimit()
+                for index in candidates.indices.dropFirst(start).prefix(limit) {
+                    try checkCancellation?()
+                    if stopProbing() { break }
+                    activeLookbackState.nextLiveFileIndex = index + 1
+                    let path = candidates[index]
+                    guard let usage = cache.files[path] else { continue }
+                    let url = URL(fileURLWithPath: path, isDirectory: false)
+                    guard discovery.hasTail(url, usage: usage),
+                          Self.isWithinCodexRoots(fileURL: url, roots: plan.roots) else { continue }
+                    live.append(Self.codexResolvedPath(url))
+                    if live.count == limit / 2 { break }
+                }
+                if activeLookbackState.nextLiveFileIndex == candidates.count {
+                    activeLookbackState.nextLiveFileIndex = nil
+                }
+                liveBoundaries = Self.promoteCodexLiveFiles(
+                    live, directories: directories, state: &activeLookbackState)
+            }
 
             let materializedPendingPathCount = Self.appendPendingCodexActiveLookbackFiles(
                 state: &activeLookbackState,
@@ -6533,7 +6127,7 @@ enum CostUsageScanner {
                 ? Set(cache.files.keys.map { Self.codexPathKey(URL(fileURLWithPath: $0)) })
                 .union(fileURLsByPathKey.keys)
                 : Set(fileURLsByPathKey.keys)
-            if shouldBoundCatchUp, !scanBudget.hasTimeLimit {
+            if fullByteDiscovery {
                 // Full byte-only discovery also sees appends to known completed files and
                 // files that were discovered but never admitted on an earlier pass.
                 let dirtyFiles = files.filter { fileURL in
@@ -6544,10 +6138,7 @@ enum CostUsageScanner {
                         || usage.size != metadata.size || usage.mtimeUnixMs != metadata.mtimeUnixMs
                         || usage.codexScanFileId != metadata.fileId
                 }
-                Self.appendCodexActiveLookbackPaths(
-                    options.preferNewestCodexSessionsFirst
-                        ? Self.sortedCodexSessionFilesNewestFirst(dirtyFiles, metadata: listingMetadata) : dirtyFiles,
-                    state: &activeLookbackState)
+                Self.appendCodexActiveLookbackPaths(ordered(dirtyFiles), state: &activeLookbackState)
             }
             let cacheWideMigrationNeedsQueueReseed = Self.cacheWideMigrationNeedsQueueReseed(
                 plan: plan,
@@ -6571,33 +6162,36 @@ enum CostUsageScanner {
             if activeLookbackState.cacheWideMigrationQueueActive == true {
                 filePathsInScan.formUnion(inventoryPathKeys)
             }
-            Self.seedOrExtendCodexActiveLookbackQueue(
-                context: CodexActiveLookbackQueueUpdateContext(
-                    seedFiles: files,
-                    migrationSeedPathKeys: migrationSeedPathKeys,
-                    discoveredFiles: discoveredFiles,
-                    previousDiscovery: cache.codexSessionDiscovery,
-                    shouldBoundCatchUp: shouldBoundCatchUp,
-                    shouldSeedBoundedQueue: shouldSeedBoundedQueue,
-                    preferNewest: options.preferNewestCodexSessionsFirst,
-                    listingMetadata: listingMetadata),
-                state: &activeLookbackState)
+            if shouldBoundCatchUp {
+                if let migrationSeedPathKeys {
+                    Self.reseedCodexActiveLookbackPathKeys(migrationSeedPathKeys, state: &activeLookbackState)
+                } else if shouldSeedBoundedQueue {
+                    Self.appendCodexActiveLookbackPaths(
+                        ordered(files), normalizeExisting: true, state: &activeLookbackState)
+                } else if let previousDiscovery = cache.codexSessionDiscovery {
+                    let previousPaths = Set(previousDiscovery.fileStamps.keys.map {
+                        Self.codexResolvedPath(URL(fileURLWithPath: $0, isDirectory: false))
+                    })
+                    let newFiles = discoveredFiles.filter { !previousPaths.contains(Self.codexResolvedPath($0)) }
+                    Self.appendCodexActiveLookbackPaths(ordered(newFiles), state: &activeLookbackState)
+                }
+            }
             let canExtendSelectedPrefix = shouldSeedBoundedQueue
                 || (!isExactInventoryProofPass && !hasUnmaterializedPendingPaths)
             let boundedQueuePathCount = canExtendSelectedPrefix
                 ? min(Self.codexCatchUpScanCandidateLimit, activeLookbackState.pendingFilePaths.count)
                 : materializedPendingPathCount
-            let refreshSelection = Self.codexFilesScheduledForRefresh(
-                files,
-                activeLookbackState: &activeLookbackState,
-                context: CodexRefreshCandidateSelectionContext(
-                    fileURLsByPathKey: fileURLsByPathKey,
-                    shouldBoundCatchUp: shouldBoundCatchUp,
-                    boundedQueuePathCount: boundedQueuePathCount,
-                    preferNewest: options.preferNewestCodexSessionsFirst,
-                    listingMetadata: listingMetadata,
-                    workRecorder: options.codexScanWorkRecorderForTesting))
-            let filesScheduledForRefresh = refreshSelection.files
+            let filesScheduledForRefresh: [URL] = if shouldBoundCatchUp {
+                activeLookbackState.pendingFilePaths.prefix(boundedQueuePathCount).map {
+                    options.codexScanWorkRecorderForTesting?.record(\.codexCandidateSelectionVisits)
+                    let pending = URL(fileURLWithPath: $0)
+                    return fileURLsByPathKey[Self.codexPathKey(pending)] ?? pending
+                }
+            } else {
+                ordered(files)
+            }
+            let hasExhaustedVisitBudget = shouldBoundCatchUp
+                && activeLookbackState.pendingFilePaths.count > filesScheduledForRefresh.count
             let completionStatesBeforeScan = Self.codexCompletionStates(
                 paths: filesScheduledForRefresh.prefix(Self.codexCatchUpScanCandidateLimit).map(\.path),
                 cache: cache,
@@ -6628,21 +6222,24 @@ enum CostUsageScanner {
                 cachePathAliasIndex: cachePathAliasIndex,
                 scanHistoryHydrator: history,
                 projectPathResolver: CodexCanonicalProjectPathResolver(),
-                modelsDevCatalog: plan.modelsDevCatalog,
-                modelsDevCacheRoot: options.cacheRoot,
                 priorityTurns: plan.priorityTurns)
-            let scanContext = Self.codexFileScanContext(
+            let scanContext = CodexFileScanContext(
                 range: range,
-                options: options,
-                plan: plan,
+                forceFullScan: options.forceRescan || plan.windowExpanded
+                    || plan.priorityMetadataChanged || plan.needsProjectMetadataMigration,
+                sourceRowRecoveryPathKeys: plan.sourceRowRecoveryPathKeys,
+                dropDeferredCodexRows: options.forceRescan || plan.needsTurnIDCacheMigration,
+                requiresTurnIDCache: plan.needsTurnIDCacheMigration,
+                changedPriorityTurnIDs: plan.changedPriorityTurnIDs,
                 resources: resources,
                 checkCancellation: checkCancellation,
-                scanBudget: scanBudget)
+                scanBudget: scanBudget,
+                workRecorder: options.codexScanWorkRecorderForTesting)
             let scanResult = try Self.scanCodexFiles(
                 filesScheduledForRefresh,
+                liveBoundaries: liveBoundaries,
                 context: scanContext,
-                cache: &cache,
-                inheritedResolver: inheritedResolver)
+                cache: &cache)
             filePathsInScan.formUnion(scanResult.scannedPaths.map {
                 Self.codexPathKey(URL(fileURLWithPath: $0))
             })
@@ -6695,10 +6292,7 @@ enum CostUsageScanner {
                 finalizedLookbackState = state
             }
             cache.codexActiveLookbackState = finalizedLookbackState
-            if scanBudget.resumedPartialFileCount > 0
-                || scanBudget.deferredByBudgetFileCount > 0
-                || scanBudget.deferredByTimeBudgetFileCount > 0
-            {
+            if hasDeferredWork {
                 Self.log.info(
                     "Codex cost scan applied work limits",
                     metadata: [
@@ -6719,42 +6313,37 @@ enum CostUsageScanner {
 
             let shouldDropAllUnscannedFiles = options.forceRescan || plan.rootsChanged || cache.files.isEmpty
                 || plan.needsProjectMetadataMigration
-            let preserveMissingStaleFiles = !options.forceRescan
             if !shouldPageDiscovery {
+                func preserveMissing(_ path: String, usage: CostUsageFileUsage) -> Bool {
+                    plan.preserveUnavailableHistoryDuringRecovery
+                        || (!options.forceRescan && !usage.hasCurrentCodexParser
+                            && Self.isWithinCodexRoots(fileURL: URL(fileURLWithPath: path), roots: plan.roots))
+                }
                 for key in cache.files.keys
                     where !filePathsInScan.contains(Self.codexPathKey(URL(fileURLWithPath: key)))
                 {
                     guard let old = cache.files[key], old.codexArchived != true else { continue }
-                    if plan.preserveUnavailableHistoryDuringRecovery
-                        || (preserveMissingStaleFiles && !old.hasCurrentCodexParser
-                            && Self.isWithinCodexRoots(fileURL: URL(fileURLWithPath: key), roots: plan.roots)),
-                        !FileManager.default.fileExists(atPath: key) { continue }
+                    if preserveMissing(key, usage: old), !FileManager.default.fileExists(atPath: key) { continue }
                     let shouldDrop = shouldDropAllUnscannedFiles ||
                         old.touchesCodexScanWindow(
                             sinceKey: range.scanSinceKey,
                             untilKey: range.scanUntilKey,
                             calendar: range.calendar)
                     guard shouldDrop else { continue }
-                    Self.applyFileDays(cache: &cache, fileDays: old.days, sign: -1)
-                    cache.files.removeValue(forKey: key)
+                    Self.dropCachedCodexFile(path: key, cached: old, cache: &cache)
                 }
 
                 for key in cache.files.keys {
                     guard !shouldDropAllUnscannedFiles else { break }
-                    guard !scanResult.deferredCachePaths.contains(key) else { continue }
-                    guard let old = cache.files[key], old.codexArchived != true else { continue }
-                    guard old.touchesCodexScanWindow(
-                        sinceKey: range.scanSinceKey,
-                        untilKey: range.scanUntilKey,
-                        calendar: range.calendar)
+                    guard !scanResult.deferredCachePaths.contains(key), let old = cache.files[key],
+                          old.codexArchived != true, old.touchesCodexScanWindow(
+                              sinceKey: range.scanSinceKey,
+                              untilKey: range.scanUntilKey,
+                              calendar: range.calendar)
                     else { continue }
                     guard FileManager.default.fileExists(atPath: key) else {
-                        if plan.preserveUnavailableHistoryDuringRecovery
-                            || (preserveMissingStaleFiles && !old.hasCurrentCodexParser
-                                && Self.isWithinCodexRoots(fileURL: URL(fileURLWithPath: key), roots: plan.roots))
-                        { continue }
-                        Self.applyFileDays(cache: &cache, fileDays: old.days, sign: -1)
-                        cache.files.removeValue(forKey: key)
+                        if preserveMissing(key, usage: old) { continue }
+                        Self.dropCachedCodexFile(path: key, cached: old, cache: &cache)
                         continue
                     }
                 }
@@ -6792,35 +6381,18 @@ enum CostUsageScanner {
             cache.codexPricingKey = plan.codexPricingKey
             cache.codexPriorityMetadataKey = plan.codexPriorityMetadataKey
             cache.codexProjectMetadataVersion = Self.codexProjectMetadataVersion
-            let hasExhaustedVisitBudget = refreshSelection.exhaustedVisitBudget
-            let hasKnownBoundedWork = hasDeferredWork
-                || hasExhaustedVisitBudget
-                || cache.codexActiveLookbackState != nil
-                || fileIndex.hasPendingDiscovery
-            let progressUpdate = Self.updateCodexScanProgress(
+            let canValidateExactInventory = Self.updateCodexScanProgress(
                 cache: &cache,
                 context: CodexScanProgressUpdateContext(
                     inventoryPaths: filePathsInScan,
-                    hasKnownBoundedWork: hasKnownBoundedWork,
-                    hasDeferredWork: hasDeferredWork,
-                    hasExhaustedVisitBudget: hasExhaustedVisitBudget,
+                    hasDeferredWork: hasDeferredWork || hasExhaustedVisitBudget,
                     canReuseApproximateProgress: canReuseApproximateProgress,
-                    pendingQueuePathCount: cache.codexActiveLookbackState?.pendingFilePaths.count,
                     isDiscoveryComplete: !fileIndex.hasPendingDiscovery,
                     completionStatesBeforeScan: completionStatesBeforeScan,
                     workRecorder: options.codexScanWorkRecorderForTesting))
-            let scanProgress = progressUpdate.summary
-            let canValidateExactInventory = progressUpdate.isExact
-            cache.codexScanProcessedBytes = scanProgress.processedBytes
-            cache.codexScanTotalBytes = scanProgress.totalBytes
-            cache.codexScanCompletedFiles = scanProgress.completedFiles
-            cache.codexScanTotalFiles = scanProgress.totalFiles
             cache.codexSessionDiscovery = fileIndex.persistedState
-            let catchUpPending = !canValidateExactInventory
-                || scanProgress.completedFiles < scanProgress.totalFiles
-                || Self.hasRunnableCodexScanWork(cache: cache)
+            let catchUpPending = !canValidateExactInventory || Self.hasRunnableCodexScanWork(cache: cache)
             cache.codexScanCatchUpPending = catchUpPending
-            cache.codexPreviousReport = catchUpPending ? previousReport : nil
             if plan.inspectedPriorityTurns {
                 // Report pricing follows each successful inspected window, including an empty
                 // historical result. The independent live cursor remains suitable for resume.
@@ -6852,6 +6424,20 @@ enum CostUsageScanner {
                 }
             }
             cache.lastScanUnixMs = nowMs
+            let retained = catchUpPending ? previousReport?() ?? cache.codexPreviousReport : nil
+            cache.codexPreviousReport = nil
+            if let retained, retained.roots == plan.rootsFingerprint,
+               retained.timeZoneIdentifier == range.calendar.timeZone.identifier
+            {
+                var snapshot = Self.advancingCodexReport(
+                    retained, cache: cache, range: range, plan: plan, cacheRoot: options.cacheRoot)
+                // A rollover can force a bounded replay. Preserve overlapping days until it finishes.
+                if let until = snapshot.scanUntilKey, until < range.untilKey, until >= range.sinceKey {
+                    snapshot.scanUntilKey = range.untilKey
+                    snapshot.isPartial = true
+                }
+                cache.codexPreviousReport = snapshot
+            }
             try checkCancellation?()
             Self.saveCodexCache(
                 &cache,
@@ -6862,12 +6448,13 @@ enum CostUsageScanner {
                 previousReport: previousReport)
         }
 
+        guard buildReport else { return CostUsageDailyReport(data: [], summary: nil) }
         if let previous = Self.codexPreviousReport(
             cache: cache,
             range: range,
             rootsFingerprint: plan.rootsFingerprint)
         {
-            return previous.report
+            return previous.report(in: range)
         }
         return Self.buildCodexReportFromCache(
             cache: cache,
@@ -6877,20 +6464,10 @@ enum CostUsageScanner {
             priorityTurns: plan.priorityTurns)
     }
 
-    private struct CodexScanProgressSummary {
-        let processedBytes: Int64
-        let totalBytes: Int64
-        let completedFiles: Int
-        let totalFiles: Int
-    }
-
     private struct CodexScanProgressUpdateContext {
         let inventoryPaths: Set<String>
-        let hasKnownBoundedWork: Bool
         let hasDeferredWork: Bool
-        let hasExhaustedVisitBudget: Bool
         let canReuseApproximateProgress: Bool
-        let pendingQueuePathCount: Int?
         let isDiscoveryComplete: Bool
         let completionStatesBeforeScan: [String: Bool]
         let workRecorder: CodexScanWorkRecorder?
@@ -6898,35 +6475,23 @@ enum CostUsageScanner {
 
     private static func updateCodexScanProgress(
         cache: inout CostUsageCache,
-        context: CodexScanProgressUpdateContext) -> (summary: CodexScanProgressSummary, isExact: Bool)
+        context: CodexScanProgressUpdateContext) -> Bool
     {
-        if !context.hasKnownBoundedWork {
-            let summary = Self.codexScanProgress(
-                paths: context.inventoryPaths,
-                cache: cache,
-                workRecorder: context.workRecorder)
-            guard summary.completedFiles == summary.totalFiles else {
-                cache.codexScanInventoryPaths = nil
-                return (CodexScanProgressSummary(
-                    processedBytes: 0,
-                    totalBytes: 0,
-                    completedFiles: summary.completedFiles,
-                    totalFiles: summary.totalFiles), false)
-            }
-            cache.codexScanInventoryPaths = context.inventoryPaths.sorted()
-            return (summary, true)
+        cache.codexScanInventoryPaths = nil
+        cache.codexScanProcessedBytes = 0
+        cache.codexScanTotalBytes = 0
+        let pendingQueuePathCount = cache.codexActiveLookbackState?.pendingFilePaths.count
+        if context.isDiscoveryComplete, !context.hasDeferredWork, pendingQueuePathCount == nil {
+            return Self.validateCodexInventory(cache: &cache, context: context)
         }
 
-        let statesBeforeScan = context.canReuseApproximateProgress
-            ? context.completionStatesBeforeScan
-            : context.completionStatesBeforeScan.mapValues { _ in false }
         let statesAfterScan = Self.codexCompletionStates(
             paths: context.completionStatesBeforeScan.keys,
             cache: cache,
             includePreviouslyCompletedSnapshots: false)
-        let completionDelta = statesBeforeScan.reduce(into: 0) { delta, entry in
+        let completionDelta = context.completionStatesBeforeScan.reduce(into: 0) { delta, entry in
             let after = statesAfterScan[entry.key] ?? false
-            delta += (after ? 1 : 0) - (entry.value ? 1 : 0)
+            delta += (after ? 1 : 0) - (context.canReuseApproximateProgress && entry.value ? 1 : 0)
         }
         let previousCompletedFiles = context.canReuseApproximateProgress
             ? max(0, cache.codexScanCompletedFiles ?? 0)
@@ -6936,7 +6501,7 @@ enum CostUsageScanner {
             : 0
         var completedFiles = max(0, previousCompletedFiles + completionDelta)
         let totalFiles = max(previousTotalFiles, context.inventoryPaths.count, 1)
-        if let pendingQueuePathCount = context.pendingQueuePathCount {
+        if let pendingQueuePathCount {
             completedFiles = max(completedFiles, max(0, totalFiles - pendingQueuePathCount))
         }
 
@@ -6948,21 +6513,17 @@ enum CostUsageScanner {
         let incompleteSelectedFiles = statesAfterScan.values.count(where: { !$0 })
         let canCloseFinalFile = context.isDiscoveryComplete
             && !context.hasDeferredWork
-            && !context.hasExhaustedVisitBudget
             && incompleteSelectedFiles == 0
-            && (context.pendingQueuePathCount ?? 0) <= 1
+            && (pendingQueuePathCount ?? 0) <= 1
         if canCloseFinalFile {
             completedFiles = min(completedFiles, totalFiles)
         } else {
             completedFiles = min(completedFiles, max(0, totalFiles - max(1, incompleteSelectedFiles)))
         }
 
-        cache.codexScanInventoryPaths = nil
-        return (CodexScanProgressSummary(
-            processedBytes: 0,
-            totalBytes: 0,
-            completedFiles: completedFiles,
-            totalFiles: totalFiles), false)
+        cache.codexScanCompletedFiles = completedFiles
+        cache.codexScanTotalFiles = totalFiles
+        return false
     }
 
     private static func codexCompletionStates(
@@ -7022,65 +6583,35 @@ enum CostUsageScanner {
         } == true ? targetSize : nil
     }
 
-    private static func codexScanProgress(
-        paths: Set<String>,
-        cache: CostUsageCache,
-        workRecorder: CodexScanWorkRecorder? = nil) -> CodexScanProgressSummary
+    /// Byte progress is published only for a fully validated inventory. An incomplete file
+    /// contributes to the file count but needs no extra prefix read to estimate discarded bytes.
+    private static func validateCodexInventory(
+        cache: inout CostUsageCache,
+        context: CodexScanProgressUpdateContext) -> Bool
     {
-        var processedBytes: Int64 = 0
-        var totalBytes: Int64 = 0
-        var completedFiles = 0
-        var totalFiles = 0
+        let paths = context.inventoryPaths.sorted()
         var seenIdentities: Set<String> = []
-
-        for path in paths.sorted() {
-            workRecorder?.recordCodexProgressAccountingVisit()
-            let fileURL = URL(fileURLWithPath: path)
-            let metadata = Self.codexFileMetadata(fileURL: fileURL)
-            let identity = metadata.fileId ?? fileURL.standardizedFileURL.path
-            guard seenIdentities.insert(identity).inserted else { continue }
-            totalFiles += 1
-
-            let usage = cache.files[path] ?? cache.files[fileURL.standardizedFileURL.path]
-            guard let usage else {
-                totalBytes += max(0, metadata.size)
-                continue
-            }
-            if let logicalTargetSize = Self.completedCodexLogicalTargetSize(
-                metadata: metadata,
-                usage: usage)
-            {
-                totalBytes += logicalTargetSize
-                processedBytes += logicalTargetSize
-                completedFiles += 1
-                continue
-            }
-            if let logicalTargetSize = Self.codexResumableScanTargetSize(
-                metadata: metadata,
-                cached: usage)
-            {
-                totalBytes += logicalTargetSize
-                processedBytes += min(logicalTargetSize, max(0, usage.parsedBytes ?? 0))
-                continue
-            }
-
-            totalBytes += max(0, metadata.size)
-            let identityMatches = usage.codexScanFileId == nil || usage.codexScanFileId == metadata.fileId
-            guard identityMatches,
-                  usage.mtimeUnixMs == metadata.mtimeUnixMs,
-                  usage.size == metadata.size
+        var completedFiles = 0
+        var completedBytes: Int64 = 0
+        for path in paths {
+            context.workRecorder?.record(\.codexProgressAccountingVisits)
+            let url = URL(fileURLWithPath: path)
+            let metadata = Self.codexFileMetadata(fileURL: url)
+            let identity = metadata.fileId ?? url.standardizedFileURL.path
+            guard seenIdentities.insert(identity).inserted,
+                  let usage = cache.files[path] ?? cache.files[url.standardizedFileURL.path],
+                  let size = Self.completedCodexLogicalTargetSize(metadata: metadata, usage: usage)
             else { continue }
-            let parsedBytes = min(
-                max(0, metadata.size),
-                max(0, usage.parsedBytes ?? (usage.codexScanComplete == false ? 0 : usage.size)))
-            processedBytes += parsedBytes
+            completedFiles += 1
+            completedBytes += size
         }
-
-        return CodexScanProgressSummary(
-            processedBytes: processedBytes,
-            totalBytes: totalBytes,
-            completedFiles: completedFiles,
-            totalFiles: totalFiles)
+        cache.codexScanCompletedFiles = completedFiles
+        cache.codexScanTotalFiles = seenIdentities.count
+        guard completedFiles == seenIdentities.count else { return false }
+        cache.codexScanInventoryPaths = paths
+        cache.codexScanProcessedBytes = completedBytes
+        cache.codexScanTotalBytes = completedBytes
+        return true
     }
 
     private struct CodexFileScanResult {
@@ -7092,9 +6623,9 @@ enum CostUsageScanner {
 
     private static func scanCodexFiles(
         _ files: [URL],
+        liveBoundaries: [Int],
         context: CodexFileScanContext,
-        cache: inout CostUsageCache,
-        inheritedResolver: CodexInheritedTotalsResolver) throws -> CodexFileScanResult
+        cache: inout CostUsageCache) throws -> CodexFileScanResult
     {
         var scanState = CodexScanState()
         var bufferedForkRetries: [URL] = []
@@ -7102,27 +6633,39 @@ enum CostUsageScanner {
         var scannedPaths = Set(files.map(\.path))
         var attemptedPaths: Set<String> = []
         var processedPaths: Set<String> = []
-        for fileURL in files {
-            if context.scanBudget?.shouldStopBeforeNextFile() == true {
-                break
-            }
+        let inheritedResolver = context.resources.inheritedResolver
+        func scan(_ fileURL: URL, state: inout CodexScanState, dependency: Bool = false) throws {
             context.scanBudget?.fileAttempts += 1
             context.workRecorder?.recordCodexFileScanAttempt(path: Self.codexPathKey(fileURL))
+            if dependency { scannedPaths.insert(fileURL.path) }
             attemptedPaths.insert(fileURL.path)
             let outcome = try Self.scanCodexFile(
                 fileURL: fileURL,
                 context: context,
                 cache: &cache,
-                state: &scanState)
-            if case .processed = outcome {
-                processedPaths.insert(fileURL.path)
-            }
+                state: &state,
+                loadHistoryBeforeFreshness: dependency)
+            if case .processed = outcome { processedPaths.insert(fileURL.path) }
             let usage = cache.files[fileURL.path]
             inheritedResolver.updateCachedUsage(fileURL: fileURL, usage: usage)
-            if Self.shouldRetryBufferedCodexFork(usage) {
-                bufferedForkRetries.append(fileURL)
+            if Self.shouldRetryBufferedCodexFork(usage) { bufferedForkRetries.append(fileURL) }
+        }
+
+        // Reserve history's quarter first, then share the live allowance between
+        // the newest day and older visible files. There are at most two boundaries.
+        func scanGroups(through end: Int, boundaries: ArraySlice<Int>) throws {
+            let start = boundaries.last ?? 0
+            if start > 0 {
+                try context.scanBudget?.withLiveScanBudget {
+                    try scanGroups(through: start, boundaries: boundaries.dropLast())
+                }
+            }
+            for fileURL in files[start..<end] {
+                if context.scanBudget?.shouldStopBeforeNextFile() == true { break }
+                try scan(fileURL, state: &scanState)
             }
         }
+        try scanGroups(through: files.count, boundaries: liveBoundaries.prefix { $0 < files.count })
 
         // Parents outside the requested history window are discovered only after parsing their
         // children. Scan those dependencies through the same budgeted path and retain their cache
@@ -7141,24 +6684,7 @@ enum CostUsageScanner {
                 if context.scanBudget?.shouldStopBeforeNextFile() == true {
                     break dependencyScan
                 }
-                context.scanBudget?.fileAttempts += 1
-                context.workRecorder?.recordCodexFileScanAttempt(path: Self.codexPathKey(fileURL))
-                scannedPaths.insert(fileURL.path)
-                attemptedPaths.insert(fileURL.path)
-                let outcome = try Self.scanCodexFile(
-                    fileURL: fileURL,
-                    context: context,
-                    cache: &cache,
-                    state: &dependencyState,
-                    loadHistoryBeforeFreshness: true)
-                if case .processed = outcome {
-                    processedPaths.insert(fileURL.path)
-                }
-                let usage = cache.files[fileURL.path]
-                inheritedResolver.updateCachedUsage(fileURL: fileURL, usage: usage)
-                if Self.shouldRetryBufferedCodexFork(usage) {
-                    bufferedForkRetries.append(fileURL)
-                }
+                try scan(fileURL, state: &dependencyState, dependency: true)
             }
         }
 
@@ -7198,28 +6724,6 @@ enum CostUsageScanner {
             && usage.hasBufferedCodexForkRetryLines
     }
 
-    private static func codexFileScanContext(
-        range: CostUsageDayRange,
-        options: Options,
-        plan: CodexRefreshPlan,
-        resources: CodexScanResources,
-        checkCancellation: CancellationCheck?,
-        scanBudget: CodexScanBudget? = nil) -> CodexFileScanContext
-    {
-        CodexFileScanContext(
-            range: range,
-            forceFullScan: options.forceRescan || plan.windowExpanded
-                || plan.priorityMetadataChanged || plan.needsProjectMetadataMigration,
-            sourceRowRecoveryPathKeys: plan.sourceRowRecoveryPathKeys,
-            dropDeferredCodexRows: options.forceRescan || plan.needsTurnIDCacheMigration,
-            requiresTurnIDCache: plan.needsTurnIDCacheMigration,
-            changedPriorityTurnIDs: plan.changedPriorityTurnIDs,
-            resources: resources,
-            checkCancellation: checkCancellation,
-            scanBudget: scanBudget,
-            workRecorder: options.codexScanWorkRecorderForTesting)
-    }
-
     static func sortedCodexSessionFilesNewestFirst(
         _ files: [URL],
         metadata: CodexListingMetadataReader = { Self.codexFileMetadata(fileURL: $0) }) -> [URL]
@@ -7240,24 +6744,18 @@ enum CostUsageScanner {
     private static func reconcileCodexCachePathAliases(
         metadata: CodexFileMetadata,
         cache: inout CostUsageCache,
-        aliasIndex: CodexCachePathAliasIndex,
-        history: CodexScanHistoryHydrator,
-        inheritedResolver: CodexInheritedTotalsResolver) -> String?
+        context: CodexFileScanContext) -> String?
     {
+        let aliasIndex = context.resources.cachePathAliasIndex
+        let history = context.resources.scanHistoryHydrator
+        let inheritedResolver = context.resources.inheritedResolver
         guard let fileID = metadata.fileId else { return nil }
         var aliases = aliasIndex.aliases(fileID: fileID, excludingPath: metadata.path)
         guard !aliases.isEmpty else { return nil }
 
         if cache.files[metadata.path] == nil, let migratedPath = aliases.first {
-            let hydratedPaths = history.hydrate(
-                for: [URL(fileURLWithPath: migratedPath)],
-                cache: &cache)
-            for path in hydratedPaths {
-                inheritedResolver.updateCachedUsage(fileURL: URL(fileURLWithPath: path), usage: cache.files[path])
-            }
-            guard history.isHydrated(
-                for: [URL(fileURLWithPath: migratedPath)],
-                cache: cache)
+            guard Self.hydrateCodexScanHistory(
+                for: URL(fileURLWithPath: migratedPath), context: context, cache: &cache)
             else { return migratedPath }
             cache.files[metadata.path] = cache.files.removeValue(forKey: migratedPath)
             history.removeHistory(path: migratedPath)
@@ -7270,10 +6768,7 @@ enum CostUsageScanner {
             aliases.removeFirst()
         }
         for alias in aliases {
-            if let stale = cache.files[alias] {
-                Self.applyFileDays(cache: &cache, fileDays: stale.days, sign: -1)
-                cache.files.removeValue(forKey: alias)
-            }
+            Self.dropCachedCodexFile(path: alias, cached: cache.files[alias], cache: &cache)
             history.removeHistory(path: alias)
             aliasIndex.remove(path: alias)
         }

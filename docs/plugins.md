@@ -106,6 +106,9 @@ The API plugin needs no browser access; the existing console and local sources r
 [Tripo](tripo.md) reads available and reserved API credits with one fixed-origin bearer request. It keeps credits
 as credits, without inferred quota windows or dollar conversions.
 
+[Meshy](meshy.md) reads spendable account or shared team credits with one fixed-origin bearer request.
+It displays the total balance without inferring a quota or reset.
+
 [TrustedRouter](trustedrouter.md) reads the current API key's microdollar limit and spend with one fixed-origin
 bearer request. Remaining is the API's reservation-aware amount, without inferred reset dates.
 
@@ -382,6 +385,8 @@ so portable third-party plugins must use the host helpers below instead of ECMA-
   symbols and decimal half-even rounding. For USD, `49.585` becomes `$49.58`, `-0.0` becomes `-$0.00`, and `1e-7`
   becomes `$0.00`; CNY uses `CN¥`. No JavaScript `Intl` implementation is required.
 - `ctx.jwt.decode(token)` decodes (but does not authenticate) a JWT JSON payload.
+- `ctx.finiteNumber(value)` accepts finite numbers and nonblank strings that convert to finite numbers.
+  Other inputs return `undefined`, including booleans, arrays and null.
 - `ctx.pct(used, limit)` returns a finite percentage clamped to 0–100; non-positive limits map to 100.
 - `ctx.isDetailLabel(value)` checks the native provider-detail label rules, including whitespace and Unicode character limits; it performs no I/O and returns false for non-strings.
 
@@ -413,6 +418,8 @@ cross-process locking. Removing the source file manually does not delete state. 
 cookies, and tokens belong in secure settings. Storage does not alter `ctx.cache` or the settings `persist` allowlist.
 
 Bundled first-party providers that have cut over to JavaScript use the shared runtime's 20-second hung-script watchdog.
+If a bundled strategy receives a nonpositive or nonfinite timeout, it uses that default. Positive provider-specific
+budgets and the separate HTTP request limits still apply.
 Default API plugin descriptors retain a strategy for each declared timeout, reusing its initialized runtime across
 refreshes. Each fetch still reads current settings and credentials and requests fresh usage. Overlapping fetches use
 separate temporary runtimes so one account cannot consume another account's fetch deadline. Web strategies keep
@@ -516,6 +523,12 @@ provider images (or manifest fallback), without new timers, status items or netw
 Plugin cards show `resetsAt` using the app's countdown or absolute-time preference. When no usable timestamp is
 available, `resetDescription` supplies the reset text through the same formatter as built-in providers. A refresh
 failure appears alongside the last successful usage until a subsequent refresh succeeds.
+
+Primary, secondary, and tertiary bars derive a pace marker from an explicit `windowMinutes` and an active `resetsAt`.
+The existing **Show pace** preference controls it. The marker follows the used/remaining display direction, while
+its colour compares consumed usage with expected consumption: green when at or below pace, red when ahead.
+On-track or exhausted usage and windows without usable timing metadata have no marker. No additional plugin field is
+needed; detail rows retain their separate consumed `progress`/`pace` contract below.
 
 Rate windows may include `quotaLimit` (a positive finite number) and `quotaUnit` (`credits`, `requests`, or an
 ISO currency code) alongside `usedPercent`. Built-in provider cards use these units for monthly daily targets;
@@ -623,6 +636,17 @@ After successfully compiling a new revision, CodexBar removes that file's supers
 runtimes keep their own source in memory and continue running. Transpile failures preserve the previous cache output
 and appear as that plugin's Settings error.
 
+## Rotate saved secrets
+
+Use `codexbar plugin secret set <plugin> <key> < secret-file` to rotate a declared `secure` setting, or
+`codexbar plugin secret unset <plugin> <key>` to remove it. Values are accepted only from piped stdin,
+never command arguments or interactive terminal input. Empty input is rejected; trailing line endings are removed.
+Both commands support `--json` without exposing the value and refuse unsupported config schema versions or ambiguous target-plugin records.
+They replace only a losslessly decoded plugin record, preserving every unrelated byte, including future fields and duplicate unrelated provider records. They use the app's private `config.json` store and
+reject concurrent config changes with `config changed, retry`. The app reloads on its next config-file event and
+rejects stale pending saves, including termination saves. Retry local edits after reloading a conflict.
+CLI environment overrides continue to take precedence over saved secrets.
+
 ## Install, approve, run, and delete
 
 1. Open **Settings → Plugins** and choose **Install…**, or copy one `.js`/`.ts` file into the providers directory.
@@ -656,7 +680,7 @@ error and can also be deleted.
 
 ## Security and limitations
 
-User plugins share one process-lifetime HTTP session with a stateless delegate. Each request has its own response
+User plugins share one process-lifetime base HTTP session with a stateless delegate. An explicit network proxy uses the shared routed-session factory with the same isolation. Each request has its own response
 buffer and byte limit; completion or cancellation removes its state. The session retains no plugin runtime or client.
 Cookies, caches, and credential storage remain disabled, redirects are refused, and both session timeouts remain 15 seconds.
 
@@ -753,8 +777,10 @@ cookie. This never forwards the first host's cookie to its sibling and never per
 Qwen Cloud's cross-origin dashboard navigation remains outside this contract.
 
 Bundled plugins that declare multiple cookie domains use separate Keychain-backed cache scopes for each requested
-domain under the default header policy. Single-domain plugins retain their existing provider cache. Automatic imports query only the requested domain;
-the default browser is Chrome, with existing provider browser-order overrides preserved. Manual headers bypass the
+domain under the default header policy. Single-domain plugins retain their existing provider cache.
+Declare the request host and any shared parents, then ask for the request host. The broker treats a declared
+parent of another cookie domain as a discovery scope only and refuses raw headers for it before cache access.
+Use request-URL cookie selection for sites that need both hosts as destinations. Manual headers bypass the
 cache and browser import, and Off fails before either is accessed.
 
 Call `ctx.browser.rejectCookie(domain)` after the server rejects a session. The host checks the declared domain and
@@ -779,7 +805,8 @@ Bundled scripts own requests, error classification, and snapshot mapping; Swift 
 | [Moonshot](moonshot.md) | `moonshot.ts` runs on both engines. Swift resolves the regional credential and `BASE_URL`; the script validates fixed International/China origins and uses `ctx.format.currency` for identity-only balance/deficit text. |
 | [DeepInfra](deepinfra.md) | Both engines require both billing GETs, preserve prepaid deductions and monthly cents conversion, and retry transient failures once. |
 | [ZenMux](zenmux.md) | Both engines require subscription quotas. Optional USD PAYG enrichment failures preserve quotas except for credential rejection and cancellation. |
-| [Atlas Cloud](atlascloud.md), [Vercel AI Gateway](vercel.md) | Fixed-origin bearer GETs return account/team balances as generic details without quota windows. Scripts classify HTTP failures; the host bounds retries. |
+| [Atlas Cloud](atlascloud.md) | Fixed-origin bearer GET returns the account balance as generic details without quota windows. Script classifies HTTP failures; the host bounds retries. |
+| [Vercel AI Gateway](vercel.md) | Fixed-origin bearer GET returns team credits and optional Token Pass details; a present Token Pass 5-hour window is the primary quota. Script classifies HTTP failures; the host bounds retries. |
 | [GitKraken AI](gitkraken.md) | First-party bearer GET with optional organization scope returns generic weekly windows/details. |
 | [Charm Hyper](hyper.md) | Declared-domain cookies read the signed-in Hyper dashboard; a secure API key reaches the fixed credits endpoint. TypeScript owns session preference, API fallback, errors, and HC balance parsing. |
 | [Zed](zed.md) | Swift discovers editor settings and Keychain credentials. Opt-in browser billing uses only the declared `zed.dev` cookie session, never editor credentials. |
@@ -859,3 +886,6 @@ because they lack read permission. Unavailable spend keeps its documented reason
 [Parallel](parallel.md) reads the prepaid credit balance through the shared cookie host with a session-cookie POST
 to the platform dashboard's internal balance endpoint. Parallel API keys cannot read the balance, and its Account API
 needs OAuth, so the provider is web-only. A changed response shape fails parsing instead of reporting zero.
+
+[Higgsfield](higgsfield.md) reads the selected workspace’s plan credits with one bearer GET. Its native adapter
+reads the existing Higgsfield CLI session and leaves sign-in, workspace selection and renewal to the CLI.

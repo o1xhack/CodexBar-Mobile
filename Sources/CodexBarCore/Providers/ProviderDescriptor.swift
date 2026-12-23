@@ -25,6 +25,12 @@ public enum ProviderTokenCostHintPlacement: Sendable, Equatable {
 public enum ProviderTokenHistoryPresentation: Sendable, Equatable {
     case costAndTokens
     case tokensOnly
+    case costWhenAvailable
+
+    /// Keeps the token history visible when the provider has no price for any recorded turn.
+    public func showsTokensOnly(hasEstimates: Bool) -> Bool {
+        self == .tokensOnly || (self == .costWhenAvailable && !hasEstimates)
+    }
 }
 
 public struct ProviderTokenCostConfig: Sendable {
@@ -43,6 +49,7 @@ public struct ProviderTokenCostConfig: Sendable {
     public let showsRequestHistory: Bool
     public let hintPlacement: ProviderTokenCostHintPlacement
     public let chartEstimateDisclaimer: ProviderTokenCostHint?
+    /// Billing-day calendar for history selection and charts; nil follows the local-log bucket calendar.
     public let chartCalendar: Calendar?
     public let presentation: ProviderTokenHistoryPresentation
 
@@ -92,10 +99,17 @@ public struct ProviderHistoryCapability: Sendable, Equatable {
 
     public let alwaysTracksPlanUtilization: Bool
     public let supportsPlanUtilization: Bool
+    /// Require an account on the observation itself before carrying quota state across refreshes.
+    public let requiresSnapshotIdentity: Bool
 
-    public init(alwaysTracksPlanUtilization: Bool, supportsPlanUtilization: Bool = true) {
+    public init(
+        alwaysTracksPlanUtilization: Bool,
+        supportsPlanUtilization: Bool = true,
+        requiresSnapshotIdentity: Bool = false)
+    {
         self.alwaysTracksPlanUtilization = alwaysTracksPlanUtilization
         self.supportsPlanUtilization = supportsPlanUtilization
+        self.requiresSnapshotIdentity = requiresSnapshotIdentity
     }
 }
 
@@ -135,6 +149,7 @@ public struct ProviderMenuBarMetricCapabilities: Sendable, Equatable {
     public let laneShortLabels: [ProviderUsageLane: String]
     /// Compact menu bar tags keyed like `namedExtras`; extras without a tag render their full title.
     public let namedExtraShortLabels: [String: String]
+    public let namedExtraFamilyTags: [String: String]
     /// Picker overrides when family lane names differ from Session and Weekly.
     public let pickerLabels: [ProviderMenuBarMetric: String]
 
@@ -144,6 +159,7 @@ public struct ProviderMenuBarMetricCapabilities: Sendable, Equatable {
         namedExtras: [String: String] = [:],
         laneShortLabels: [ProviderUsageLane: String] = [:],
         namedExtraShortLabels: [String: String] = [:],
+        namedExtraFamilyTags: [String: String] = [:],
         pickerLabels: [ProviderMenuBarMetric: String] = [:])
     {
         self.supported = supported
@@ -151,6 +167,7 @@ public struct ProviderMenuBarMetricCapabilities: Sendable, Equatable {
         self.namedExtras = namedExtras
         self.laneShortLabels = laneShortLabels
         self.namedExtraShortLabels = namedExtraShortLabels
+        self.namedExtraFamilyTags = namedExtraFamilyTags
         self.pickerLabels = pickerLabels
     }
 

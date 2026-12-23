@@ -118,7 +118,7 @@ extension SettingsStore {
 
     subscript(providerConfig provider: UsageProvider, field field: ProviderConfigStringField) -> String {
         get {
-            field.read(from: self.configSnapshot.providerConfig(for: provider.instanceID))
+            field.read(from: self.providerConfig(for: provider))
         }
         set {
             self.updateProviderConfig(provider: provider) { entry in
@@ -143,7 +143,7 @@ extension SettingsStore {
     {
         Binding(
             get: {
-                self.configSnapshot.providerConfig(for: provider.instanceID)?.pluginSecrets?[key] ?? ""
+                self.providerConfig(for: provider)?.pluginSecrets?[key] ?? ""
             },
             set: { value in
                 self.updateProviderConfig(provider: provider) { entry in
@@ -153,15 +153,6 @@ extension SettingsStore {
                 }
                 self.logSecretUpdate(provider: provider, field: logField, value: value)
             })
-    }
-
-    func providerCookieSourceBinding(
-        provider: UsageProvider,
-        fallback: ProviderCookieSource) -> Binding<ProviderCookieSource>
-    {
-        Binding(
-            get: { self.resolvedCookieSource(provider: provider, fallback: fallback) },
-            set: { self.setCookieSource($0, provider: provider) })
     }
 
     func setCookieSource(_ source: ProviderCookieSource, provider: UsageProvider) {
@@ -179,7 +170,7 @@ extension SettingsStore {
 
     /// The user accent override for a provider, or nil when the provider keeps its shipped color.
     func accentColorOverride(for provider: UsageProvider) -> ProviderColor? {
-        guard let raw = self.configSnapshot.providerConfig(for: provider.instanceID)?.accentColor else { return nil }
+        guard let raw = self.providerConfig(for: provider)?.accentColor else { return nil }
         return ProviderColor(hexString: raw)
     }
 
@@ -222,9 +213,7 @@ extension SettingsStore {
 
     func setQuotaWarningThresholds(provider: UsageProvider, window: QuotaWarningWindow, thresholds: [Int]?) {
         let sanitizedThresholds = thresholds.map(QuotaWarningThresholds.sanitized)
-        let currentThresholds = self.quotaWarningWindowConfig(provider: provider, window: window)?
-            .thresholds
-            .map(QuotaWarningThresholds.sanitized)
+        let currentThresholds = self.explicitQuotaWarningThresholds(provider: provider, window: window)
         guard currentThresholds != sanitizedThresholds else { return }
 
         self.updateQuotaWarningWindow(provider: provider, window: window) { $0.thresholds = sanitizedThresholds }
@@ -236,16 +225,12 @@ extension SettingsStore {
         thresholds: [Int]?)
     {
         guard let windowConfig = self.quotaWarningWindowConfig(provider: provider, window: window),
-              windowConfig.hasOverride
-        else { return }
-
-        let sanitizedThresholds = thresholds.map(QuotaWarningThresholds.sanitized)
-        let currentThresholds = windowConfig.thresholds.map(QuotaWarningThresholds.sanitized)
-        let inheritedThresholds = QuotaWarningThresholds.sanitized(self.quotaWarningThresholds(window))
-        if currentThresholds == nil, sanitizedThresholds == inheritedThresholds {
+              windowConfig.hasOverride else { return }
+        if windowConfig.thresholds == nil,
+           thresholds.map(QuotaWarningThresholds.sanitized) == self.quotaWarningThresholds(window)
+        {
             return
         }
-
         self.setQuotaWarningThresholds(provider: provider, window: window, thresholds: thresholds)
     }
 
@@ -340,7 +325,7 @@ extension SettingsStore {
         provider: UsageProvider,
         fallback: ProviderCookieSource) -> ProviderCookieSource
     {
-        let source = self.configSnapshot.providerConfig(for: provider.instanceID)?.cookieSource ?? fallback
+        let source = self.providerConfig(for: provider)?.cookieSource ?? fallback
         guard self.debugDisableKeychainAccess == false else { return source == .off ? .off : .manual }
         return source
     }

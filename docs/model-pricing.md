@@ -28,6 +28,10 @@ fall back to the catalog's embedded fetch time. The 24-hour TTL and 15-minute un
 use the effective fetch time, including after relaunch. The version-1 catalog remains readable by older releases,
 which ignore the sidecar and use its embedded fetch time. Successful saves invalidate the decoded catalog memo.
 
+Concurrent readers share one decode per cached file revision. A changed catalog or sidecar gets a new entry,
+so an older read finishing later cannot replace the new result. The decoded catalog shares immutable model records across lookups and fallback merges. Each dictionary bucket
+holds one reference, so unused capacity does not reserve space for every optional price and context tier.
+
 Refreshes preserve cached pricing for removed models using a provider-local stable-identity index. The index and model-ID normalization memo exist only during the merge; lookups likewise build their normalized-ID index only for the current provider and call. These indexes do not change cache lifetimes, provider boundaries, alias precedence, or dated snapshot pricing.
 
 Fresh OpenCodex dashboard loads and the opt-in CLI OpenCodex payload also refresh the catalog, even when
@@ -49,6 +53,7 @@ Local cost scanners preserve that scope when selecting a catalog:
 - Claude's [documented `k3[1m]` alias](https://www.kimi.com/code/docs/en/third-party-tools/claude-code.html) resolves to `kimi-for-coding/k3` after exact-row lookup, including the existing `kimi-coding/` and `kimi-for-coding/` routes. Recorded model names stay unchanged; other context variants and paid Moonshot routes are not inferred. Catalog zero rates remain known estimates, not a claim that subscriptions or extra usage are free.
 - OpenAI's [Daybreak aliases](https://developers.openai.com/api/docs/pricing) resolve like the unsuffixed `gpt-5.6` alias: `gpt-daybreak-blue-latest` prices as `gpt-5.6-sol` and `gpt-daybreak-red-latest` as `gpt-5.6-cyber`. Native usage rows retain raw model evidence; Codex aggregate model IDs follow the canonicalizer.
 - Antigravity's Gemini 3.1 Pro aliases (`gemini-pro-default`, `gemini-pro-agent`, and the `gemini-3.1-pro` effort tiers) price as `gemini-3.1-pro-preview`, the only catalogued Gemini 3.1 Pro row. The alias is provider-local; recorded model names stay unchanged.
+- Antigravity's `claude-sonnet-5-5-medium`, `claude-sonnet-5-5-high`, and `claude-opus-5-5-high` fall back to their respective base model's rates only after exact pricing fails. Effort changes token usage, not the per-token rate. Estimates use the logged tokens and keep the recorded model names.
 - Antigravity's safety-routed alias `gemini-3.7-flash-safety-le` prices as `gemini-3.7-flash`: the usage record's model enum ID matches ordinary `gemini-3.7-flash` turns. The alias is provider-local; the recorded model name stays unchanged.
 - Antigravity's exact recorded `gpt-oss-120b-medium` name falls back to `google-vertex` / `openai/gpt-oss-120b-maas` after existing model lookups. [Google's Vertex list price](https://cloud.google.com/vertex-ai/generative-ai/pricing) is $0.09 input and $0.36 output per million tokens (verified October 5, 2026); CodexBar reads the rates from [models.dev's catalog entry](https://github.com/anomalyco/models.dev/blob/8ce27fe1f811a0f63100826e9a7965af0afd96d9/providers/google-vertex/models/openai/gpt-oss-120b-maas.toml). Missing cache rates use the input rate, as in the existing Claude resolver. Unknown-price refresh includes this exact entry; other effort suffixes and reseller prices are not inferred. The displayed name stays unchanged, and dollars remain public API estimates rather than Antigravity charges.
 - Grok Build (`cursor`) usage-event list-price estimates (only when `totalCents` is omitted): after the existing Codex and Claude routes, Grok IDs resolve through models.dev provider `xai`, then bundled [xAI public list prices](https://docs.x.ai/developers/pricing) for exact `grok-4.5` / `grok-4.6` / `grok-4.7` rows. xAI's long-context tier starts at **200,000 prompt tokens**, including cached reads; unrelated providers keep their own threshold semantics. Composer IDs `composer-2.5` and `composer-2.5-fast` use Cursor's [published list prices](https://cursor.com/docs/models-and-pricing) (models.dev has no composer entry). No guessed aliases. Vendor-supplied `totalCents` (including zero) is never overridden; amounts remain list-price estimates, not a Grok Build bill.
@@ -123,7 +128,7 @@ Values are USD per million tokens. For native Codex session scans, resolution or
 
 [Free Codex Auto-review requests](codex.md#cost-usage-local-log-scan) use **overlay > Auto-review waiver ($0) > models.dev > builtin**. A `codex-auto-review` or `openai/codex-auto-review` entry prices them at that rate. Without one, they cost $0, and models.dev and bundled rates never apply.
 
-The overlay applies to native Codex/OpenAI-compatible pricing and OpenCodex estimates. OpenCodex checks
+The overlay applies to native Codex/OpenAI-compatible pricing, [Muse Code](muse.md), and OpenCodex estimates. OpenCodex checks
 the recorded provider/model identity before its provider catalog; its caller-supplied snapshot overlay
 takes precedence over the app-level overlay. Bare model keys remain global overrides with the documented
 bare-key precedence below. Use full keys such as `openrouter/openai/gpt-5.4` to scope routed prices.

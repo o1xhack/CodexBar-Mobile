@@ -5,6 +5,7 @@ extension SettingsStore {
     func exportPreferences() throws -> PreferencesDocument {
         var document = PreferencesDocument()
         try document.include(self.syncedPreferences)
+        try document.set("resetTimesShowBoth", self.resetTimesShowBoth)
         try document.set("limitResetNotificationsEnabled", self.limitResetNotificationsEnabled)
         try document.set("codexResetCreditExpiryNotificationsEnabled", self.codexResetCreditExpiryNotificationsEnabled)
         try document.set("upcomingResetNotificationsEnabled", self.upcomingResetNotificationsEnabled)
@@ -14,10 +15,9 @@ extension SettingsStore {
         try document.set("menuBarColorByProvider", self.menuBarColorByProvider)
         try document.set("mergedOverviewLayout", self.mergedOverviewLayout.rawValue)
         if self.userDefaults.object(forKey: "mergedOverviewSelectedProviders") != nil {
-            let active = self.orderedProviders().filter { self.providerEnablement[$0] ?? false }
             try document.set(
                 "mergedOverviewSelectedProviders",
-                self.resolvedMergedOverviewProviders(activeProviders: active)
+                self.resolvedMergedOverviewProviders(activeProviders: self.enabledProviderOrder)
                     .map(\.rawValue))
         }
         try document.set("switcherShortcuts", self.providerSwitcherShortcuts)
@@ -31,6 +31,7 @@ extension SettingsStore {
         let consent = self.adaptiveActivityScanConsent
         self.applySyncedPreferences(synced)
         if self.adaptiveActivityScanConsent != consent { self.adaptiveActivityScanConsent = consent }
+        if let value = document.resetTimesShowBoth { self.resetTimesShowBoth = value }
         if let value: Bool = try document.value("limitResetNotificationsEnabled") {
             self.limitResetNotificationsEnabled = value
         }
@@ -57,9 +58,8 @@ extension SettingsStore {
         }
         if let value: [String] = try document.value("mergedOverviewSelectedProviders") {
             self.mergedOverviewSelectedProviders = value.compactMap(ProviderInstanceID.init(rawValue:))
-            let active = self.orderedProviders().filter { self.providerEnablement[$0] ?? false }
             self.userDefaults.set(
-                active.map(\.rawValue).sorted(),
+                self.enabledProviderOrder.map(\.rawValue).sorted(),
                 forKey: Self.mergedOverviewSelectionEditedActiveProvidersKey)
         }
         if let value: [String: String] = try document.value("switcherShortcuts") {

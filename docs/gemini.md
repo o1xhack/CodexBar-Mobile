@@ -19,10 +19,17 @@ quota display. Antigravity remains a separate provider.
 - **Gemini app** is an explicit `web` source for the 5-hour and weekly limits shown at
   [gemini.google.com/usage](https://gemini.google.com/usage). Select Automatic cookies to use the shared browser
   order, or Manual to paste a Cookie header. Login opens that usage page. The app source does not require Gemini CLI.
+  With `--source web`, a zero `--web-timeout` uses the default plugin timeout of 20 seconds.
 - **Legacy CLI parsing** remains available to parser callers through `GeminiStatusProbe.parse(text:)`; the fetch
   pipeline does not scrape `/stats`.
 
 ## Gemini app request and account selection
+
+If your browser has several Google accounts, choose **Account** under the Gemini app source and match the
+`/u/N` in your Gemini URL. For example, `/u/6` requests only slot 6 in each candidate browser profile, never
+another slot. Slot numbers are local to each profile, not stable account identities. The CLI reads the same
+`"accountIndex": "6"` setting on the Gemini provider. Choose **Automatic** (or omit the setting) to restore
+the default search described below. This selection does not affect Gemini CLI quotas.
 
 The bundled `gemini-web` plugin sends a cookie-authenticated GET to
 `https://gemini.google.com/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery`.
@@ -49,7 +56,7 @@ Safe Storage access, and applies the manual-action prompt budget and denial cool
 skipped. A null usage result with gRPC status 7 or 16 on the usage path that produced it is ambiguous: Google
 returns it for both signed-out cookies and a profile whose default Google account cannot supply Gemini quotas.
 An explicitly null `if_can_see_usage_limits` container with 7/16 errors under that path is treated the same way.
-CodexBar tries up to `/u/1` through `/u/3` with the same cookie session before rejecting that candidate and trying
+In Automatic mode CodexBar tries `/u/1` through `/u/3` with the same cookie session before rejecting that candidate and trying
 another browser profile. A non-null `viewer.status` alone does not establish authentication. The first account that
 returns a valid usage object ends traversal, even when that object reports no supported quota windows. Null usage
 without a matching permission error, empty or credits-only containers, other usage errors, and malformed responses

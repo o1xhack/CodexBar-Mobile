@@ -25,6 +25,9 @@ struct DashboardOptions: CommanderParsable {
     @Flag(name: .long("no-cost"), help: UsageFormatter.localized("Skip cost refresh"))
     var noCost: Bool = false
 
+    @Flag(name: .long("all-accounts"), help: "Fetch all visible accounts with identity hidden by default")
+    var allAccounts: Bool = false
+
     @Option(
         name: .long("timeout"),
         help: "Overall fetch timeout in seconds, 0...86400 (default 30; 0 disables)")
@@ -32,7 +35,7 @@ struct DashboardOptions: CommanderParsable {
 
     @Option(
         name: .long("identity"),
-        help: "Account identity detail: full (default) or redacted. Use redacted when the snapshot may leave a " +
+        help: "Account identity detail: full or redacted. Use redacted when the snapshot may leave a " +
             "trusted, private surface.")
     var identity: String?
 
@@ -114,46 +117,12 @@ struct DashboardSnapshotProducer: Sendable {
                     collectsDashboardAccounts: true)
             },
             collectCost: { providers, config in
-                let costFetcher = CostUsageFetcher(calendar: costBucketCalendar)
-                let piSessionProcessContexts = await CodexBarCLI.piSessionProcessContextsForCost(
-                    providers: providers,
-                    includePiSessions: true)
-                return await CodexBarCLI.collectConfiguredCostPayloads(
+                await CodexBarCLI.collectCostPayloads(
                     providers: providers,
                     config: config,
-                    context: context.costCollection)
-                { provider, cursorCookieHeaderOverride in
-                    do {
-                        let snapshot = try await costFetcher.loadTokenSnapshot(
-                            provider: provider,
-                            antigravityAdditionalProfileHomes:
-                            config.providerConfig(for: provider.instanceID)?.antigravityAdditionalProfileHomes ?? [],
-                            now: context.costCollection.snapshotDate,
-                            forceRefresh: false,
-                            historyDays: context.costCollection.period.days(
-                                now: context.costCollection.snapshotDate, calendar: context.costCollection.calendar),
-                            cursorCookieHeaderOverride: cursorCookieHeaderOverride,
-                            refreshPricingInBackground: context.costRefreshesPricingInBackground,
-                            includePiSessions: CodexBarCLI.costIncludePiSessions(
-                                provider: provider,
-                                selectedProviders: providers,
-                                groupBy: .none,
-                                format: .json,
-                                includePiSessions: true),
-                            piSessionProcessContexts: piSessionProcessContexts).reporting(context.costCollection.period)
-                        return CodexBarCLI.makeCostPayload(
-                            provider: provider,
-                            snapshot: snapshot,
-                            error: nil,
-                            calendar: costBucketCalendar)
-                    } catch {
-                        return CodexBarCLI.makeCostPayload(
-                            provider: provider,
-                            snapshot: nil,
-                            error: error,
-                            calendar: costBucketCalendar)
-                    }
-                }
+                    context: context.costCollection,
+                    refreshPricingInBackground: context.costRefreshesPricingInBackground,
+                    bucketCalendar: costBucketCalendar)
             },
             now: { Date() },
             collectAccounts: { config, provider in
@@ -244,6 +213,7 @@ extension CodexBarCLI {
 
         let startedAt = ContinuousClock().now
         let providerTimeout = Self.serveProviderTimeout(requestTimeout: timeout)
+        let allAccounts = values.flags.contains("allAccounts")
         let context = DashboardSnapshotContext(
             config: configSnapshot.config,
             usage: ServeUsageContext(
@@ -255,7 +225,8 @@ extension CodexBarCLI {
                     startedAt: startedAt,
                     requestTimeout: timeout),
                 providerOperations: providerOperations,
-                includeAllCodexAccounts: false),
+                includeAllCodexAccounts: allAccounts,
+                includeAllAccounts: allAccounts),
             costCollection: ServeCostCollectionContext(
                 configFingerprint: configSnapshot.cacheToken,
                 providerTimeout: providerTimeout,
@@ -377,9 +348,11 @@ extension CodexBarCLI {
             ])
     }
 
-    /// One-shot snapshots retain their full default; the flag accepts full or redacted identity.
     static func decodeDashboardIdentityMode(from values: ParsedValues) -> DashboardIdentityMode? {
-        guard let raw = values.options["identity"]?.last else { return .full }
+        guard let raw = values.options["identity"]?.last else {
+            return self.resolveDashboardIdentityMode(
+                configured: nil, hidesPersonalInfo: false, allAccounts: values.flags.contains("allAccounts"))
+        }
         switch raw.lowercased() {
         case DashboardIdentityMode.redacted.rawValue:
             return .redacted

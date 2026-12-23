@@ -59,8 +59,6 @@ extension UsageStore {
         self.codexCostCatchUpToken = token
         self.codexCostCatchUpScopeSignature = scopeSignature
         self.codexCostCatchUpMode = mode
-        self.codexCostCatchUpStopRequested = false
-        self.codexCostCatchUpPassIsRunning = false
         let priority: TaskPriority = mode == .accelerated ? .utility : .background
         self.codexCostCatchUpTask = Task(priority: priority) { @MainActor [weak self] in
             guard let self else { return }
@@ -126,7 +124,8 @@ extension UsageStore {
                     try self.checkCodexCostCatchUpContinuation(status: status, context: context)
 
                     if !publishedCurrentWindow,
-                       let publishedStatus = try await self.publishAvailableCodexCostCatchUpSnapshot(context: context)
+                       let publishedStatus = try await self.publishAvailableCodexCostCatchUpSnapshot(
+                           context: context, progress: status)
                     {
                         publishedCurrentWindow = true
                         status = publishedStatus
@@ -171,7 +170,8 @@ extension UsageStore {
                     publish(nextStatus, nextStatus.pending ? .indexing : .complete)
                     status = nextStatus
                     if status.pending,
-                       let publishedStatus = try await self.publishAvailableCodexCostCatchUpSnapshot(context: context)
+                       let publishedStatus = try await self.publishAvailableCodexCostCatchUpSnapshot(
+                           context: context, progress: status)
                     {
                         publishedCurrentWindow = true
                         status = publishedStatus
@@ -200,18 +200,20 @@ extension UsageStore {
                 }
             }
 
-            guard self.codexCostCatchUpContextIsCurrent(context), didAdvance else { return }
+            // Another worker can finish the shared ledger between the foreground scan and our first status read.
+            guard self.codexCostCatchUpContextIsCurrent(context),
+                  didAdvance || self.partialCodexCostSnapshot != nil else { return }
             do {
                 guard let publishedStatus = try await self.publishAvailableCodexCostCatchUpSnapshot(context: context)
                 else {
+                    guard didAdvance else { return }
                     let message = "Completed Codex cost history is unavailable; waiting for the next refresh."
                     publish(status, .paused, .error(message))
                     CodexBarLog.logger(LogCategories.tokenCost)
                         .warning("Codex cost catch-up final snapshot failed: \(message)")
                     return
                 }
-                status = publishedStatus
-                guard status.pending else { return }
+                guard publishedStatus.pending else { return }
             } catch is CancellationError {
                 return
             } catch {
@@ -234,10 +236,26 @@ extension UsageStore {
         }
     }
 
+    private var partialCodexCostSnapshot: CostUsageTokenSnapshot? {
+        guard let current = self.tokenSnapshotForCurrentProviderConfig(for: .codex)?.snapshot,
+              !current.historyCoverageIsEstablished, !current.hasSettledMissingParentGap else { return nil }
+        return current
+    }
+
     private func publishAvailableCodexCostCatchUpSnapshot(
-        context: CodexCostCatchUpContext) async throws -> CostUsageFetcher.CodexScanCatchUpStatus?
+        context: CodexCostCatchUpContext,
+        progress: CostUsageFetcher.CodexScanCatchUpStatus? = nil) async throws
+        -> CostUsageFetcher.CodexScanCatchUpStatus?
     {
         let now = Date()
+        // A retained report can advance while older files are still incomplete.
+        let partial = progress.flatMap { status in
+            if status.staleSnapshotUpdatedAt != nil {
+                return self.tokenSnapshotForCurrentProviderConfig(for: .codex)?.snapshot
+            }
+            return status.totalFiles > 0 && status.completedFiles == status.totalFiles
+                ? self.partialCodexCostSnapshot : nil
+        }
         // Provider-specific by design: Codex owns resumable cost catch-up and this guarded completed-cache publication.
         let publicationRevision = self.tokenSnapshotPublicationRevision(for: .codex)
         let result: (
@@ -257,6 +275,7 @@ extension UsageStore {
                 includeOpenCodeLocalHistory: self.shouldIncludeOpenCodeLocalHistory,
                 calendar: self.settings.costUsageBucketCalendar,
                 requireCompleteHistory: true,
+                allowPartialNativeHistory: partial != nil,
                 environment: context.environment)
                 .map { ($0.snapshot, $0.lastRefreshAt, $0.staleSnapshotUpdatedAt, $0.accounting) }
         }
@@ -272,17 +291,23 @@ extension UsageStore {
             throw CancellationError()
         }
         guard let result,
-              result.snapshot.historyCoverageIsEstablished,
-              result.staleSnapshotUpdatedAt == nil,
               self.tokenAccountingScopeIsCurrent(result.accounting, for: .codex)
         else { return nil }
         let snapshot = result.snapshot
 
+        if !snapshot.historyCoverageIsEstablished, !snapshot.hasSettledMissingParentGap {
+            guard let partial, result.staleSnapshotUpdatedAt == nil || snapshot.historyScanIsPartial,
+                  snapshot.advancesCodexSubtotal(from: partial) else { return nil }
+            self.publishTokenSnapshot(snapshot, for: .codex, accounting: result.accounting)
+            return progress
+        }
+        guard result.staleSnapshotUpdatedAt == nil else { return nil }
         if let lastRefreshAt = result.lastRefreshAt {
             self.lastTokenFetchAt[.codex] = lastRefreshAt
             self.lastTokenFetchScope[.codex] = context.scopeSignature
         }
-        if snapshot.daily.isEmpty, snapshot.meteredCostUSD == nil {
+        // A settled fork gap with no rows is a zero lower bound, so it is published like usage.
+        if snapshot.daily.isEmpty, snapshot.meteredCostUSD == nil, !snapshot.hasSettledMissingParentGap {
             self.publishTokenSnapshot(nil, for: .codex, accounting: result.accounting)
             self.tokenErrors[.codex] = Self.tokenCostNoDataMessage(for: .codex)
         } else {
@@ -406,6 +431,8 @@ extension UsageStore {
             await Task.yield()
             return
         }
+        // Automatic bursts are followed by a long rest; do not keep the decoded ledger for it.
+        self.scheduleMemoryPressureRelief()
         try await Task.sleep(for: .seconds(seconds))
     }
 }

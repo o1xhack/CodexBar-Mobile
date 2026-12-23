@@ -16,22 +16,36 @@ public enum StepFunProviderDescriptor {
             injection: .cookieHeader,
             requiresManualCookieSource: true,
             cookieName: nil),
-        authDetector: { environment, _ in
-            StepFunSettingsReader.token(environment: environment) == nil ? [] : ["api"]
+        authDetector: { environment, settings in
+            let saved = settings?.stepfun
+            switch saved?.cookieSource ?? .auto {
+            case .off: return []
+            case .manual: return StepFunTokenNormalizer.normalize(saved?.manualToken ?? "").isEmpty ? [] : ["web"]
+            case .auto:
+                let login = saved?.username.isEmpty == false && saved?.password.isEmpty == false
+                let envLogin = StepFunSettingsReader.username(environment: environment) != nil &&
+                    StepFunSettingsReader.password(environment: environment) != nil
+                if !login, StepFunSettingsReader.token(environment: environment) != nil { return ["api"] }
+                return login || envLogin ? ["web"] : []
+            }
         },
-        manualTokenPersister: { try Self.persistManualToken($0) })
+        manualTokenField: \ProviderConfig.region)
 
-    private static func persistManualToken(_ token: String) throws {
-        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-
-        let store = CodexBarConfigStore()
-        var config = try store.load() ?? .makeDefault()
-        var providerConfig = config.providerConfig(for: UsageProvider.stepfun.instanceID)
-            ?? ProviderConfig(id: UsageProvider.stepfun.instanceID)
-        providerConfig.region = trimmed
-        config.setProviderConfig(providerConfig)
-        try store.save(config)
+    public static func settings(_ context: ProviderCredentialSettingsContext) -> StepFunProviderSettings {
+        let config = context.config
+        let username = config?.sanitizedAPIKey
+        let token = config?.sanitizedRegion ?? config?.stepfunLegacyToken
+        let cookies = ProviderCookieSettingsResolver.resolve(
+            provider: .stepfun,
+            configuredSource: config?.cookieSource ?? (token == nil ? .auto : .manual),
+            configuredHeader: token,
+            selectedAccount: config?.cookieSource == .off ? nil : context.account)
+        return StepFunProviderSettings(
+            region: config?.stepfunRegion ?? .chinaMainland,
+            cookieSource: cookies.cookieSource,
+            manualToken: cookies.manualCookieHeader ?? "",
+            username: username ?? "",
+            password: username == nil ? "" : config?.stepfunPassword ?? "")
     }
 
     /// Credit plans populate only the primary lane, including balances without a reset timestamp.
@@ -57,15 +71,7 @@ public enum StepFunProviderDescriptor {
                         cookieSource: settings.cookieSource,
                         manualCookieHeader: settings.manualToken)
                 },
-                credentialSettings: { context in
-                    let header = context.config?.sanitizedRegion ?? context.config?.sanitizedCookieHeader
-                    let settings = context.cookieSettings(for: .stepfun, configuredHeader: header)
-                    return StepFunProviderSettings(
-                        cookieSource: settings.cookieSource,
-                        manualToken: settings.manualCookieHeader ?? "",
-                        username: context.config?.sanitizedAPIKey ?? "",
-                        password: "")
-                }),
+                credentialSettings: self.settings),
             credentials: self.credentials,
             metadata: ProviderMetadata(
                 id: .stepfun,
@@ -80,13 +86,9 @@ public enum StepFunProviderDescriptor {
                 cliName: "stepfun",
                 defaultEnabled: false,
                 widgetSelectable: false,
-                isPrimaryProvider: false,
-                usesAccountFallback: false,
                 debugLogUnavailableMessage: "StepFun debug log not yet implemented",
-                browserCookieOrder: nil,
-                dashboardURL: "https://platform.stepfun.com/plan-usage",
-                statusPageURL: nil,
-                statusLinkURL: nil),
+                dashboardURL: StepFunRegion.chinaMainland.dashboardURL.absoluteString,
+                statusPageURL: nil),
             branding: ProviderBranding(
                 iconStyle: .init(provider: .stepfun),
                 iconResourceName: "ProviderIcon-stepfun",
@@ -108,11 +110,24 @@ public enum StepFunProviderDescriptor {
                 primaryBindingQuotaLanes: [.secondary]),
             fetchPlan: ProviderFetchPlan(
                 sourceModes: [.auto, .web],
+                hasDirectWebSource: StepFunWebFetchStrategy.isEnabled,
                 pipeline: ProviderFetchPipeline(resolveStrategies: { _ in [StepFunWebFetchStrategy()] })),
             cli: ProviderCLIConfig(
                 name: "stepfun",
                 aliases: ["step-fun", "sf"],
-                versionDetector: nil))
+                versionDetector: nil),
+            configNormalizer: { config in
+                // Preserve the token's role before an auth source or username edit changes its meaning.
+                guard let legacy = config.stepfunLegacyToken else { return }
+                config.region = config.sanitizedRegion ?? legacy
+                config.cookieHeader = nil
+            })
+    }
+}
+
+extension ProviderFetchContext {
+    fileprivate var stepfunRegion: StepFunRegion {
+        self.settings?.stepfun?.region ?? .chinaMainland
     }
 }
 
@@ -120,184 +135,125 @@ struct StepFunWebFetchStrategy: ProviderFetchStrategy {
     let id: String = "stepfun.web"
     let kind: ProviderFetchKind = .web
 
-    func isAvailable(_ context: ProviderFetchContext) async -> Bool {
+    static func isEnabled(_ context: ProviderFetchContext) -> Bool {
         context.settings?.stepfun?.cookieSource != .off
     }
 
-    func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
-        do {
-            let resolved = try await Self.resolveToken(context: context, allowCached: true)
-            let usage = try await StepFunUsageFetcher.fetchUsage(token: resolved.token)
-            return self.makeResult(
-                usage: usage.toUsageSnapshot(),
-                sourceLabel: "web")
-        } catch let error where Self.isAuthenticationFailure(error) {
-            return try await self.recoverFromAuthenticationFailure(context: context, originalError: error)
-        }
+    func isAvailable(_ context: ProviderFetchContext) async -> Bool {
+        Self.isEnabled(context)
     }
 
-    // MARK: - Token Resolution
-
-    private struct ResolvedToken {
-        let token: String
-        let source: TokenSource
+    func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
+        let resolved = try await Self.resolveToken(context)
+        let usage: StepFunUsageSnapshot
+        do {
+            usage = try await StepFunUsageFetcher.fetchUsage(token: resolved.token, region: context.stepfunRegion)
+        } catch let StepFunUsageError.apiError(message) where Self.isAuthenticationFailure(message) {
+            usage = try await Self.recover(context, resolved: resolved, message: message)
+        }
+        return self.makeResult(usage: usage.toUsageSnapshot(), sourceLabel: "web")
     }
 
     private enum TokenSource {
         case manual
         case cached
-        case settingsLogin
+        case login
         case environmentToken
-        case environmentLogin
     }
 
-    private static func resolveToken(
-        context: ProviderFetchContext,
-        allowCached: Bool) async throws -> ResolvedToken
-    {
-        let settings = context.settings?.stepfun
+    private typealias ResolvedToken = (token: String, source: TokenSource)
 
-        // 1. Manual mode: use the token directly from settings
-        if settings?.cookieSource == .manual {
-            let manualToken = settings?.manualToken ?? ""
-            guard !manualToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+    private static func resolveToken(_ context: ProviderFetchContext) async throws -> ResolvedToken {
+        if let settings = context.settings?.stepfun, settings.cookieSource == .manual {
+            guard !settings.manualToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw StepFunUsageError.missingToken
             }
-            return ResolvedToken(
-                token: StepFunTokenNormalizer.normalize(manualToken),
-                source: .manual)
+            return (StepFunTokenNormalizer.normalize(settings.manualToken), .manual)
         }
-
-        // 2. Cached token from previous login
-        if allowCached, let cached = CookieHeaderCache.load(provider: .stepfun) {
-            return ResolvedToken(
-                token: StepFunTokenNormalizer.normalize(cached.cookieHeader),
-                source: .cached)
+        if let cached = CookieHeaderCache.load(provider: .stepfun, scope: context.stepfunRegion.cookieCacheScope) {
+            return (StepFunTokenNormalizer.normalize(cached.cookieHeader), .cached)
         }
-
-        // 3. Username + password from Settings UI → perform full login flow
-        //    (register device → sign in by password → get Oasis-Token)
-        if let settings, !settings.username.isEmpty, !settings.password.isEmpty {
-            let token = try await StepFunUsageFetcher.login(
-                username: settings.username,
-                password: settings.password)
-            CookieHeaderCache.store(provider: .stepfun, cookieHeader: token, sourceLabel: "login")
-            return ResolvedToken(token: token, source: .settingsLogin)
+        guard let configured = try await self.configuredToken(context) else {
+            throw StepFunUsageError.missingCredentials
         }
-
-        // 4. Direct token from env var
-        if let token = StepFunSettingsReader.token(environment: context.env) {
-            return ResolvedToken(token: token, source: .environmentToken)
-        }
-
-        // 5. Username + password from env vars → perform full login flow
-        if let username = StepFunSettingsReader.username(environment: context.env),
-           let password = StepFunSettingsReader.password(environment: context.env)
-        {
-            let token = try await StepFunUsageFetcher.login(username: username, password: password)
-            CookieHeaderCache.store(provider: .stepfun, cookieHeader: token, sourceLabel: "login")
-            return ResolvedToken(token: token, source: .environmentLogin)
-        }
-
-        throw StepFunUsageError.missingCredentials
+        return configured
     }
 
-    private func recoverFromAuthenticationFailure(
-        context: ProviderFetchContext,
-        originalError: Error) async throws -> ProviderFetchResult
+    /// Saved credentials take precedence over the environment. A final login skips rejected tokens.
+    private static func configuredToken(
+        _ context: ProviderFetchContext,
+        loginOnly: Bool = false) async throws -> ResolvedToken?
     {
-        let resolved = try await Self.resolveToken(context: context, allowCached: true)
-        let refreshed: String
-        do {
-            refreshed = try await StepFunUsageFetcher.refreshToken(token: resolved.token)
-        } catch {
-            if let fallback = try await Self.resolvedTokenWithoutStaleCache(context: context, source: resolved.source) {
-                do {
-                    let usage = try await StepFunUsageFetcher.fetchUsage(token: fallback.token)
-                    await Self.persistRecoveredToken(fallback.token, source: fallback.source, context: context)
-                    return self.makeResult(
-                        usage: usage.toUsageSnapshot(),
-                        sourceLabel: "web")
-                } catch {
-                    if !Self.isAuthenticationFailure(error) {
-                        throw error
-                    }
+        let username: String
+        let password: String
+        if let settings = context.settings?.stepfun, !settings.username.isEmpty, !settings.password.isEmpty {
+            username = settings.username
+            password = settings.password
+        } else if !loginOnly, let token = StepFunSettingsReader.token(environment: context.env) {
+            return (token, .environmentToken)
+        } else if let user = StepFunSettingsReader.username(environment: context.env),
+                  let secret = StepFunSettingsReader.password(environment: context.env)
+        {
+            username = user
+            password = secret
+        } else {
+            return nil
+        }
+
+        if loginOnly { CookieHeaderCache.clear(provider: .stepfun, scope: context.stepfunRegion.cookieCacheScope) }
+        let token = try await StepFunUsageFetcher.login(
+            username: username, password: password, region: context.stepfunRegion)
+        CookieHeaderCache.store(
+            provider: .stepfun,
+            scope: context.stepfunRegion.cookieCacheScope,
+            cookieHeader: token,
+            sourceLabel: "login")
+        return (token, .login)
+    }
+
+    private static func recover(
+        _ context: ProviderFetchContext,
+        resolved: ResolvedToken,
+        message: String) async throws -> StepFunUsageSnapshot
+    {
+        let refreshed = try? await StepFunUsageFetcher.refreshToken(
+            token: resolved.token,
+            region: context.stepfunRegion)
+        let retry: ResolvedToken?
+        if let refreshed {
+            await self.persistRecoveredToken(refreshed, source: resolved.source, context: context)
+            retry = (refreshed, resolved.source)
+        } else if resolved.source == .cached {
+            CookieHeaderCache.clear(provider: .stepfun, scope: context.stepfunRegion.cookieCacheScope)
+            retry = try await self.configuredToken(context)
+        } else {
+            retry = nil
+        }
+
+        if let retry {
+            do {
+                let usage = try await StepFunUsageFetcher.fetchUsage(token: retry.token, region: context.stepfunRegion)
+                if refreshed == nil {
+                    await self.persistRecoveredToken(retry.token, source: retry.source, context: context)
                 }
+                return usage
+            } catch let StepFunUsageError.apiError(reason) where self.isAuthenticationFailure(reason) {
+                // Only a rejected credential can fall through to a fresh login.
             }
-            if let loginToken = try await Self.loginTokenIfAvailable(context: context, source: resolved.source) {
-                let usage = try await StepFunUsageFetcher.fetchUsage(token: loginToken)
-                return self.makeResult(
-                    usage: usage.toUsageSnapshot(),
-                    sourceLabel: "web")
-            }
-            throw Self.actionableAuthenticationError(for: resolved.source, originalError: originalError)
         }
 
-        await Self.persistRecoveredToken(refreshed, source: resolved.source, context: context)
-
-        do {
-            let usage = try await StepFunUsageFetcher.fetchUsage(token: refreshed)
-            return self.makeResult(
-                usage: usage.toUsageSnapshot(),
-                sourceLabel: "web")
-        } catch let retryError where Self.isAuthenticationFailure(retryError) {
-            if let loginToken = try await Self.loginTokenIfAvailable(context: context, source: resolved.source) {
-                let usage = try await StepFunUsageFetcher.fetchUsage(token: loginToken)
-                return self.makeResult(
-                    usage: usage.toUsageSnapshot(),
-                    sourceLabel: "web")
-            }
-            throw Self.actionableAuthenticationError(for: resolved.source, originalError: originalError)
+        if resolved.source != .manual, let login = try await self.configuredToken(context, loginOnly: true) {
+            return try await StepFunUsageFetcher.fetchUsage(token: login.token, region: context.stepfunRegion)
         }
-    }
-
-    private static func resolvedTokenWithoutStaleCache(
-        context: ProviderFetchContext,
-        source: TokenSource) async throws -> ResolvedToken?
-    {
-        guard case .cached = source else { return nil }
-        CookieHeaderCache.clear(provider: .stepfun)
-        do {
-            return try await self.resolveToken(context: context, allowCached: false)
-        } catch StepFunUsageError.missingCredentials {
-            return nil
-        } catch StepFunUsageError.missingToken {
-            return nil
+        let suffix = switch resolved.source {
+        case .manual:
+            "Refresh the Oasis-Token, or switch StepFun to auto auth with username/password."
+        case .environmentToken:
+            "Refresh STEPFUN_TOKEN, or configure STEPFUN_USERNAME and STEPFUN_PASSWORD."
+        case .cached, .login:
+            "Refresh the StepFun credentials and try again."
         }
-    }
-
-    private static func loginTokenIfAvailable(
-        context: ProviderFetchContext,
-        source: TokenSource) async throws -> String?
-    {
-        if case .manual = source {
-            return nil
-        }
-
-        let settings = context.settings?.stepfun
-        if settings?.cookieSource != .manual,
-           let settings,
-           !settings.username.isEmpty,
-           !settings.password.isEmpty
-        {
-            CookieHeaderCache.clear(provider: .stepfun)
-            let token = try await StepFunUsageFetcher.login(
-                username: settings.username,
-                password: settings.password)
-            CookieHeaderCache.store(provider: .stepfun, cookieHeader: token, sourceLabel: "login")
-            return token
-        }
-
-        if let username = StepFunSettingsReader.username(environment: context.env),
-           let password = StepFunSettingsReader.password(environment: context.env)
-        {
-            CookieHeaderCache.clear(provider: .stepfun)
-            let token = try await StepFunUsageFetcher.login(username: username, password: password)
-            CookieHeaderCache.store(provider: .stepfun, cookieHeader: token, sourceLabel: "login")
-            return token
-        }
-
-        return nil
+        throw StepFunUsageError.apiError("\(message). \(suffix)")
     }
 
     private static func persistRecoveredToken(
@@ -306,28 +262,22 @@ struct StepFunWebFetchStrategy: ProviderFetchStrategy {
         context: ProviderFetchContext) async
     {
         switch source {
-        case .cached, .settingsLogin, .environmentLogin:
-            CookieHeaderCache.store(provider: .stepfun, cookieHeader: token, sourceLabel: "refresh")
-        case .manual:
-            guard let accountID = context.selectedTokenAccountID,
-                  let updater = context.tokenAccountTokenUpdater
-            else {
+        case .cached, .login:
+            CookieHeaderCache.store(
+                provider: .stepfun,
+                scope: context.stepfunRegion.cookieCacheScope,
+                cookieHeader: token,
+                sourceLabel: "refresh")
+        case .manual, .environmentToken:
+            if let accountID = context.selectedTokenAccountID, let updater = context.tokenAccountTokenUpdater {
+                await updater(.stepfun, accountID, token)
+            } else if source == .manual {
                 await context.providerManualTokenUpdater?(.stepfun, token)
-                return
             }
-            await updater(.stepfun, accountID, token)
-        case .environmentToken:
-            guard let accountID = context.selectedTokenAccountID,
-                  let updater = context.tokenAccountTokenUpdater
-            else { return }
-            await updater(.stepfun, accountID, token)
         }
     }
 
-    private static func isAuthenticationFailure(_ error: Error) -> Bool {
-        guard case let StepFunUsageError.apiError(message) = error else {
-            return false
-        }
+    private static func isAuthenticationFailure(_ message: String) -> Bool {
         let lower = message.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return lower.contains("401") ||
             lower.contains("403") ||
@@ -338,28 +288,6 @@ struct StepFunWebFetchStrategy: ProviderFetchStrategy {
             lower.contains("token expired") ||
             lower.contains("expired token")
     }
-
-    private static func actionableAuthenticationError(
-        for source: TokenSource,
-        originalError: Error) -> StepFunUsageError
-    {
-        let suffix = switch source {
-        case .manual:
-            "Refresh the Oasis-Token, or switch StepFun to auto auth with username/password."
-        case .environmentToken:
-            "Refresh STEPFUN_TOKEN, or configure STEPFUN_USERNAME and STEPFUN_PASSWORD."
-        case .cached, .settingsLogin, .environmentLogin:
-            "Refresh the StepFun credentials and try again."
-        }
-        return .apiError("\(Self.authenticationFailureMessage(originalError)). \(suffix)")
-    }
-
-    private static func authenticationFailureMessage(_ error: Error) -> String {
-        if case let StepFunUsageError.apiError(message) = error {
-            return message
-        }
-        return error.localizedDescription
-    }
 }
 
 // MARK: - Token Normalizer
@@ -369,18 +297,8 @@ public enum StepFunTokenNormalizer {
     /// or returns the raw token value if it's not a cookie header.
     public static func normalize(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
-
-        // If it looks like a cookie header, extract Oasis-Token
-        if trimmed.contains("Oasis-Token=") {
-            let parts = trimmed.components(separatedBy: "Oasis-Token=")
-            if parts.count > 1 {
-                let afterToken = parts[1]
-                return afterToken.components(separatedBy: ";").first?
-                    .trimmingCharacters(in: .whitespaces) ?? afterToken
-            }
-        }
-
-        return trimmed
+        let parts = trimmed.components(separatedBy: "Oasis-Token=")
+        guard parts.count > 1 else { return trimmed }
+        return parts[1].components(separatedBy: ";")[0].trimmingCharacters(in: .whitespaces)
     }
 }

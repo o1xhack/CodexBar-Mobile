@@ -80,7 +80,9 @@ public enum AntigravityCLIPrintFailure: Sendable, Equatable {
     private static func nonZeroExitError(code: Int32, stderr: String) -> AntigravityStatusProbeError {
         let text = stderr.lowercased()
         if AntigravityCLIAuthenticationPrompt.contains(Data(stderr.utf8))
-            || Self.signInMarkers.contains(where: { text.contains($0) })
+            || CLIUsageCommand.requiresSignIn(stderr)
+            || text.contains("invalid_grant")
+            || text.contains("token has been expired or revoked")
         {
             return .authenticationRequired
         }
@@ -96,16 +98,6 @@ public enum AntigravityCLIPrintFailure: Sendable, Equatable {
         }
         return .cliReportFailed(.exited(code: code, reason: .unspecified))
     }
-
-    private static let signInMarkers = [
-        "not logged in",
-        "not signed in",
-        "unauthenticated",
-        "authentication required",
-        "login required",
-        "please log in",
-        "please sign in",
-    ]
 
     private static let eligibilityMarkers = [
         "eligibility check failed",

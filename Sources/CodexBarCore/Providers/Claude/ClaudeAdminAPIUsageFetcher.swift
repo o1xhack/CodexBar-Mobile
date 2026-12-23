@@ -46,19 +46,32 @@ public enum ClaudeAdminAPIUsageFetcher {
         }
 
         let calendar = Self.utcCalendar
-        let range = Self.dailyRange(now: now, calendar: calendar)
-        let costs = try await Self.fetchCostReport(
-            apiKey: trimmed,
-            baseURL: costURL,
-            range: range,
-            workspaceSpendEnabled: workspaceSpendEnabled,
-            transport: transport)
-        let messages = try await Self.fetchMessagesUsage(
-            apiKey: trimmed,
-            baseURL: messagesURL,
-            range: range,
-            transport: transport)
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: -(Self.maxDailyBuckets - 1), to: today) ?? today
+        let end = calendar.date(byAdding: .day, value: 1, to: today) ?? now
+        let timestamp = Self.rfc3339Formatter()
+        let range = [
+            URLQueryItem(name: "starting_at", value: timestamp.string(from: start)),
+            URLQueryItem(name: "ending_at", value: timestamp.string(from: end)),
+            URLQueryItem(name: "bucket_width", value: "1d"),
+            URLQueryItem(name: "limit", value: String(Self.maxDailyBuckets)),
+        ]
+        func url(_ base: URL, grouping: [String]) -> URL {
+            var components = URLComponents(url: base, resolvingAgainstBaseURL: false)!
+            components.queryItems = range + grouping.map { URLQueryItem(name: "group_by[]", value: $0) }
+            return components.url!
+        }
 
+        let costs: ReportResponse<CostResult> = try await Self.fetchReport(
+            url: url(costURL, grouping: workspaceSpendEnabled ? ["description", "workspace_id"] : ["description"]),
+            apiKey: trimmed,
+            endpoint: "cost_report",
+            transport: transport)
+        let messages: ReportResponse<MessagesResult> = try await Self.fetchReport(
+            url: url(messagesURL, grouping: ["model"]),
+            apiKey: trimmed,
+            endpoint: "messages",
+            transport: transport)
         return Self.makeSnapshot(
             costs: costs,
             messages: messages,
@@ -67,60 +80,11 @@ public enum ClaudeAdminAPIUsageFetcher {
             workspaceSpendEnabled: workspaceSpendEnabled)
     }
 
-    static func _parseSnapshotForTesting(
-        costs: Data,
-        messages: Data,
-        now: Date,
-        workspaceSpendEnabled: Bool = false,
-        calendar: Calendar = Self.utcCalendar) throws -> ClaudeAdminAPIUsageSnapshot
-    {
-        let costs = try Self.decodeCosts(costs)
-        let messages = try Self.decodeMessages(messages)
-        return Self.makeSnapshot(
-            costs: costs,
-            messages: messages,
-            now: now,
-            calendar: calendar,
-            workspaceSpendEnabled: workspaceSpendEnabled)
-    }
-
-    private static func fetchCostReport(
-        apiKey: String,
-        baseURL: URL,
-        range: DateRange,
-        workspaceSpendEnabled: Bool,
-        transport: any ProviderHTTPTransport) async throws -> CostReportResponse
-    {
-        let url = Self.url(
-            baseURL: baseURL,
-            range: range,
-            queryItems: (workspaceSpendEnabled ? ["description", "workspace_id"] : ["description"])
-                .map { URLQueryItem(name: "group_by[]", value: $0) })
-        let data = try await Self.fetchData(url: url, apiKey: apiKey, endpoint: "cost_report", transport: transport)
-        return try Self.decodeCosts(data)
-    }
-
-    private static func fetchMessagesUsage(
-        apiKey: String,
-        baseURL: URL,
-        range: DateRange,
-        transport: any ProviderHTTPTransport) async throws -> MessagesUsageResponse
-    {
-        let url = Self.url(
-            baseURL: baseURL,
-            range: range,
-            queryItems: [
-                URLQueryItem(name: "group_by[]", value: "model"),
-            ])
-        let data = try await Self.fetchData(url: url, apiKey: apiKey, endpoint: "messages", transport: transport)
-        return try Self.decodeMessages(data)
-    }
-
-    private static func fetchData(
+    private static func fetchReport<Result: Decodable>(
         url: URL,
         apiKey: String,
         endpoint: String,
-        transport: any ProviderHTTPTransport) async throws -> Data
+        transport: any ProviderHTTPTransport) async throws -> ReportResponse<Result>
     {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
@@ -140,28 +104,16 @@ public enum ClaudeAdminAPIUsageFetcher {
         guard response.statusCode == 200 else {
             throw ClaudeAdminAPIUsageError.apiError(endpoint: endpoint, statusCode: response.statusCode)
         }
-        return response.data
-    }
-
-    private static func decodeCosts(_ data: Data) throws -> CostReportResponse {
         do {
-            return try JSONDecoder().decode(CostReportResponse.self, from: data)
+            return try JSONDecoder().decode(ReportResponse<Result>.self, from: response.data)
         } catch {
-            throw ClaudeAdminAPIUsageError.parseFailed(endpoint: "cost_report", message: error.localizedDescription)
-        }
-    }
-
-    private static func decodeMessages(_ data: Data) throws -> MessagesUsageResponse {
-        do {
-            return try JSONDecoder().decode(MessagesUsageResponse.self, from: data)
-        } catch {
-            throw ClaudeAdminAPIUsageError.parseFailed(endpoint: "messages", message: error.localizedDescription)
+            throw ClaudeAdminAPIUsageError.parseFailed(endpoint: endpoint, message: error.localizedDescription)
         }
     }
 
     private static func makeSnapshot(
-        costs: CostReportResponse,
-        messages: MessagesUsageResponse,
+        costs: ReportResponse<CostResult>,
+        messages: ReportResponse<MessagesResult>,
         now: Date,
         calendar: Calendar,
         workspaceSpendEnabled: Bool) -> ClaudeAdminAPIUsageSnapshot
@@ -192,31 +144,34 @@ public enum ClaudeAdminAPIUsageFetcher {
                 let cacheRead = result.cacheReadInputTokens ?? 0
                 let output = result.outputTokens ?? 0
                 let total = input + cacheCreation + cacheRead + output
-                accumulator.inputTokens += input
-                accumulator.cacheCreationInputTokens += cacheCreation
-                accumulator.cacheReadInputTokens += cacheRead
-                accumulator.outputTokens += output
-                accumulator.totalTokens += total
-                let modelName = Self.displayName(result.model, fallback: "Claude API")
-                accumulator.models[modelName, default: ModelAccumulator()].add(
+                let model = ClaudeAdminAPIUsageSnapshot.ModelBreakdown(
+                    name: Self.displayName(result.model, fallback: "Claude API"),
                     inputTokens: input,
                     cacheCreationInputTokens: cacheCreation,
                     cacheReadInputTokens: cacheRead,
                     outputTokens: output,
                     totalTokens: total)
+                accumulator.totals.add(model)
+                accumulator.models[model.name, default: .init()].add(model)
             }
             accumulators[bucket.startingAt] = accumulator
         }
 
+        let timestamp = Self.rfc3339Formatter()
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.timeZone = calendar.timeZone
+        day.dateFormat = "yyyy-MM-dd"
         let daily = accumulators.values
-            .compactMap { $0.makeBucket(calendar: calendar) }
+            .compactMap { $0.makeBucket(timestamp: timestamp, day: day) }
             .filter { $0.startTime <= now }
             .sorted { $0.startTime < $1.startTime }
         var workspaces: [String: Double] = [:]
         if workspaceSpendEnabled {
             let includedDays = Set(daily.suffix(30).map(\.startTime))
             for bucket in costs.data {
-                guard let start = Self.parseDate(bucket.startingAt), includedDays.contains(start) else { continue }
+                guard let start = timestamp.date(from: bucket.startingAt),
+                      includedDays.contains(start) else { continue }
                 for result in bucket.results {
                     let name = Self.displayName(result.workspaceID, fallback: "Default")
                     workspaces[name, default: 0] += Self.usdFromAnthropicLowestUnitAmount(result.amount)
@@ -226,12 +181,7 @@ public enum ClaudeAdminAPIUsageFetcher {
         return ClaudeAdminAPIUsageSnapshot(
             daily: daily,
             updatedAt: now,
-            workspaceCosts: workspaceSpendEnabled ? workspaces
-                .map { .init(name: $0.key, costUSD: $0.value) }
-                .sorted {
-                    if $0.costUSD == $1.costUSD { return $0.name < $1.name }
-                    return $0.costUSD > $1.costUSD
-                } : nil)
+            workspaceCosts: workspaceSpendEnabled ? ClaudeAdminAPIUsageSnapshot.sortedCosts(workspaces) : nil)
     }
 
     private static func displayName(_ raw: String?, fallback: String) -> String {
@@ -243,24 +193,6 @@ public enum ClaudeAdminAPIUsageFetcher {
 
     private static func usdFromAnthropicLowestUnitAmount(_ raw: String) -> Double {
         (Double(raw) ?? 0) / 100
-    }
-
-    private static func url(baseURL: URL, range: DateRange, queryItems extraItems: [URLQueryItem]) -> URL {
-        var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
-        components.queryItems = [
-            URLQueryItem(name: "starting_at", value: Self.rfc3339String(from: range.start)),
-            URLQueryItem(name: "ending_at", value: Self.rfc3339String(from: range.end)),
-            URLQueryItem(name: "bucket_width", value: "1d"),
-            URLQueryItem(name: "limit", value: String(Self.maxDailyBuckets)),
-        ] + extraItems
-        return components.url!
-    }
-
-    private static func dailyRange(now: Date, calendar: Calendar) -> DateRange {
-        let today = calendar.startOfDay(for: now)
-        let start = calendar.date(byAdding: .day, value: -(Self.maxDailyBuckets - 1), to: today) ?? today
-        let end = calendar.date(byAdding: .day, value: 1, to: today) ?? now
-        return DateRange(start: start, end: end)
     }
 
     private static var utcCalendar: Calendar {
@@ -276,104 +208,37 @@ public enum ClaudeAdminAPIUsageFetcher {
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         return formatter
     }
-
-    private static func rfc3339String(from date: Date) -> String {
-        self.rfc3339Formatter().string(from: date)
-    }
-
-    fileprivate static func dayKey(from date: Date, calendar: Calendar) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
-    }
-
-    fileprivate static func parseDate(_ raw: String) -> Date? {
-        self.rfc3339Formatter().date(from: raw)
-    }
-}
-
-private struct DateRange {
-    let start: Date
-    let end: Date
 }
 
 private struct DailyAccumulator {
     let startingAt: String
     let endingAt: String
     var costUSD: Double = 0
-    var inputTokens: Int = 0
-    var cacheCreationInputTokens: Int = 0
-    var cacheReadInputTokens: Int = 0
-    var outputTokens: Int = 0
-    var totalTokens: Int = 0
+    var totals = ClaudeAdminAPIUsageSnapshot.ModelAccumulator()
     var costItems: [String: Double] = [:]
-    var models: [String: ModelAccumulator] = [:]
+    var models: [String: ClaudeAdminAPIUsageSnapshot.ModelAccumulator] = [:]
 
-    func makeBucket(calendar: Calendar) -> ClaudeAdminAPIUsageSnapshot.DailyBucket? {
-        guard let start = ClaudeAdminAPIUsageFetcher.parseDate(self.startingAt),
-              let end = ClaudeAdminAPIUsageFetcher.parseDate(self.endingAt)
+    func makeBucket(timestamp: ISO8601DateFormatter, day: DateFormatter) -> ClaudeAdminAPIUsageSnapshot.DailyBucket? {
+        guard let start = timestamp.date(from: self.startingAt),
+              let end = timestamp.date(from: self.endingAt)
         else { return nil }
         return ClaudeAdminAPIUsageSnapshot.DailyBucket(
-            day: ClaudeAdminAPIUsageFetcher.dayKey(from: start, calendar: calendar),
+            day: day.string(from: start),
             startTime: start,
             endTime: end,
             costUSD: self.costUSD,
-            inputTokens: self.inputTokens,
-            cacheCreationInputTokens: self.cacheCreationInputTokens,
-            cacheReadInputTokens: self.cacheReadInputTokens,
-            outputTokens: self.outputTokens,
-            totalTokens: self.totalTokens,
-            costItems: self.costItems
-                .map { ClaudeAdminAPIUsageSnapshot.CostBreakdown(name: $0.key, costUSD: $0.value) }
-                .sorted {
-                    if $0.costUSD == $1.costUSD { return $0.name < $1.name }
-                    return $0.costUSD > $1.costUSD
-                },
-            models: self.models
-                .map { name, total in total.makeModel(name: name) }
-                .sorted {
-                    if $0.totalTokens == $1.totalTokens { return $0.name < $1.name }
-                    return $0.totalTokens > $1.totalTokens
-                })
+            inputTokens: self.totals.inputTokens,
+            cacheCreationInputTokens: self.totals.cacheCreationInputTokens,
+            cacheReadInputTokens: self.totals.cacheReadInputTokens,
+            outputTokens: self.totals.outputTokens,
+            totalTokens: self.totals.totalTokens,
+            costItems: ClaudeAdminAPIUsageSnapshot.sortedCosts(self.costItems),
+            models: ClaudeAdminAPIUsageSnapshot.sortedModels(self.models))
     }
 }
 
-private struct ModelAccumulator {
-    var inputTokens = 0
-    var cacheCreationInputTokens = 0
-    var cacheReadInputTokens = 0
-    var outputTokens = 0
-    var totalTokens = 0
-
-    mutating func add(
-        inputTokens: Int,
-        cacheCreationInputTokens: Int,
-        cacheReadInputTokens: Int,
-        outputTokens: Int,
-        totalTokens: Int)
-    {
-        self.inputTokens += inputTokens
-        self.cacheCreationInputTokens += cacheCreationInputTokens
-        self.cacheReadInputTokens += cacheReadInputTokens
-        self.outputTokens += outputTokens
-        self.totalTokens += totalTokens
-    }
-
-    func makeModel(name: String) -> ClaudeAdminAPIUsageSnapshot.ModelBreakdown {
-        ClaudeAdminAPIUsageSnapshot.ModelBreakdown(
-            name: name,
-            inputTokens: self.inputTokens,
-            cacheCreationInputTokens: self.cacheCreationInputTokens,
-            cacheReadInputTokens: self.cacheReadInputTokens,
-            outputTokens: self.outputTokens,
-            totalTokens: self.totalTokens)
-    }
-}
-
-private struct CostReportResponse: Decodable {
-    let data: [CostBucket]
+private struct ReportResponse<Result: Decodable>: Decodable {
+    let data: [ReportBucket<Result>]
     let hasMore: Bool?
     let nextPage: String?
 
@@ -384,10 +249,10 @@ private struct CostReportResponse: Decodable {
     }
 }
 
-private struct CostBucket: Decodable {
+private struct ReportBucket<Result: Decodable>: Decodable {
     let startingAt: String
     let endingAt: String
-    let results: [CostResult]
+    let results: [Result]
 
     private enum CodingKeys: String, CodingKey {
         case startingAt = "starting_at"
@@ -409,30 +274,6 @@ private struct CostResult: Decodable {
         case description
         case costType = "cost_type"
         case workspaceID = "workspace_id"
-    }
-}
-
-private struct MessagesUsageResponse: Decodable {
-    let data: [MessagesBucket]
-    let hasMore: Bool?
-    let nextPage: String?
-
-    private enum CodingKeys: String, CodingKey {
-        case data
-        case hasMore = "has_more"
-        case nextPage = "next_page"
-    }
-}
-
-private struct MessagesBucket: Decodable {
-    let startingAt: String
-    let endingAt: String
-    let results: [MessagesResult]
-
-    private enum CodingKeys: String, CodingKey {
-        case startingAt = "starting_at"
-        case endingAt = "ending_at"
-        case results
     }
 }
 

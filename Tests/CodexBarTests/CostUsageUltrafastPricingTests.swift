@@ -63,7 +63,10 @@ struct CostUsageUltrafastPricingTests {
                 pricingMode: mode)
         }
         let breakdown = CostUsageScanner.codexRowCostBreakdown(
-            rows: rows, priorityTurns: [:], modelsDevCatalog: nil, modelsDevCacheRoot: nil)
+            requests: rows.indices.map {
+                .init(rows: rows, index: $0, cost: Double($0 + 1), savings: CostUsageCacheSavings())
+            },
+            priorityTurns: [:])
         #expect(breakdown.totalCostUSD == 6)
         #expect(breakdown.coversGroup(canonicalTotalTokens: 3300))
         #expect(!breakdown.hasModeSplit)

@@ -17,17 +17,13 @@ extension UsageStore {
     }
 
     func spendDashboardTokenSnapshotPublicationForCurrentConfig(
-        for provider: UsageProvider) -> CurrentProviderConfigTokenPublication?
+        for provider: UsageProvider) -> TokenSnapshotPublication?
     {
         guard let publication = self.spendDashboardTokenPublications[provider.instanceID],
               publication.providerConfigRevision == self.settings.providerConfigRevision(for: provider),
               publication.scopeSignature == self.spendDashboardTokenSnapshotScopeSignature(for: provider)
         else { return nil }
-        return CurrentProviderConfigTokenPublication(
-            snapshot: publication.snapshot,
-            publicationRevision: publication.publicationRevision,
-            accounting: publication.accounting,
-            isUnavailable: publication.isUnavailable)
+        return publication
     }
 
     func spendDashboardTokenSnapshotPublicationRevision(for provider: UsageProvider) -> UInt64 {
@@ -62,6 +58,10 @@ extension UsageStore {
 
     func discardSpendDashboardTokenPublicationsIfCostUsageDisabled() {
         guard !self.settings.costUsageEnabled else { return }
+        self.clearSpendDashboardTokenPublications()
+    }
+
+    func clearSpendDashboardTokenPublications() {
         self.spendDashboardTokenPublications.removeAll()
         self.spendDashboardTokenPublicationRevisions.removeAll()
         self.spendDashboardTokenIncorporatedTriggers.removeAll()
@@ -70,12 +70,7 @@ extension UsageStore {
 
     func refreshSpendDashboardTokenUsageNow(for provider: UsageProvider, force: Bool) async {
         guard Self.usesSpendDashboardIndependentTokenSnapshot(provider) else { return }
-        guard self.settings.isCostUsageEffectivelyEnabled(for: provider) else {
-            self.clearSpendDashboardTokenSnapshot(for: provider)
-            return
-        }
-
-        guard self.isEnabled(provider) else {
+        guard self.settings.isCostUsageEffectivelyEnabled(for: provider), self.isEnabled(provider) else {
             self.clearSpendDashboardTokenSnapshot(for: provider)
             return
         }
@@ -86,9 +81,8 @@ extension UsageStore {
             return
         }
 
-        guard await self.refreshPiHistoryScope(for: provider) else { return }
-
-        guard !self.spendDashboardTokenRefreshInFlight.contains(provider.instanceID) else { return }
+        guard let piContexts = await self.piContextsForTokenRefresh(for: provider),
+              !self.spendDashboardTokenRefreshInFlight.contains(provider.instanceID) else { return }
 
         let now = Date()
         let historyDays = SpendDashboardSource.scanDays
@@ -129,6 +123,7 @@ extension UsageStore {
                 historyDays: historyDays,
                 cursorCookieHeaderOverride: cursorCookieHeaderOverride,
                 includePiSessions: self.shouldIncludePiSessionsInTokenSnapshot(for: provider),
+                piSessionProcessContexts: piContexts,
                 reportContext: .spendDashboard)
             let snapshot = result.snapshot
             try Task.checkCancellation()
@@ -155,7 +150,7 @@ extension UsageStore {
                 return
             }
             let hasUsage = !snapshot.daily.isEmpty || snapshot.meteredCostUSD != nil || snapshot.cursorGrokBot != nil
-            guard hasUsage || snapshot.historyCoverageIsEstablished else {
+            guard hasUsage || snapshot.historyCoverageIsEstablished || snapshot.hasSettledMissingParentGap else {
                 throw TokenSnapshotError.historyUnavailable
             }
             // Provider-specific by design: partial Antigravity scans cannot replace this scope's complete history.
@@ -173,28 +168,18 @@ extension UsageStore {
                 regularPublicationRevision: trigger.regularPublicationRevision)
             self.spendDashboardTokenFailedTriggers.removeValue(forKey: provider.instanceID)
 
-            guard hasUsage else {
-                self.publishSpendDashboardTokenSnapshot(
-                    nil,
-                    for: provider,
-                    accounting: result.accounting)
-                return
-            }
-            self.publishSpendDashboardTokenSnapshot(snapshot, for: provider, accounting: result.accounting)
+            self.publishSpendDashboardTokenSnapshot(
+                hasUsage ? snapshot : nil,
+                for: provider,
+                accounting: result.accounting)
         } catch {
             guard self.spendDashboardTokenRefreshPublicationIsCurrent(
                 provider: provider,
                 publicationRevision: publicationRevision,
                 providerConfigRevision: providerConfigRevision,
-                costScopeSignature: costScopeSignature)
+                costScopeSignature: costScopeSignature),
+                !Task.isCancelled, !(error is CancellationError)
             else {
-                self.clearSpendDashboardTokenFetchMetadataIfMatching(
-                    provider: provider,
-                    attemptedAt: now,
-                    costScopeSignature: costScopeSignature)
-                return
-            }
-            if Task.isCancelled || error is CancellationError {
                 self.clearSpendDashboardTokenFetchMetadataIfMatching(
                     provider: provider,
                     attemptedAt: now,
@@ -230,7 +215,8 @@ extension UsageStore {
             publicationRevision: self.spendDashboardTokenSnapshotPublicationRevision(for: provider),
             providerConfigRevision: self.settings.providerConfigRevision(for: provider),
             scopeSignature: self.spendDashboardTokenSnapshotScopeSignature(for: provider),
-            accounting: accounting)
+            accounting: accounting,
+            dashboardRevision: snapshot.map { SpendDashboardSource.snapshotRevision($0) })
         self.synchronizeSharedSpendDashboardAfterTokenPublication(for: provider)
     }
 
