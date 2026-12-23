@@ -26,10 +26,12 @@ final class MockSyncPusher: SyncPushing, @unchecked Sendable {
     var fetchRecordNamesLastDeviceID: String?
     var nextFetchRecordNamesResult: [String] = []
     var fetchRecordNamesFailuresRemaining = 0
+    var duringUpload: (@MainActor () -> Void)?
 
     @discardableResult
     func pushSnapshot(_ snapshot: SyncedUsageSnapshot) async -> SyncPushResult {
         self.pushCount += 1
+        await self.duringUpload?()
         self.lastSnapshot = snapshot
         return self.nextResult
     }
@@ -1505,6 +1507,62 @@ struct SyncCoordinatorTests {
             enabled: false)
         await coordinator.pushCurrentSnapshot()
         #expect(deleted() == [disabled, codexSibling, claude])
+    }
+
+    @Test
+    func `L1 startup: a provider that loads during an upload keeps its record`() async throws {
+        let settings = self.makeSettingsStore(suite: "SyncCoord-l1-startup-upload-race")
+        settings.iCloudSyncEnabled = true
+        for provider in [UsageProvider.codex, .claude] {
+            try settings.setProviderEnabled(
+                provider: provider,
+                metadata: #require(ProviderDefaults.metadata[provider]),
+                enabled: true)
+        }
+        let store = self.makeUsageStore(settings: settings)
+        let mock = MockSyncPusher()
+        let prefix = "race-mac"
+        let codex = "\(prefix)|codex|user@example.com"
+        let claude = "\(prefix)|claude|user@example.com"
+        mock.nextFetchRecordNamesResult = [codex, claude]
+        // Codex has local cost, so this push holds an account-less card for it and nothing for Claude.
+        store._setTokenSnapshotForTesting(
+            CostUsageTokenSnapshot(
+                sessionTokens: 100,
+                sessionCostUSD: 0.1,
+                last30DaysTokens: 1000,
+                last30DaysCostUSD: 1.0,
+                daily: [],
+                updatedAt: Date()),
+            provider: .codex)
+        mock.duringUpload = {
+            for provider in [UsageProvider.codex, .claude] {
+                store._setSnapshotForTesting(
+                    UsageSnapshot(
+                        primary: RateWindow(
+                            usedPercent: 10, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+                        secondary: nil,
+                        updatedAt: Date(),
+                        identity: ProviderIdentitySnapshot(
+                            providerID: provider.instanceID,
+                            accountEmail: "user@example.com",
+                            accountOrganization: nil,
+                            loginMethod: nil)),
+                    provider: provider)
+            }
+            store.hasCompletedInitialRefresh = true
+        }
+        let coordinator = SyncCoordinator(
+            store: store, settings: settings, syncManager: mock, deviceID: prefix)
+
+        await coordinator.pushCurrentSnapshot()
+        #expect(mock.deleteCallCount == 0)
+        #expect(mock.perProviderCallCount == 0)
+
+        await coordinator.pushCurrentSnapshot()
+        #expect(mock.deleteCallCount == 0)
+        #expect(Set(mock.lastPerProviderEnvelopes.map(\.provider.providerID)) == ["codex", "claude"])
+        #expect(mock.lastPerProviderEnvelopes.allSatisfy { $0.provider.accountEmail == "user@example.com" })
     }
 
     @Test

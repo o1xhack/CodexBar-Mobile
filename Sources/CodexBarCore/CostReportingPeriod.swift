@@ -187,6 +187,7 @@ extension CostUsageTokenSnapshot {
             costProvenance: self.costProvenance == .mixed ? .unknown : self.costProvenance,
             credentialScopeFingerprint: self.credentialScopeFingerprint,
             daily: entries,
+            bucketTimeZoneIdentifier: calendar.timeZone.identifier,
             updatedAt: self.updatedAt)
         result.historyEndDate = bounds.upperBound
         result.bucketCalendar = calendar

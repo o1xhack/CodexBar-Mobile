@@ -325,7 +325,7 @@ extension UsageStore {
         }
         // Upstream retains rows for visible accounts beyond this pass (more than the fetch limit, or
         // earlier per-account refreshes), so completeness checks each fetched account, not the row count.
-        return requestedAccountIDs == nil && includeAll && allFetchesSucceeded && accounts.allSatisfy { account in
+        return requestedAccountIDs == nil && allFetchesSucceeded && accounts.allSatisfy { account in
             currentSnapshots.contains { $0.id == account.id && $0.snapshot != nil && $0.error == nil }
         }
     }

@@ -360,6 +360,10 @@ final class SyncCoordinator {
         let enabledProviders = self.store.enabledProviders()
         guard !enabledProviders.isEmpty else { return true }
         self.syncPhase = .preparing
+        // Judge startup by the data this push publishes. Providers keep loading while it uploads, and
+        // treating one as loaded without its data here would delete its record.
+        let isStartingUp = !self.store.hasCompletedInitialRefresh
+        self.loadedProviderIDs.formUnion(self.store.snapshots.keys.map(\.rawValue))
 
         var providerSnapshots: [ProviderUsageSnapshot] = []
 
@@ -475,7 +479,8 @@ final class SyncCoordinator {
         if !self.cloudRecordNamesReconciled {
             await self.reconcileLastPushedRecordNamesWithCloudKit()
         }
-        let publishedSnapshots = self.excludingStartupPlaceholders(providerSnapshots)
+        let publishedSnapshots = isStartingUp
+            ? self.excludingStartupPlaceholders(providerSnapshots) : providerSnapshots
         let (envelopes, hashUpdates) = self.buildPerProviderDelta(
             from: publishedSnapshots, synced: synced)
         self.syncPhase = .providerUpload
@@ -516,7 +521,7 @@ final class SyncCoordinator {
         let currentRecordNames = self.computeCurrentRecordNames(
             from: publishedSnapshots)
         let retainedRecordNames = self.startupRetainedRecordNames(
-            currentRecordNames: currentRecordNames)
+            currentRecordNames: currentRecordNames, isStartingUp: isStartingUp)
         self.syncPhase = .cleanup
         if self.pushHistorySeeded {
             let staleRecordNames = self.computeStaleRecordNames(
@@ -606,10 +611,6 @@ final class SyncCoordinator {
     private func excludingStartupPlaceholders(
         _ providerSnapshots: [ProviderUsageSnapshot]) -> [ProviderUsageSnapshot]
     {
-        for (instanceID, _) in self.store.snapshots {
-            self.loadedProviderIDs.insert(instanceID.rawValue)
-        }
-        guard !self.store.hasCompletedInitialRefresh else { return providerSnapshots }
         let recordedProviderIDs = Set(self.lastPushedRecordNames.compactMap(Self.extractProviderID))
         return providerSnapshots.filter { provider in
             guard !self.loadedProviderIDs.contains(provider.providerID),
@@ -628,8 +629,10 @@ final class SyncCoordinator {
     ///   missing from a loaded provider that currently reports fewer accounts than before.
     /// - Afterwards: an enabled provider that has reported neither usage nor an error yet. An
     ///   error publishes its own card, which replaces the old record as usual.
-    private func startupRetainedRecordNames(currentRecordNames: Set<String>) -> Set<String> {
-        let isStartingUp = !self.store.hasCompletedInitialRefresh
+    private func startupRetainedRecordNames(
+        currentRecordNames: Set<String>,
+        isStartingUp: Bool) -> Set<String>
+    {
         let enabledProviderIDs = Set((isStartingUp
                 ? self.store.enabledProvidersForDisplay()
                 : self.store.enabledProviders()).map(\.rawValue))
@@ -1262,9 +1265,9 @@ final class SyncCoordinator {
             OllamaProviderDescriptor.primaryLabel(window: primary) ?? metadata?.sessionLabel
         } else if provider == .cursor {
             CursorProviderDescriptor.primaryLabel(snapshot: snapshot) ?? metadata?.sessionLabel
-        } else if provider == .qwencloud, let metadata {
-            // Team Token Plan and 30-day windows retain their Mac menu labels.
-            ProviderDescriptorRegistry.descriptor(for: .qwencloud).presentation
+        } else if provider == .qwencloud || provider == .muse, let metadata {
+            // Team Token Plan, 30-day and custom Muse windows retain their Mac menu labels.
+            ProviderDescriptorRegistry.descriptor(for: provider).presentation
                 .rateWindowLabels(metadata: metadata, snapshot: snapshot).primary
         } else {
             metadata?.sessionLabel
@@ -1298,17 +1301,25 @@ final class SyncCoordinator {
             semanticWindows.primary = window
         }
         if let s = snapshot?.secondary {
-            let label = provider == .alibabatokenplan
-                ? AlibabaTokenPlanProviderDescriptor.rateWindowLabel(
+            // Provider-specific by design: these three Mac descriptors derive the secondary label from the data.
+            let label: String? = if provider == .alibabatokenplan {
+                AlibabaTokenPlanProviderDescriptor.rateWindowLabel(
                     window: s,
                     fallback: metadata?.weeklyLabel ?? "Usage")
-                : metadata?.weeklyLabel
+            } else if provider == .muse || provider == .antigravity, let metadata, let snapshot {
+                // Muse periods and Antigravity's single model family depend on the data.
+                ProviderDescriptorRegistry.descriptor(for: provider).presentation
+                    .rateWindowLabels(metadata: metadata, snapshot: snapshot).secondary
+            } else {
+                metadata?.weeklyLabel
+            }
             let window = Self.syncRateWindow(
                 id: s.id ?? "secondary", label: s.label ?? s.title ?? label, window: s, provider: provider)
             rateWindows.append(window)
             semanticWindows.secondary = window
         }
         if let t = snapshot?.tertiary {
+            // Provider-specific by design: only Alibaba's third window carries a duration label.
             let label: String? = if provider == .alibabatokenplan {
                 AlibabaTokenPlanProviderDescriptor.rateWindowLabel(
                     window: t,
@@ -1589,6 +1600,13 @@ final class SyncCoordinator {
             if identity?.accountEmailIsFallbackLabel != true,
                AccountIdentityComputer.normalize(identity?.accountEmail) != nil
             {
+                return requested
+            }
+            return requested ?? "device-\(deviceID.lowercased())"
+        case .muse:
+            // The Muse CLI reports a plan but no account, so two Macs may use different logins.
+            // Before the first fetch there is no identity; keep the shared key then.
+            guard let identity, AccountIdentityComputer.normalize(identity.accountEmail) == nil else {
                 return requested
             }
             return requested ?? "device-\(deviceID.lowercased())"
@@ -3199,7 +3217,9 @@ final class SyncCoordinator {
 
     private func makeUtilizationHistory(for provider: UsageProvider) -> [SyncUtilizationSeries]? {
         let buckets = self.store.planUtilizationHistory[provider.instanceID]
-        guard let buckets, !buckets.isEmpty else { return nil }
+        guard let buckets, !buckets.isEmpty,
+              UsageStore.permitsPlanHistory(for: provider, snapshot: self.store.snapshots[provider.instanceID])
+        else { return nil }
 
         // Use preferred account or unscoped history
         let histories: [PlanUtilizationSeriesHistory]

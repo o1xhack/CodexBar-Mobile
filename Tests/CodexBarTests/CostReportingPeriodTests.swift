@@ -306,6 +306,7 @@ struct CostReportingPeriodTests {
         #expect(selected.costProvenance == .unknown)
         #expect(selected.meteredCostUSD == nil)
         #expect(selected.historyCoverageIsEstablished)
+        #expect(selected.bucketTimeZoneIdentifier == self.calendar.timeZone.identifier)
         #expect(selected.selecting(.rolling(days: 30), now: now, calendar: self.calendar) == selected)
     }
 

@@ -18,7 +18,7 @@ extension UsageStore {
     nonisolated static let claudeSwapPlanUtilizationAccountKeyPrefix = "__claude_swap__:"
 
     /// An anonymous observation cannot use sticky account history or seed a later account's unscoped history.
-    private static func permitsPlanHistory(for provider: UsageProvider, snapshot: UsageSnapshot?) -> Bool {
+    static func permitsPlanHistory(for provider: UsageProvider, snapshot: UsageSnapshot?) -> Bool {
         let capability = ProviderDescriptorRegistry.descriptor(for: provider).history
         guard capability.supportsPlanUtilization else { return false }
         guard capability.requiresSnapshotIdentity else { return true }

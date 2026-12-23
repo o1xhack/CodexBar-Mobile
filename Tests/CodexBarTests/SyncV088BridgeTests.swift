@@ -68,4 +68,52 @@ struct SyncV088BridgeTests {
         #expect(capped.details.flatMap(\.rows).contains { $0.label == "Monthly credits" } == false)
         #expect(capped.budget?.limitAmount == 100)
     }
+
+    @Test
+    func `A Muse CLI login without an account stays separate per Mac and hides older history`() async throws {
+        let settings = testSettingsStore(
+            suiteName: "SyncV088Bridge-\(UUID().uuidString)", userDefaults: InMemoryUserDefaults())
+        settings.iCloudSyncEnabled = true
+        try settings.setProviderEnabled(
+            provider: .muse, metadata: #require(ProviderDefaults.metadata[.muse]), enabled: true)
+        let auth = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
+        try Data(#"{"providers":{"meta":{"access_token":"fixture"}}}"#.utf8).write(to: auth)
+        defer { try? FileManager.default.removeItem(at: auth) }
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            environmentBase: ["MUSE_AUTH_PATH": auth.path])
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        store.planUtilizationHistory[.muse] = PlanUtilizationHistoryBuckets(accounts: ["previous": [
+            PlanUtilizationSeriesHistory(name: .weekly, windowMinutes: 10080, entries: [
+                PlanUtilizationHistoryEntry(capturedAt: now, usedPercent: 50, resetsAt: nil),
+            ]),
+        ]])
+        let pusher = MockSyncPusher()
+        let sync = SyncCoordinator(store: store, settings: settings, syncManager: pusher, deviceID: "Mac-A")
+        func push(email: String?) async throws -> ProviderUsageSnapshot {
+            store._setSnapshotForTesting(
+                UsageSnapshot(
+                    primary: RateWindow(
+                        usedPercent: 10, windowMinutes: 180, resetsAt: nil, resetDescription: nil),
+                    secondary: RateWindow(
+                        usedPercent: 20, windowMinutes: 10080, resetsAt: nil, resetDescription: nil),
+                    updatedAt: now,
+                    identity: ProviderIdentitySnapshot(
+                        providerID: .muse, accountEmail: email, accountOrganization: nil, loginMethod: "Pro")),
+                provider: .muse)
+            await sync.pushCurrentSnapshot()
+            return try #require(pusher.lastSnapshot?.providers.first { $0.providerID == "muse" })
+        }
+
+        let anonymous = try await push(email: nil)
+        #expect(anonymous.accountRecordKey == "device-mac-a")
+        #expect(anonymous.rateWindows.map(\.label) == ["3h", "Weekly"])
+        #expect(anonymous.utilizationHistory == nil)
+
+        let known = try await push(email: "user@example.com")
+        #expect(known.accountRecordKey == nil)
+        #expect(known.utilizationHistory?.isEmpty == false)
+    }
 }

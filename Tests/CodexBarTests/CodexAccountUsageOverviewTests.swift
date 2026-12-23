@@ -471,6 +471,20 @@ extension CodexAccountScopedRefreshTests {
         }
     }
 
+    /// Fork: a menu-bar pin narrows which accounts refresh; it must not stop publication to other Macs.
+    @Test
+    func `a refresh narrowed to the active and pinned accounts still publishes`() async throws {
+        try await self.withSelectedAccountRetentionFixture(sameEmail: true, count: 3) { store, _, accounts in
+            store.settings.mergeIcons = false
+            try store.settings.setCodexMenuBarPin(#require(CodexMenuBarPin.key(accounts[1])), enabled: true)
+            let recorder = OverviewFetchRecorder()
+            self.installOverviewProvider(on: store, accounts: accounts, recorder: recorder)
+            #expect(await store.refreshCodexVisibleAccountsForSnapshotPublication())
+            #expect(await recorder.workspaceIDs.count == 2)
+            await store.widgetSnapshotPersistTask?.value
+        }
+    }
+
     private func installOverviewProvider(
         on store: UsageStore,
         accounts: [CodexVisibleAccount],
