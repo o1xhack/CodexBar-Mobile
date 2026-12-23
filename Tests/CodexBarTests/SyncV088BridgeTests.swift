@@ -31,7 +31,9 @@ struct SyncV088BridgeTests {
                 secondary: nil,
                 extraRateWindows: [
                     NamedRateWindow(
-                        id: "five-hour", title: "Claude 5-hour", window: window(40, 300),
+                        id: "five-hour",
+                        title: "Claude 5-hour",
+                        window: window(40, 300),
                         isBlockedByWeeklyLimit: true),
                     NamedRateWindow(id: "weekly", title: "Claude weekly", window: window(100, 10080)),
                 ],
@@ -60,7 +62,11 @@ struct SyncV088BridgeTests {
             events: [],
             updatedAt: now.addingTimeInterval(60),
             codexCreditLimit: CodexCreditLimitSnapshot(
-                title: "Monthly credit limit", used: 20, limit: 100, remainingPercent: 80, resetsAt: nil,
+                title: "Monthly credit limit",
+                used: 20,
+                limit: 100,
+                remainingPercent: 80,
+                resetsAt: nil,
                 updatedAt: now.addingTimeInterval(60)),
             balanceReadSucceeded: false)
         await sync.pushCurrentSnapshot()
