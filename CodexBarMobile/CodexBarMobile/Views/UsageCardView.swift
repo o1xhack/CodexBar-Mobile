@@ -149,10 +149,12 @@ struct UsageCardView: View {
                 }
             }
 
-            // A blocked lane's reset belongs to the monthly availability pool.
-            if !self.presentation.isBlocked, let resetsAt = self.presentation.resetDate {
+            // A blocked lane's reset belongs to the monthly availability pool, and a lane disabled by its
+            // weekly limit does not return at its own reset. The Mac hides that time too.
+            let showsReset = !self.presentation.isBlocked && self.window.isBlockedByWeeklyLimit != true
+            if showsReset, let resetsAt = self.presentation.resetDate {
                 self.resetDateRow(resetsAt, prefix: String(localized: "Resets"))
-            } else if !self.presentation.isBlocked, let description = self.window.resetDescription {
+            } else if showsReset, let description = self.window.resetDescription {
                 HStack(spacing: 6) {
                     Image(systemName: "clock.arrow.circlepath")
                         .font(.caption)
