@@ -45,9 +45,32 @@
 - iPhone 18 Pro Max / iOS 27.3 完整单元测试：1405 条，1404 条通过，1 条跳过，没有失败。
 - 新界面在简体中文、日文、英文，浅色、深色和最大辅助字号下渲染。先用文字识别核对内容，再由本机 Codex 直接看图：没有截断、重叠或未翻译的文字。卡片右侧的长数值换行后左对齐，这是 `ProviderDetailsView` 原有的样式，本轮没有改。截图早于 `5bd899d6c`，该提交只去掉被每周上限挡住时的重置时间。
 
+## iPhone Air 真机（真实 CloudKit）
+
+从 3.7.1 (266) 覆盖安装 3.8.0 (267)，Mac 端为正在使用的 0.87.0.2，对应“旧 Mac + 新 iPhone”。
+
+- 首次启动正常弹出中文更新说明，用量、摘要、费用、设置四个页面和 Claude 详情页都有真实数据。
+- 365 天费用 US$21,416.22 正常显示。Claude 每周利用率仍是 40 个周期，与 PR #250 一致。
+- Mac 在 13:43 刷新后，手机没有手动刷新就显示了新数据。
+- 手机上能看到旧 Mac 的两个问题：Muse 报 `parse-failure`，OpenAI 停在 13 小时前并报 `Provider plugin timed out`。要用新 Mac 才能确认已修好。
+- 升级前没有备份或记录 App 数据，所以没有逐行比较费用历史。
+
+## 候选产物
+
+源码提交 `c4c57e421992737a275f1b0121c3d07c66683ebc`，tree `82a96c8e9e6d2dc250c9103fb167e7dbf669e140`。GitHub Codex 审查这个提交，没有发现问题。之后的提交只改研究记录。
+
+| 产物 | SHA-256 |
+| --- | --- |
+| `CodexBarMobile.ipa` 3.8.0 (267) | `5863be4bec3c97e007cb107d50a972f541443dd9570927edc76a575916a8c9f0` |
+| `CodexBar-0.88.1.1-mobile.3.7.1.zip` | `40887335b02ba6eb37accbc62e094663c22f5ec7051772686ea17c195f82dabe` |
+| `CodexBar-0.88.1.1-mobile.3.7.1.dSYM.zip` | `a846d8c0df1ce7f9bcb2352bfb10d10ac255e93f946f8901da0a3df57232eab5` |
+
+- iOS：Apple Distribution 签名，CloudKit 和推送都是 Production，App 与三个扩展的版本一致。2026-12-23 上传 TestFlight。
+- Mac：arm64 和 x86_64，Developer ID 签名，已公证并装订，CloudKit 为 Production，隔离启动自检通过。没有创建 draft release。
+
 ## 未验证的风险
 
-- 真机 iPhone Air、真实 CloudKit，以及 Mac 重启后手机服务是否一直保留。
+- 新 Mac 连接真实 CloudKit，以及它重启后手机服务是否一直保留。
 - OpenAI 卡片用真实账户连续刷新。60 秒时限依据代码推断，没有测过实际耗时。
 - Muse（muse.ai）真实登录的每周用量，和 Muse CLI 闲置后返回的时间。
 - 首轮刷新若卡住，未加载服务会一直显示旧数据，失败状态也要等首轮结束才显示。
