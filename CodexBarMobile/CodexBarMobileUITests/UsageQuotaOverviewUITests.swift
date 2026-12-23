@@ -879,12 +879,11 @@ final class UsageQuotaOverviewUITests: XCTestCase {
 /// Focus and inspection helpers shared by the detail interaction and rotation cases.
 extension UsageQuotaOverviewUITests {
     @MainActor private func capture(_ name: String) {
-        for (index, screen) in XCUIScreen.screens.enumerated() {
-            let attachment = XCTAttachment(screenshot: screen.screenshot())
-            attachment.name = "\(name) - screen \(index)"
-            attachment.lifetime = .keepAlways
-            self.add(attachment)
-        }
+        // Since iOS 27.3, capturing the inactive Duo display fails the test.
+        let attachment = XCTAttachment(screenshot: XCUIApplication().screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        self.add(attachment)
     }
 
     @MainActor private func back(_ app: XCUIApplication, title: String) {

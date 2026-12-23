@@ -28,14 +28,11 @@ final class SummaryTabUITests: XCTestCase {
     }
 
     @MainActor private func capture(_ name: String) {
-        // Duo keeps the inactive outer display as main; preserve every screen so the
-        // active inner display is not replaced by a black outer-screen attachment.
-        for (index, screen) in XCUIScreen.screens.enumerated() {
-            let attachment = XCTAttachment(screenshot: screen.screenshot())
-            attachment.name = "\(name) screen \(index)"
-            attachment.lifetime = .keepAlways
-            self.add(attachment)
-        }
+        // Duo keeps the inactive outer display as main, and since iOS 27.3 capturing it fails the test.
+        let attachment = XCTAttachment(screenshot: XCUIApplication().screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        self.add(attachment)
     }
 
     /// Select the real inner-display pose in Device Hub before running either case.
@@ -450,12 +447,11 @@ final class SummaryTabUITests: XCTestCase {
             let hierarchy = XCTAttachment(string: app.debugDescription)
             hierarchy.lifetime = .keepAlways
             activity.add(hierarchy)
-            for (index, screen) in XCUIScreen.screens.enumerated() {
-                let screenshot = XCTAttachment(screenshot: screen.screenshot())
-                screenshot.name = "\(name) screen \(index)"
-                screenshot.lifetime = .keepAlways
-                activity.add(screenshot)
-            }
+            // Since iOS 27.3, capturing the inactive Duo display fails the test.
+            let screenshot = XCTAttachment(screenshot: XCUIApplication().screenshot())
+            screenshot.name = name
+            screenshot.lifetime = .keepAlways
+            activity.add(screenshot)
         }
     }
 

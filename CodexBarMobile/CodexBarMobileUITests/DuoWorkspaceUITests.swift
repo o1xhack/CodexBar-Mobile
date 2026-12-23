@@ -207,12 +207,11 @@ final class DuoWorkspaceUITests: XCTestCase {
 
     @MainActor
     private func capture(_ name: String) {
-        for (index, screen) in XCUIScreen.screens.enumerated() {
-            let attachment = XCTAttachment(screenshot: screen.screenshot())
-            attachment.name = "\(name) - screen \(index)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-        }
+        // Since iOS 27.3, capturing the inactive Duo display fails the test.
+        let attachment = XCTAttachment(screenshot: XCUIApplication().screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }
 
