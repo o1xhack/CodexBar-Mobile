@@ -121,6 +121,8 @@ public enum OpenAIAPIProviderDescriptor {
             bundledPlugin: "openai",
             secretKey: OpenAIAPISettingsReader.apiKeyEnvironmentKey,
             transport: transport,
+            // A 365-day history takes 25 requests, which the plugin bridge sends one at a time.
+            timeout: 60,
             resolveValues: { context in
                 guard let credential = OpenAIAPIUsageCredential(environment: context.env) else { return nil }
                 var settings = [

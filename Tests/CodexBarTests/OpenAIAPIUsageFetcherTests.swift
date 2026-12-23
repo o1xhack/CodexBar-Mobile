@@ -176,6 +176,24 @@ struct OpenAIAPIUsageFetcherTests {
     }
 
     @Test
+    func `the fetch deadline covers a year of sequential requests at two seconds each`() async throws {
+        let emptyPage = Data(#"{"object":"page","data":[],"has_more":false,"next_page":null}"#.utf8)
+        let transport = ProviderHTTPTransportStub { request in
+            let response = try HTTPURLResponse(
+                url: #require(request.url), statusCode: 200, httpVersion: nil, headerFields: nil)
+            return try (emptyPage, #require(response))
+        }
+        _ = try await ProviderPluginRuntime(bundledPlugin: "openai", transport: transport).fetchUsage(
+            settings: ["OPENAI_HISTORY_DAYS": "365", "OPENAI_ALLOW_BALANCE_FALLBACK": "0"],
+            secrets: ["OPENAI_API_KEY": "fixture-key"],
+            now: Date(timeIntervalSince1970: 1_700_179_200))
+        let requestCount = await transport.requests().count
+
+        #expect(requestCount == 25)
+        #expect(OpenAIAPIProviderDescriptor.scriptStrategy().timeout >= Double(requestCount) * 2)
+    }
+
+    @Test
     func `admin usage filters costs and completions by project`() async throws {
         let now = Date(timeIntervalSince1970: 1_700_179_200)
         let emptyPage = Data(#"{"object":"page","data":[],"has_more":false,"next_page":null}"#.utf8)
