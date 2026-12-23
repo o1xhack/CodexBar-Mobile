@@ -376,7 +376,7 @@ final class SummaryTabUITests: XCTestCase {
         return first.exists && first.descendants(matching: .any)["summary-order-quota-module"].exists
     }
 
-    static func moveModuleToFirst(_ app: XCUIApplication) {
+    static func moveModuleToFirst(_ app: XCUIApplication, attempts: Int = 2) {
         self.openOrder(app)
         let row = app.cells.containing(.any, identifier: "summary-order-quota-module").firstMatch
         let list = app.collectionViews.firstMatch
@@ -433,6 +433,14 @@ final class SummaryTabUITests: XCTestCase {
         self.openOrder(app)
         if !self.moduleIsFirst(app) {
             self.captureOrderFailure(app, name: "Summary saved order reentry failure")
+            if attempts > 1 {
+                // With large text the list must scroll before the drag, so the drop can land below a
+                // first row hidden above the viewport. The reopened list starts at the top; drag again.
+                done.tap()
+                XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+                self.moveModuleToFirst(app, attempts: attempts - 1)
+                return
+            }
         }
         XCTAssertTrue(
             self.moduleIsFirst(app),
