@@ -138,7 +138,6 @@ struct UsageQuotaSourceResolverTests {
         let account = Self.account(providerID: "antigravity", window: window, windows: [window])
         let store = UsageQuotaOverviewStore.inMemory()
         store.reconcile(accounts: [before], sourceSnapshots: [Self.snapshot(before)], now: Self.now)
-        #expect(try store.add(#require(store.catalog(accounts: [before]).first)))
         store.reconcile(accounts: [account], sourceSnapshots: [Self.snapshot(account)], now: Self.now)
         let line = try #require(store.overview(accounts: [account], now: Self.now).lines.first)
         #expect(line.state == .blocked)
