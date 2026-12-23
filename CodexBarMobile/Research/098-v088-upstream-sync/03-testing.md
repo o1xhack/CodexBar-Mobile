@@ -33,7 +33,7 @@
 
 - 全量测试 14 个分片全部通过，源码内容与 `ef5ea5a73` 一致。
 - 启动保护的回归测试去掉修复后失败，恢复后通过。
-- 本地审查三轮，见 `evidence/`。第 2、3 轮都没有 P1、P2，发现的 P3 已修。
+- 本地审查四轮，见 `evidence/`。第 2、3 轮只有 P3，都已修；第 4 轮审查最后的增量，没有发现问题。
 - 完整 lint 要在前台运行：放到后台的进程会忽略 SIGINT，`test_keyboard_interrupt_drains_children_and_propagates` 因此失败，前台通过。
 
 ## iOS
