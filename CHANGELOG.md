@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.88.1.1 — Unreleased
+
+### Added
+
+- Compare up to four Codex accounts in the menu bar, and see Claude Duet credit, Vercel Token Pass, Ollama activity by model, and estimated Grok CLI and Muse Code costs.
+- Add Meshy, Higgsfield, and Google AI Ultra.
+- Send CodexBar Mobile the new balances and allowances, credits used on Codex accounts without a cap, and whether an Antigravity weekly limit blocks the five-hour allowance.
+- Route CodexBar's own requests through an optional HTTP, HTTPS, or SOCKS5 proxy.
+
+### Changed
+
+- Open and refresh large local Codex and Claude histories with less CPU and memory.
+
+### Fixed
+
+- Load Muse (muse.ai) weekly usage again after the site changed (#251).
+- Keep services visible on the iPhone while CodexBar starts on the Mac. Disabled services are still removed at once.
+- Give OpenAI 60 seconds to load a year of usage history. The previous 20-second limit could end refreshes with "Provider plugin timed out".
+- Keep today's Codex cost current while older history is still being indexed.
+
 ## 0.87.0.2 — 2026-12-22
 
 ### Fixed

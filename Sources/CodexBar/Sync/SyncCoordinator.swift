@@ -411,7 +411,9 @@ final class SyncCoordinator {
                 statusNote: Self.limitsUnavailableNote(
                     snapshot: syncSnapshot,
                     error: error,
-                    availability: self.store.knownLimitsAvailability(for: provider)))
+                    availability: self.store.knownLimitsAvailability(for: provider)),
+                // Provider-specific by design: store credits belong to the active Codex account.
+                codexCredits: provider == .codex ? self.store.credits : nil)
 
             providerSnapshots.append(providerSnapshot)
             if detachesProviderCost, let sharedCostSummary {
@@ -841,6 +843,7 @@ final class SyncCoordinator {
         label: String?,
         window: RateWindow,
         usageKnown: Bool = true,
+        isBlockedByWeeklyLimit: Bool = false,
         provider: UsageProvider? = nil) -> SyncRateWindow
     {
         let inferredMonthly = provider.map {
@@ -859,7 +862,8 @@ final class SyncCoordinator {
             nextRegenPercent: window.nextRegenPercent,
             isSyntheticPlaceholder: window.isSyntheticPlaceholder,
             quotaLimit: window.quotaLimit,
-            quotaUnit: window.quotaUnit)
+            quotaUnit: window.quotaUnit,
+            isBlockedByWeeklyLimit: isBlockedByWeeklyLimit ? true : nil)
     }
 
     /// Mac cards show some reset descriptions as balances beside the reset time
@@ -880,7 +884,8 @@ final class SyncCoordinator {
             blockingQuota: window.blockingQuota,
             balanceDescription: shows && balance?.isEmpty == false ? balance : nil,
             quotaLimit: window.quotaLimit,
-            quotaUnit: window.quotaUnit)
+            quotaUnit: window.quotaUnit,
+            isBlockedByWeeklyLimit: window.isBlockedByWeeklyLimit)
     }
 
     /// Publish effective availability in the legacy fields so old phones cannot
@@ -988,6 +993,21 @@ final class SyncCoordinator {
             guard !rows.isEmpty || section.chart != nil else { return nil }
             return SyncProviderDetailSection(title: section.title, rows: rows, chart: section.chart)
         }
+    }
+
+    /// Credits spent this month on a Codex account without a cap. A resolved cap already reaches iOS as a budget.
+    static func uncappedCodexCredits(
+        _ credits: CreditsSnapshot?,
+        providerCost: ProviderCostSnapshot?) -> SyncProviderDetailSection?
+    {
+        guard let used = credits?.codexMonthlyCreditsUsed, used.isFinite, used >= 0,
+              (providerCost?.limit ?? 0) <= 0
+        else { return nil }
+        // iOS translates this exact text; see ProviderDetailLocalization.
+        return SyncProviderDetailSection(title: "Credits", rows: [.init(
+            label: "Monthly credits",
+            value: "\(UsageFormatter.creditsNumberString(from: used)) used · No cap",
+            usageValue: used)])
     }
 
     private func buildPluginProviderUsageSnapshot(
@@ -1267,7 +1287,8 @@ final class SyncCoordinator {
         clearSharedCostOwnership: Bool = false,
         accountRecordKey requestedAccountRecordKey: String? = nil,
         statusNote: String? = nil,
-        accountIdentityOverrides: [String]? = nil) -> ProviderUsageSnapshot
+        accountIdentityOverrides: [String]? = nil,
+        codexCredits: CreditsSnapshot? = nil) -> ProviderUsageSnapshot
     {
         // Build dynamic rate windows array with labels from metadata.
         var rateWindows: [SyncRateWindow] = []
@@ -1311,6 +1332,7 @@ final class SyncCoordinator {
                 label: extra.title,
                 window: extra.window,
                 usageKnown: extra.usageKnown,
+                isBlockedByWeeklyLimit: extra.isBlockedByWeeklyLimit,
                 provider: provider))
         }
 
@@ -1454,6 +1476,10 @@ final class SyncCoordinator {
             ?? Self.mapMistralCostSummary(provider: provider, snapshot: snapshot)
             ?? Self.mapXAICostSummary(provider: provider, snapshot: snapshot)
         var details = Self.mapSyncedDetails(snapshot?.details ?? [], provider: provider, providerCost: providerCost)
+        if let section = Self.uncappedCodexCredits(codexCredits, providerCost: providerCost) {
+            details = Array(details.prefix(SyncProviderDetailSection.maximumSectionsPerSnapshot - 1))
+            details.append(section)
+        }
         // Provider-specific by design: Mobile cannot store Claude directory-scoped history in its machine-wide ledger.
         if provider == .claude, self.hasScopedClaudeCostPublication {
             details = Array(details.prefix(SyncProviderDetailSection.maximumSectionsPerSnapshot - 1))
@@ -1554,7 +1580,8 @@ final class SyncCoordinator {
             }
             return "device-\(deviceID.lowercased())"
         case .siliconflow, .tripo, .googledeveloper, .trustedrouter, .morse,
-             .opendesign, .futureagi, .soniox, .traecn, .abliteration, .chatbox:
+             .opendesign, .futureagi, .soniox, .traecn, .abliteration, .chatbox,
+             .meshy, .higgsfield, .googleaiultra:
             return requested ?? "device-\(deviceID.lowercased())"
         case .antigravity:
             // Official CLI, status-line and offline snapshots can lack an account email.
@@ -2439,7 +2466,8 @@ final class SyncCoordinator {
                 metadata: self.store.providerMetadata[.codex],
                 sharedCostSummary: nil,
                 sharedUtilizationHistory: nil,
-                accountRecordKey: storedID.lowercased())
+                accountRecordKey: storedID.lowercased(),
+                codexCredits: entry.credits)
             self.multiAccountCache.record(
                 perAccount,
                 providerID: codexProviderID,

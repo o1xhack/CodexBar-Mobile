@@ -192,6 +192,8 @@ public enum QuotaProviderList {
         Provider(id: "googledeveloper", displayName: "Google Developer Program"),
         Provider(id: "trustedrouter", displayName: "TrustedRouter"),
         Provider(id: "morse", displayName: "Morse"),
+        // Mac v0.88.0 percentage provider (Meshy and Higgsfield report balances only). Append only.
+        Provider(id: "googleaiultra", displayName: "Google AI Ultra"),
     ]
 
     private static let displayNamesByID = Dictionary(

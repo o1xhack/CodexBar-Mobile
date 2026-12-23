@@ -43,7 +43,7 @@ enum ProviderWindowLabel {
         // Upstream v0.76.0 Claude Platform credit grants.
         case "API credit": "API credit"
         case "Purchased credit": "Purchased credit"
-        case "AI credits", "Gateway requests", "Today", "This month", "Personal budget": label
+        case "Monthly allowance", "AI credits", "Gateway requests", "Today", "This month", "Personal budget": label
         default: nil
         }
     }
@@ -60,6 +60,9 @@ enum ProviderWindowLabel {
                 let group = String(label.dropLast(suffix.count))
                 return group + " · " + MobileLocalizedString.value(key, defaultValue: key, locale: locale)
             }
+        }
+        if providerID == "vercel", label == "Token Pass 5-hour" {
+            return "Token Pass · " + MobileLocalizedString.value("5-hour", defaultValue: "5-hour", locale: locale)
         }
         if providerID == "raycast", period == .monthly, label == nil || label == "Additional" {
             return MobileLocalizedString.value("Monthly", defaultValue: "Monthly", locale: locale)
@@ -183,7 +186,8 @@ enum ProviderWindowLabel {
                 defaultValue: "Web Sonnet",
                 locale: locale)
         case "Team", "API key", "Plan credits", "Input tokens", "Output tokens", "Monthly AI tokens",
-             "API credit", "Purchased credit", "AI credits", "Gateway requests", "Today", "This month",
+             "API credit", "Purchased credit", "Monthly allowance", "AI credits", "Gateway requests", "Today",
+             "This month",
              "Personal budget", "Organization", "Rewards", "Cloud credits":
             // Upstream v0.74 and v0.76 windows use their English label as the catalog key.
             return MobileLocalizedString.value(key, defaultValue: key, locale: locale)

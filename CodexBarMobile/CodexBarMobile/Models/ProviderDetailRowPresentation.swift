@@ -8,6 +8,7 @@ import Foundation
 /// user's language. Older payloads without those fields keep their verbatim text.
 struct ProviderDetailRowPresentation: Equatable {
     static let claudeCloudCreditsRowID = "claude-cloud-credits"
+    static let claudeDuetCreditRowID = "claude-duet-credit"
 
     let value: String
     let secondaryValue: String?
@@ -22,8 +23,8 @@ struct ProviderDetailRowPresentation: Equatable {
         now: Date = Date(),
         locale: Locale = .current)
     {
-        if providerID == "claude", row.id == Self.claudeCloudCreditsRowID {
-            self = Self.claudeCloudCredits(row: row, now: now, locale: locale)
+        if providerID == "claude", [Self.claudeCloudCreditsRowID, Self.claudeDuetCreditRowID].contains(row.id) {
+            self = Self.claudeCredit(row: row, now: now, locale: locale)
             return
         }
         if providerID == "kimi",
@@ -80,23 +81,32 @@ struct ProviderDetailRowPresentation: Equatable {
             secondaryValue: secondary, progressFraction: Self.fraction(progress), isExpired: false)
     }
 
-    /// The Mac writes "Expires <ISO-8601>" or "Expired <ISO-8601>" and an English amount.
+    /// The Mac writes "Expires <ISO-8601>", "Expired <ISO-8601>" or, for the weekly Duet credit,
+    /// "Resets <ISO-8601>", and an English amount.
     /// The expiry observed by the Mac stays authoritative: once it passes, the cached balance
     /// is shown as expired instead of still spendable.
-    private static func claudeCloudCredits(
+    private static func claudeCredit(
         row: SyncProviderDetailSection.Row,
         now: Date,
         locale: Locale) -> Self
     {
         let expiry = row.secondaryValue.flatMap(Self.expiryDate)
+        let resets = row.secondaryValue?.hasPrefix("Resets ") == true
+        if resets, let expiry, expiry <= now {
+            // The next weekly balance is unknown until the Mac reads it.
+            return Self(
+                value: MobileLocalizedString.value(
+                    "Waiting for update", defaultValue: "Waiting for update", locale: locale),
+                secondaryValue: nil,
+                progressFraction: nil,
+                isExpired: true)
+        }
         let expired = row.value == "Expired" || expiry.map { $0 <= now } == true
         let expiryText = expiry.map { date in
             let formatted = date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale))
+            let key = expired ? "Expired %@" : resets ? "Resets %@" : "Expires %@"
             return String(
-                format: MobileLocalizedString.value(
-                    expired ? "Expired %@" : "Expires %@",
-                    defaultValue: expired ? "Expired %@" : "Expires %@",
-                    locale: locale),
+                format: MobileLocalizedString.value(key, defaultValue: key, locale: locale),
                 locale: locale,
                 arguments: [formatted])
         } ?? row.secondaryValue

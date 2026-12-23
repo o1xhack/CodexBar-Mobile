@@ -156,6 +156,9 @@ enum ProviderColorPalette {
         if normalized == "googledeveloper" { return "5B8DEF" }
         if normalized == "trustedrouter" { return "A9CDB9" }
         if normalized == "morse" { return "72AEBA" }
+        if normalized == "meshy" { return "B3F12A" }
+        if normalized == "higgsfield" { return "C4FF38" }
+        if normalized == "googleaiultra" { return "4285F4" }
         return nil
     }
 

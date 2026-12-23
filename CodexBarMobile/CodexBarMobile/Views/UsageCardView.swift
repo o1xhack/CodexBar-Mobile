@@ -235,7 +235,9 @@ struct UsageCardView: View {
             }
             .layoutPriority(1)
         } else {
-            Text(String(localized: "Usage unavailable"))
+            Text(self.window.isBlockedByWeeklyLimit == true
+                ? String(localized: "Weekly limit reached")
+                : String(localized: "Usage unavailable"))
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .foregroundStyle(.secondary)
