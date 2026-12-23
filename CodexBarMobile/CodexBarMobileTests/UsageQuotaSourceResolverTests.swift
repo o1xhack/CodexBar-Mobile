@@ -133,7 +133,7 @@ struct UsageQuotaSourceResolverTests {
             resetsAt: nil, resetDescription: nil, isBlockedByWeeklyLimit: true)
         let known = SyncRateWindow(
             id: "primary", label: "Claude 5-hour", usedPercent: 10, windowMinutes: 300,
-            resetsAt: nil, resetDescription: nil)
+            resetsAt: Self.now.addingTimeInterval(3600), resetDescription: nil)
         let before = Self.account(providerID: "antigravity", window: known, windows: [known])
         let account = Self.account(providerID: "antigravity", window: window, windows: [window])
         let store = UsageQuotaOverviewStore.inMemory()
