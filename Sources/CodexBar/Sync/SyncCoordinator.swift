@@ -620,9 +620,11 @@ final class SyncCoordinator {
                   recordedProviderIDs.contains(provider.providerID)
             else { return true }
             guard !isStartingUp else { return false }
-            guard !provider.isError, provider.statusMessage == nil,
-                  provider.accountEmail == nil, provider.accountRecordKey == nil
-            else { return true }
+            // Antigravity falls back to this Mac's key until it knows the account, so that key names none.
+            let namesNoAccount = provider.accountEmail == nil &&
+                (provider.accountRecordKey == nil
+                    || provider.accountRecordKey == "device-\(self.deviceID.lowercased())")
+            guard !provider.isError, provider.statusMessage == nil, namesNoAccount else { return true }
             return self.lastPushedRecordNames.contains(CloudSyncManager.perProviderRecordName(
                 deviceID: self.deviceID,
                 providerID: provider.providerID,

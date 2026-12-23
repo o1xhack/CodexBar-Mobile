@@ -1569,15 +1569,17 @@ struct SyncCoordinatorTests {
     func `L1 startup: local cost alone never replaces a record that has not loaded`() async throws {
         let prefix = "placeholder-mac"
         // With an email the placeholder would rename the record; without one it would overwrite it.
-        for (record, finishedStartup) in [
-            ("\(prefix)|codex|user@example.com", false),
-            ("\(prefix)|codex|_", false),
-            ("\(prefix)|codex|user@example.com", true),
+        for (provider, account, finishedStartup) in [
+            (UsageProvider.codex, "user@example.com", false),
+            (.codex, "_", false),
+            (.codex, "user@example.com", true),
+            (.antigravity, "user@example.com", true),
         ] {
+            let record = "\(prefix)|\(provider.rawValue)|\(account)"
             let settings = self.makeSettingsStore(suite: "SyncCoord-l1-placeholder-\(UUID().uuidString)")
             settings.iCloudSyncEnabled = true
             try settings.setProviderEnabled(
-                provider: .codex, metadata: #require(ProviderDefaults.metadata[.codex]), enabled: true)
+                provider: provider, metadata: #require(ProviderDefaults.metadata[provider]), enabled: true)
             let store = self.makeUsageStore(settings: settings)
             store._setTokenSnapshotForTesting(
                 CostUsageTokenSnapshot(
@@ -1587,7 +1589,7 @@ struct SyncCoordinatorTests {
                     last30DaysCostUSD: 1.0,
                     daily: [],
                     updatedAt: Date()),
-                provider: .codex)
+                provider: provider)
             store.hasCompletedInitialRefresh = finishedStartup
             let mock = MockSyncPusher()
             mock.nextFetchRecordNamesResult = [record]
