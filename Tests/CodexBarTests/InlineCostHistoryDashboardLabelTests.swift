@@ -742,9 +742,9 @@ extension InlineCostHistoryDashboardLabelTests {
         let dashboard = try #require(model.inlineUsageDashboard)
         #expect(dashboard.kpis.map(\.title) == [
             "Today",
-            "Estimated: Current window",
+            "Est. Current window",
             "Latest tokens",
-            "Estimated: Current window tokens",
+            "Est. Current window tokens",
             "30d",
             "30d tokens",
         ])

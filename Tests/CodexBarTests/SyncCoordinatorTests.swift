@@ -1566,6 +1566,42 @@ struct SyncCoordinatorTests {
     }
 
     @Test
+    func `L1 startup: local cost alone never replaces a record that has not loaded`() async throws {
+        let prefix = "placeholder-mac"
+        // With an email the placeholder would rename the record; without one it would overwrite it.
+        for (record, finishedStartup) in [
+            ("\(prefix)|codex|user@example.com", false),
+            ("\(prefix)|codex|_", false),
+            ("\(prefix)|codex|user@example.com", true),
+        ] {
+            let settings = self.makeSettingsStore(suite: "SyncCoord-l1-placeholder-\(UUID().uuidString)")
+            settings.iCloudSyncEnabled = true
+            try settings.setProviderEnabled(
+                provider: .codex, metadata: #require(ProviderDefaults.metadata[.codex]), enabled: true)
+            let store = self.makeUsageStore(settings: settings)
+            store._setTokenSnapshotForTesting(
+                CostUsageTokenSnapshot(
+                    sessionTokens: 100,
+                    sessionCostUSD: 0.1,
+                    last30DaysTokens: 1000,
+                    last30DaysCostUSD: 1.0,
+                    daily: [],
+                    updatedAt: Date()),
+                provider: .codex)
+            store.hasCompletedInitialRefresh = finishedStartup
+            let mock = MockSyncPusher()
+            mock.nextFetchRecordNamesResult = [record]
+            let coordinator = SyncCoordinator(
+                store: store, settings: settings, syncManager: mock, deviceID: prefix)
+            for _ in 0..<3 {
+                await coordinator.pushCurrentSnapshot()
+            }
+            #expect(mock.perProviderCallCount == 0, "\(record), startup finished: \(finishedStartup)")
+            #expect(mock.deleteCallCount == 0, "\(record), startup finished: \(finishedStartup)")
+        }
+    }
+
+    @Test
     func `L1 reconcile: a failed startup lookup is retried before cleanup`() async throws {
         // A retired identity from an earlier Mac process is only visible
         // through CloudKit. A transient startup failure must not hide it.

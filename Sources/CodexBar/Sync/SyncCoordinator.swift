@@ -479,8 +479,8 @@ final class SyncCoordinator {
         if !self.cloudRecordNamesReconciled {
             await self.reconcileLastPushedRecordNamesWithCloudKit()
         }
-        let publishedSnapshots = isStartingUp
-            ? self.excludingStartupPlaceholders(providerSnapshots) : providerSnapshots
+        let publishedSnapshots = self.excludingUnloadedPlaceholders(
+            providerSnapshots, isStartingUp: isStartingUp)
         let (envelopes, hashUpdates) = self.buildPerProviderDelta(
             from: publishedSnapshots, synced: synced)
         self.syncPhase = .providerUpload
@@ -608,13 +608,20 @@ final class SyncCoordinator {
 
     /// Before an account's first refresh, local cost or history alone builds a card without an
     /// account key. Publishing it would replace the previous process's full record, so wait.
-    private func excludingStartupPlaceholders(
-        _ providerSnapshots: [ProviderUsageSnapshot]) -> [ProviderUsageSnapshot]
+    /// A request replaced during startup can still be running after the first pass ends. From then on,
+    /// hold back only a card that names no account, reports no state and would rename the record.
+    private func excludingUnloadedPlaceholders(
+        _ providerSnapshots: [ProviderUsageSnapshot],
+        isStartingUp: Bool) -> [ProviderUsageSnapshot]
     {
         let recordedProviderIDs = Set(self.lastPushedRecordNames.compactMap(Self.extractProviderID))
         return providerSnapshots.filter { provider in
             guard !self.loadedProviderIDs.contains(provider.providerID),
                   recordedProviderIDs.contains(provider.providerID)
+            else { return true }
+            guard !isStartingUp else { return false }
+            guard !provider.isError, provider.statusMessage == nil,
+                  provider.accountEmail == nil, provider.accountRecordKey == nil
             else { return true }
             return self.lastPushedRecordNames.contains(CloudSyncManager.perProviderRecordName(
                 deviceID: self.deviceID,
