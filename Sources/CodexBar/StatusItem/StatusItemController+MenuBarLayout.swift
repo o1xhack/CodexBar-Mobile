@@ -178,7 +178,8 @@ extension StatusItemController {
         forInstanceID instanceID: ProviderInstanceID,
         button: NSButton?,
         now: Date,
-        forceStackedStyle: Bool = false) -> MenuBarLayoutRenderOptions
+        forceStackedStyle: Bool = false,
+        isStale: Bool? = nil) -> MenuBarLayoutRenderOptions
     {
         let appearanceName = (button?.effectiveAppearance ?? NSApp.effectiveAppearance).name.rawValue
         return MenuBarLayoutRenderOptions(
@@ -190,7 +191,7 @@ extension StatusItemController {
             conditionals: self.settings.menuBarLayoutConditionals,
             appearanceName: appearanceName,
             isDebugApp: Self.isDebugApp(bundleIdentifier: Bundle.main.bundleIdentifier),
-            isStale: instanceID.firstPartyProvider.map { self.menuBarIsStale(for: $0) }
+            isStale: isStale ?? instanceID.firstPartyProvider.map { self.menuBarIsStale(for: $0) }
                 ?? (self.store.errors[instanceID] != nil),
             isHighlighted: self.isStatusItemHighlighted(forInstanceID: instanceID, button: button),
             now: now,
@@ -247,33 +248,10 @@ extension StatusItemController {
         guard !self.menuBarUsageSource(for: provider).isFleet else {
             return MenuBarLayoutCostValues(today: nil, last30Days: nil, todayUSD: nil, last30DaysUSD: nil)
         }
-        let snapshot = self.store.tokenSnapshotForCurrentProviderConfig(for: provider)?.snapshot
-        let sourceCurrencyCode = snapshot?.currencyCode ?? "USD"
-        let preferredCurrencyCode = self.settings.preferredCurrencyCode
-        let todayAmount = MenuBarLayoutCostResolver.todayCostUSD(snapshot: snapshot, now: now)
-        let last30DaysAmount = snapshot?.last30DaysCostUSD
-        let display = { (value: Double) in
-            UsageFormatter.convertedCostString(
-                value,
-                preferredCurrency: preferredCurrencyCode,
-                providerCurrency: sourceCurrencyCode)
-        }
-        // Thresholds are USD. `convertedCost` hands back the source amount unchanged when no rate exists,
-        // so trusting its value alone would compare €6 against a $5 threshold. Keep the datum only when
-        // the conversion actually landed in USD; otherwise the predicate sees no value and evaluates
-        // false, which is the same contract as a metric the provider does not report.
-        let toUSD = { (value: Double) -> Double? in
-            let converted = UsageFormatter.convertedCost(
-                value,
-                preferredCurrency: "USD",
-                providerCurrency: sourceCurrencyCode)
-            return converted.currencyCode == "USD" ? converted.value : nil
-        }
-        return MenuBarLayoutCostValues(
-            today: todayAmount.map(display),
-            last30Days: last30DaysAmount.map(display),
-            todayUSD: todayAmount.flatMap(toUSD),
-            last30DaysUSD: last30DaysAmount.flatMap(toUSD))
+        return MenuBarLayoutCostResolver.values(
+            snapshot: self.store.tokenSnapshotForCurrentProviderConfig(for: provider)?.snapshot,
+            preferredCurrencyCode: self.settings.preferredCurrencyCode,
+            now: now)
     }
 
     /// Select dates from the same semantic windows as reset display tokens. Keep styles separate:
@@ -302,10 +280,8 @@ extension StatusItemController {
                 MenuBarLayoutRenderer.resolvedDisplayToken(
                     $0, data: data, conditionals: conditionals, outcomes: outcomes)
             }
-        let selections = Set(tokens.filter { absolute == nil || $0.resetIsAbsolute == absolute }
-            .compactMap(\.resetWindow))
-        return PercentWindow.allCases.filter(selections.contains).compactMap {
-            MenuBarLayoutRenderer.window($0, data: data)?.resetsAt
+        return tokens.filter { absolute == nil || $0.resetIsAbsolute == absolute }.compactMap {
+            MenuBarLayoutRenderer.resetWindow(for: $0, data: data)?.resetsAt
         }
     }
 
@@ -344,6 +320,7 @@ extension StatusItemController {
 
     @objc func refreshStatusItemContentForColorMode() {
         guard !self.hasPreparedForAppShutdown else { return }
+        self.renderCodexPins()
         let hasRichImage = ([self.statusItem] + Array(self.statusItems.values))
             .contains { $0.isVisible && $0.button?.image?.isTemplate == false }
         // Rich images capture appearance even when provider coloring is disabled.

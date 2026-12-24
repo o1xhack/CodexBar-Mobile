@@ -37,12 +37,11 @@ final class CodexBarMobileUITests: XCTestCase {
             XCTAssertTrue(explanation.waitForExistence(timeout: 5))
             XCTAssertTrue(explanation.isHittable, "The footer explanation must be reachable by scrolling")
             XCTAssertTrue(explanation.label.hasPrefix(expected))
-            for (index, screen) in XCUIScreen.screens.enumerated() {
-                let attachment = XCTAttachment(screenshot: screen.screenshot())
-                attachment.name = "Cost data scope \(language) - screen \(index)"
-                attachment.lifetime = .keepAlways
-                self.add(attachment)
-            }
+            // Since iOS 27.3, capturing the inactive Duo display fails the test.
+            let attachment = XCTAttachment(screenshot: XCUIApplication().screenshot())
+            attachment.name = "Cost data scope \(language)"
+            attachment.lifetime = .keepAlways
+            self.add(attachment)
             app.terminate()
         }
     }

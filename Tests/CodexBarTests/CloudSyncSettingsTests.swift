@@ -311,6 +311,52 @@ struct CloudSyncSettingsTests {
         #expect(fixture.store.paceVisible == false)
     }
 
+    @Test(arguments: [false, true])
+    func `watcher detects a config rotation between app load and watcher creation`(
+        _ fileInitiallyExists: Bool) async throws
+    {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("config.json")
+        let loaded = fileInitiallyExists ? Data("original".utf8) : nil
+        try Data("rotated".utf8).write(to: url)
+        let changes = LockedCounter()
+        let watcher = ConfigFileWatcher(fileURL: url, initialData: loaded) { changes.increment() }
+        defer { watcher.stop() }
+        watcher.start()
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while changes.value == 0, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(changes.value == 1)
+    }
+
+    @Test
+    func `config watcher observes deletion and recreation with identical contents`() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("config.json")
+        let original = Data("{}".utf8)
+        try original.write(to: url)
+        let changes = LockedCounter()
+        let watcher = ConfigFileWatcher(fileURL: url, initialData: original) { changes.increment() }
+        defer { watcher.stop() }
+        try FileManager.default.removeItem(at: url)
+        watcher.start()
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while changes.value == 0, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(changes.value == 1)
+        try original.write(to: url, options: .atomic)
+        while changes.value == 1, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(changes.value == 2)
+    }
+
     @Test
     func `config watcher suppresses self writes and observes external atomic replacement`() async throws {
         let directory = FileManager.default.temporaryDirectory
@@ -321,7 +367,7 @@ struct CloudSyncSettingsTests {
         let original = Data("{\"value\":1}".utf8)
         try original.write(to: url, options: .atomic)
         let changes = LockedCounter()
-        let watcher = ConfigFileWatcher(fileURL: url) { changes.increment() }
+        let watcher = ConfigFileWatcher(fileURL: url, initialData: original) { changes.increment() }
         defer { watcher.stop() }
         watcher.start()
         try await Task.sleep(for: .milliseconds(150))
@@ -352,7 +398,7 @@ struct CloudSyncSettingsTests {
         let replacement = Data("replacement".utf8)
         try ConfigFileWatcher.withAppWrite(original, watcher: nil) { try original.write(to: url) }
         let values = WatchedConfigValues()
-        let watcher = ConfigFileWatcher(fileURL: url) {
+        let watcher = ConfigFileWatcher(fileURL: url, initialData: original) {
             if let data = try? Data(contentsOf: url) {
                 values.append(data)
             }
@@ -382,7 +428,7 @@ struct CloudSyncSettingsTests {
         let external = Data("b".utf8)
         try original.write(to: url, options: .atomic)
         let values = WatchedConfigValues()
-        let watcher = ConfigFileWatcher(fileURL: url) {
+        let watcher = ConfigFileWatcher(fileURL: url, initialData: original) {
             if let data = try? Data(contentsOf: url) {
                 values.append(data)
             }
@@ -421,7 +467,9 @@ struct CloudSyncSettingsTests {
         let second = Data("second".utf8)
         let values = WatchedConfigValues()
         let writes = WatchedConfigValues()
-        let watcher = ConfigFileWatcher(fileURL: url) {
+        let watcher = ConfigFileWatcher(
+            fileURL: url, initialData: fileInitiallyExists ? Data("initial".utf8) : nil)
+        {
             guard let data = try? Data(contentsOf: url) else { return }
             values.append(data)
             if data == first {
@@ -464,6 +512,7 @@ struct CloudSyncSettingsTests {
         let errors = WatchedConfigValues()
         let watcher = ConfigFileWatcher(
             fileURL: url,
+            initialData: Data("initial".utf8),
             beforeRegistrationForTesting: {
                 guard registrations.snapshot.isEmpty else { return }
                 registrations.append(first)
@@ -1044,6 +1093,7 @@ struct CloudSyncSettingsTests {
     @Test
     func `snapshot publication keeps fetch revision and advances provider generation`() async throws {
         let fixture = try self.makeFixture("snapshot-publication-source")
+        fixture.store.macFleetSyncEnabled = true
         let store = UsageStore(
             fetcher: UsageFetcher(environment: [:]),
             browserDetection: BrowserDetection(cacheTTL: 0),
@@ -1088,6 +1138,7 @@ struct CloudSyncSettingsTests {
     @Test
     func `successful custom plugin refresh can publish destructive authority`() throws {
         let fixture = try self.makeFixture("plugin-snapshot-publication")
+        fixture.store.macFleetSyncEnabled = true
         let store = UsageStore(
             fetcher: UsageFetcher(environment: [:]),
             browserDetection: BrowserDetection(cacheTTL: 0),

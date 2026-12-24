@@ -4329,7 +4329,9 @@ private struct RawProviderDetailView: View {
                 }
                 if let login = self.provider.loginMethod {
                     LabeledContent(
-                        "Login", value: ProviderDetailLocalization.localizedValue(login, providerID: self.provider.providerID))
+                        "Login", value: ProviderDetailLocalization.localizedValue(
+                            login,
+                            providerID: self.provider.providerID))
                 }
                 LabeledContent(
                     "Last Updated",
@@ -5096,8 +5098,30 @@ private struct NSEInvocationLogSection: View {
 enum MobileReleaseNotesCatalog {
     static let versions: [ReleaseNotesVersion] = [
         ReleaseNotesVersion(
-            version: "3.7.1",
+            version: "3.8.0",
             status: String(localized: "Latest"),
+            summary: String(localized: "More services and clearer credits from your Mac"),
+            highlights: [
+                .init(
+                    id: "new-services", symbol: "plus.circle",
+                    title: String(localized: "Three more services"),
+                    detail: String(
+                        localized: "See Meshy and Higgsfield credits and your Google AI Ultra monthly allowance from your Mac. Muse (muse.ai) weekly usage loads again.")),
+                .init(
+                    id: "clearer-credits", symbol: "creditcard",
+                    title: String(localized: "Clearer credits and costs"),
+                    detail: String(
+                        localized: "See Claude Duet credit, Codex credits used on accounts without a cap, Vercel Token Pass, Ollama activity by model, and estimated costs for Grok and Muse Code.")),
+                .init(
+                    id: "startup-visibility", symbol: "macbook.and.iphone",
+                    title: String(localized: "Services stay visible"),
+                    detail: String(
+                        localized: "Services no longer disappear for a few seconds when CodexBar starts on your Mac. Update CodexBar on your Mac to 0.88.1 for everything in this version.")),
+            ],
+            sections: []),
+        ReleaseNotesVersion(
+            version: "3.7.1",
+            status: "",
             summary: String(localized: "Months of quota history, with accurate weeks"),
             highlights: [
                 .init(

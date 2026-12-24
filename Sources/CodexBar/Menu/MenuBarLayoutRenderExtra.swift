@@ -28,11 +28,11 @@ struct MenuBarLayoutRenderExtra: Hashable {
     static func signature(tokens: [MenuBarLayoutToken], provider: UsageProvider, snapshot: UsageSnapshot?) -> Int? {
         let ids = Set(tokens.compactMap { token -> String? in
             if case let .extraPercent(id) = token { return id }
-            return nil
+            return token.extraResetID
         })
         guard !ids.isEmpty else { return nil }
         return MenuBarLayoutNamedExtra.windows(
             provider: provider, snapshot: snapshot, includeUnavailable: true, includeDynamic: true)
-            .filter { ids.contains($0.id) }.map(Self.init).hashValue
+            .compactMap { ids.contains($0.id) ? Self($0) : nil }.hashValue
     }
 }

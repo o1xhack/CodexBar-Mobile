@@ -115,13 +115,23 @@ actor CostUsageStore {
     }
 
     static let log = CodexBarLog.logger(LogCategories.tokenCost)
-    static let databaseFilename = "cost-usage.sqlite"
+    static let databaseFilename = CostUsageStoreLocation.filename
     static let baseSchemaVersion = 5
     static let schemaVersion = CostUsageStore.combinedSchemaVersion(
         base: CostUsageStore.baseSchemaVersion,
         parserHash: CodexParserHash.value)
     static let cacheGeneration = "sqlite:\(CostUsageStore.schemaVersion)"
     static let compatiblePredecessorParserHashes: Set<String> = [
+        "f9dd062c10e44110", // Published fork 0.87.0.2: 0.87.0 rows; shared accounting keeps rows and reports.
+        "d5968757e14c0c1c", // Reading new sessions first keeps existing requests, queues and reports.
+        "793ac719ff9f42b9", // Sharing the decoded price catalog leaves the ledger unchanged.
+        "0b6b97f655230b83", // Report projection changes leave persisted requests and checkpoints intact.
+        "7457803cf546683f", // Shared scanner accounting preserves native rows and retained reports.
+        "119fd7ab8773d0c9", // The main branch before ledger relocation used the same parsed rows.
+        "f3b3b3fcfc6a655f", // The original migration build differs only in scanner comments.
+        "fdcd97c9a8fb5f9d", // Migrated file identities and pricing paths preserve parsed rows and reports.
+        "75836f2d20628d25", // Missing-parent coverage preserves revision 16 native rows and retained reports.
+        "e64dded73fdd3d8f", // 0.87.0: proxy routing preserves parser output and retained report totals.
         "5bc21af702b528dc", // First dual-container candidate; the scanner contract comments do not change rows.
         "9b800d1614842203", // Optional productivity observation leaves native cost rows and checkpoints unchanged.
         "ed4b6a81a915b4f8", // Published fork 0.85.0.3; revision 29 reparses rows while history survives.
@@ -222,8 +232,22 @@ actor CostUsageStore {
     ]
     /// Keep corrected report totals; earlier predecessors still need Fast repricing.
     static let incompatibleRetainedReportPredecessorParserHashes = CostUsageStore.compatiblePredecessorParserHashes
-        .subtracting(["5bc21af702b528dc", "9b800d1614842203"])
-        .subtracting(["822b2792490a7205", "8d78f6fd21825c2c"])
+        .subtracting([
+            "d5968757e14c0c1c",
+            "793ac719ff9f42b9",
+            "0b6b97f655230b83",
+            "7457803cf546683f",
+            "119fd7ab8773d0c9",
+            "f3b3b3fcfc6a655f",
+            "fdcd97c9a8fb5f9d",
+            "75836f2d20628d25",
+            "e64dded73fdd3d8f",
+            "f9dd062c10e44110",
+            "5bc21af702b528dc",
+            "9b800d1614842203",
+            "822b2792490a7205",
+            "8d78f6fd21825c2c",
+        ])
 
     /// Connections to one canonical database share a serial queue, preserving the single-writer
     /// contract without letting a busy database stall independent account stores.
@@ -238,6 +262,7 @@ actor CostUsageStore {
     }
     #endif
 
+    private let location: CostUsageStoreLocation
     nonisolated let databaseURL: URL
     nonisolated let home: String
     private let expectedSchemaVersion: Int32
@@ -266,7 +291,23 @@ actor CostUsageStore {
         parserHash: String = CodexParserHash.value,
         busyTimeoutMilliseconds: Int32 = 5000)
     {
-        self.databaseURL = Self.databaseURL(cacheRoot: cacheRoot)
+        self.init(
+            location: CostUsageStoreLocation(cacheRoot: cacheRoot),
+            home: home,
+            schemaVersion: schemaVersion,
+            parserHash: parserHash,
+            busyTimeoutMilliseconds: busyTimeoutMilliseconds)
+    }
+
+    init(
+        location: CostUsageStoreLocation,
+        home: String,
+        schemaVersion: Int32 = CostUsageStore.schemaVersion,
+        parserHash: String = CodexParserHash.value,
+        busyTimeoutMilliseconds: Int32 = 5000)
+    {
+        self.location = location
+        self.databaseURL = location.databaseURL
         self.home = home
         self.executor = StoreSerialExecutor.shared(for: self.databaseURL)
         self.expectedSchemaVersion = schemaVersion
@@ -275,10 +316,7 @@ actor CostUsageStore {
     }
 
     static func databaseURL(cacheRoot: URL?) -> URL {
-        let root = cacheRoot ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("CodexBar", isDirectory: true)
-        return root.appendingPathComponent("cost-usage", isDirectory: true)
-            .appendingPathComponent(Self.databaseFilename, isDirectory: false)
+        CostUsageStoreLocation(cacheRoot: cacheRoot).databaseURL
     }
 
     static func combinedSchemaVersion(base: Int, parserHash: String) -> Int32 {
@@ -313,6 +351,10 @@ extension CostUsageStore {
 
     nonisolated func syncReleaseCodexBaseline(_ receipt: CodexBaselineReceipt) {
         self.syncWithStoreIsolation { $0.releaseCodexBaseline(receipt) }
+    }
+
+    nonisolated func syncReleaseIdleCodexScan() {
+        self.syncWithStoreIsolation { $0.releaseIdleCodexScan() }
     }
 
     nonisolated func syncLoadCodexCache(
@@ -381,6 +423,27 @@ extension CostUsageStore {
         }
     }
 
+    nonisolated func syncRetainedCodexReportView(calendar: Calendar) -> CostUsageStoreReadView? {
+        self.syncWithStoreIsolation { store in
+            // Publish only a committed snapshot. A writer, replacement, or idle release falls back to SQLite.
+            guard let scan = store.retainedCodexScan,
+                  scan.decoded.timeZoneIdentifier == calendar.timeZone.identifier,
+                  scan.decoded.files.count == scan.persistence.files.count,
+                  let database = store.connection?.handle,
+                  let retries = try? Self.readRetryBufferPresence(
+                      database, home: store.home, recorder: store.scopedReadWorkRecorderForTesting),
+                  store.codexBaselineIsCurrent(scan)
+            else { return nil }
+            // A malformed retry payload still blocks coverage, even if the scanner dropped its body.
+            var cache = scan.decoded
+            for (path, presence) in retries {
+                cache.files[path]?.codexReadRetryBufferPresence = presence
+            }
+            return CostUsageStoreReadView(
+                cache: Self.reconciledCodexCache(cache, persistence: scan.persistence), purpose: .report)
+        }
+    }
+
     nonisolated func syncLoadCodexReportView(_ request: CodexReportViewRequest) -> CostUsageStoreReadView {
         self.syncWithStoreIsolation { store in
             store.loadCodexReportView(request)
@@ -435,29 +498,21 @@ extension CostUsageStore {
                 return fallback
             }
         }
-        do {
-            let database = try self.ensureDatabase()
-            return try self.performDatabaseOperation(database, operation)
-        } catch {
-            guard Self.shouldRebuild(after: error) else {
-                self.recoverConnectionAfterFailure()
-                Self.log.warning("cost-usage store operation failed; keeping database: \(error)")
-                return fallback
-            }
-            self.rebuildDatabase(reason: "operation failed: \(error)")
+        for attempt in 0...1 {
             do {
                 let database = try self.ensureDatabase()
                 return try self.performDatabaseOperation(database, operation)
             } catch {
-                if Self.shouldRebuild(after: error) {
-                    self.rebuildDatabase(reason: "retry failed: \(error)")
-                } else {
+                let stage = attempt == 0 ? "operation" : "retry"
+                guard Self.shouldRebuild(after: error) else {
                     self.recoverConnectionAfterFailure()
-                    Self.log.warning("cost-usage store retry failed; keeping database: \(error)")
+                    Self.log.warning("cost-usage store \(stage) failed; keeping database: \(error)")
+                    return fallback
                 }
-                return fallback
+                self.rebuildDatabase(reason: "\(stage) failed: \(error)")
             }
         }
+        return fallback
     }
 
     /// Opens the save cycle's all-or-nothing transaction: a single BEGIN IMMEDIATE spanning
@@ -525,13 +580,17 @@ extension CostUsageStore {
         }
     }
 
+    private func invalidateRetainedHistory() {
+        self.retainedCodexBaseline = nil
+        self.retainedCodexRead = nil
+        self.retainedCodexScan = nil
+    }
+
     /// After a preserved (non-rebuild) failure the connection may still hold an open
     /// transaction if ROLLBACK itself failed. Roll back, or drop the connection so the
     /// next access reopens the intact file.
     func recoverConnectionAfterFailure() {
-        self.retainedCodexBaseline = nil
-        self.retainedCodexRead = nil
-        self.retainedCodexScan = nil
+        self.invalidateRetainedHistory()
         self.failureGeneration = UUID()
         guard let handle = self.connection?.handle else { return }
         if sqlite3_get_autocommit(handle) == 0,
@@ -609,9 +668,7 @@ extension CostUsageStore {
         let changes = sqlite3_total_changes64(database)
         defer {
             if sqlite3_total_changes64(database) != changes {
-                self.retainedCodexBaseline = nil
-                self.retainedCodexRead = nil
-                self.retainedCodexScan = nil
+                self.invalidateRetainedHistory()
             } else if let retained = self.retainedCodexBaseline,
                       (try? Self.scalarInt(database, "PRAGMA schema_version")) != retained.baseline.stamp.schemaVersion
                       || (try? Self.scalarInt(database, "PRAGMA user_version")) != retained.baseline.stamp.userVersion
@@ -622,9 +679,7 @@ extension CostUsageStore {
         do {
             return try operation(database)
         } catch {
-            self.retainedCodexBaseline = nil
-            self.retainedCodexRead = nil
-            self.retainedCodexScan = nil
+            self.invalidateRetainedHistory()
             self.failureGeneration = UUID()
             throw error
         }
@@ -632,9 +687,7 @@ extension CostUsageStore {
 
     #if DEBUG
     func closeConnectionForTesting() {
-        self.retainedCodexBaseline = nil
-        self.retainedCodexRead = nil
-        self.retainedCodexScan = nil
+        self.invalidateRetainedHistory()
         self.connection?.close()
         self.connection = nil
     }
@@ -646,9 +699,7 @@ extension CostUsageStore {
             if !self.requiresReadReopen, (try? self.connectionMatchesPath(database)) == true {
                 return database
             }
-            self.retainedCodexBaseline = nil
-            self.retainedCodexRead = nil
-            self.retainedCodexScan = nil
+            self.invalidateRetainedHistory()
             // Never reopen underneath a transaction (including its COMMIT/ROLLBACK).
             guard sqlite3_get_autocommit(database) != 0 else { throw StoreError.sqlite(SQLITE_IOERR) }
             self.connection?.close()
@@ -669,8 +720,23 @@ extension CostUsageStore {
 
     private func openDatabase() throws -> OpaquePointer {
         let directory = self.databaseURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let existed = FileManager.default.fileExists(atPath: self.databaseURL.path)
+        let existingType: FileAttributeType?
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            #if os(macOS)
+            if self.rebuildCount == 0 {
+                try self.location.importLegacyStoreIfNeeded()
+            }
+            #endif
+            existingType = try CostUsageStoreLocation.fileType(at: self.databaseURL, followLinks: true)
+            // Rebuilding over a blocked Application Support path would delete it and mask the legacy ledger.
+            if self.databaseURL != self.location.cacheURL, let existingType, existingType != .typeRegular {
+                throw CocoaError(.fileWriteFileExists)
+            }
+        } catch {
+            // Preserve both stores and allow the same instance to retry a failed first open.
+            throw StoreError.sqlite(SQLITE_IOERR)
+        }
         var opened: OpaquePointer?
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
         let result = sqlite3_open_v2(self.databaseURL.path, &opened, flags, nil)
@@ -678,11 +744,14 @@ extension CostUsageStore {
             if let opened {
                 sqlite3_close_v2(opened)
             }
+            if result == SQLITE_CANTOPEN, existingType == .typeRegular {
+                throw StoreError.sqlite(SQLITE_IOERR)
+            }
             throw StoreError.sqlite(result)
         }
         do {
             try Self.configure(opened, busyTimeoutMilliseconds: self.busyTimeoutMilliseconds)
-            if existed {
+            if existingType != nil {
                 try self.validateExistingDatabase(opened)
             } else {
                 try Self.execute(opened, "PRAGMA auto_vacuum=INCREMENTAL")
@@ -877,9 +946,7 @@ extension CostUsageStore {
     }
 
     private func rebuildDatabase(reason: String) {
-        self.retainedCodexBaseline = nil
-        self.retainedCodexRead = nil
-        self.retainedCodexScan = nil
+        self.invalidateRetainedHistory()
         self.connection?.close()
         self.connection = nil
         for suffix in ["", "-wal", "-shm"] {
@@ -898,7 +965,7 @@ extension CostUsageStore {
     /// Discard the legacy JSON snapshot rather than importing it. Existing SQLite history
     /// remains authoritative, including homes other than the one starting this scan.
     func removeLegacyCodexArtifactIfPresent() -> Bool {
-        let directory = self.databaseURL.deletingLastPathComponent()
+        let directory = self.location.cacheURL.deletingLastPathComponent()
         let legacyFilename = "codex-v11.json"
         let legacyURL = directory.appendingPathComponent(legacyFilename)
         guard FileManager.default.fileExists(atPath: legacyURL.path) else { return false }
@@ -1107,11 +1174,7 @@ extension CostUsageStore {
     }
 
     static func execute(_ database: OpaquePointer, _ sql: String) throws {
-        var message: UnsafeMutablePointer<CChar>?
-        let result = sqlite3_exec(database, sql, nil, nil, &message)
-        if let message {
-            sqlite3_free(message)
-        }
+        let result = sqlite3_exec(database, sql, nil, nil, nil)
         guard result == SQLITE_OK else { throw StoreError.sqlite(result) }
     }
 

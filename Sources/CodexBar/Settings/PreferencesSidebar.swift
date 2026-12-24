@@ -5,18 +5,20 @@ import SwiftUI
 /// System Settings-style sidebar: fixed app panes on top, one row per provider below.
 @MainActor
 struct SettingsSidebarView: View {
-    @Bindable var settings: SettingsStore
-    @Bindable var store: UsageStore
+    let settings: SettingsStore
+    let store: UsageStore
     @Binding var selection: SettingsPane
     var onSelectAbout: () -> Void = {}
     var showsSortToolbar = true
     @State private var searchText = ""
+    @FocusState.Binding var searchFocused: Bool
     @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         if #available(macOS 26.0, *) {
             self.content
                 .searchable(text: self.$searchText, placement: .sidebar, prompt: L("Search settings"))
+                .searchFocused(self.$searchFocused)
                 .toolbar {
                     SettingsSidebarSortToolbar(
                         settings: self.settings,
@@ -29,7 +31,9 @@ struct SettingsSidebarView: View {
         } else {
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
-                    SettingsSidebarSearchField(searchText: self.$searchText)
+                    SettingsSidebarSearchField(
+                        searchText: self.$searchText,
+                        isFocused: self.$searchFocused)
                     SettingsSidebarSortToggle(
                         settings: self.settings,
                         isOn: self.sortShortcut,
@@ -81,13 +85,11 @@ struct SettingsSidebarView: View {
         SettingsSidebarAppPane(pane: .debug, systemImage: "ladybug.fill", color: .red),
     ]
 
-    private var availableAppPanes: [SettingsSidebarAppPane] {
-        Self.appPanes.filter { $0.pane != .debug || self.settings.debugMenuEnabled }
-    }
-
     private var filteredAppPanes: [SettingsSidebarAppPane] {
-        let matching = Set(SettingsSearch.filteredPanes(self.availableAppPanes.map(\.pane), query: self.searchText))
-        return self.availableAppPanes.filter { matching.contains($0.pane) }
+        let available = Self.appPanes.filter { $0.pane != .debug || self.settings.debugMenuEnabled }
+        guard !self.searchText.isEmpty else { return available }
+        let matching = Set(SettingsSearch.filteredPanes(available.map(\.pane), query: self.searchText))
+        return available.filter { matching.contains($0.pane) }
     }
 
     private var appPanesSection: some View {
@@ -96,14 +98,18 @@ struct SettingsSidebarView: View {
                 if item.pane == .about {
                     SettingsSidebarAboutRow(onSelect: self.onSelectAbout)
                 } else {
-                    SettingsSidebarPaneRow(pane: item.pane, systemImage: item.systemImage, color: item.color)
+                    item
                 }
             }
         }
     }
 
     private var providersSection: some View {
-        let visibleProviders = self.filteredProviders
+        let enabled = self.store.enabledFirstPartyProvidersForDisplay()
+        let visibleProviders = ProvidersPane.filteredProviders(
+            self.orderedProviders(enabled: enabled),
+            query: self.searchText,
+            displayName: { self.store.metadata(for: $0).displayName })
         return Section {
             ForEach(visibleProviders, id: \.self) { provider in
                 self.providerRow(provider)
@@ -131,7 +137,7 @@ struct SettingsSidebarView: View {
             HStack(spacing: 4) {
                 Text(L("tab_providers"))
                 Spacer()
-                Text(String(format: L("providers_on_count"), self.enabledProviderCount))
+                Text(String(format: L("providers_on_count"), enabled.count))
                     .foregroundStyle(.tertiary)
                     .monospacedDigit()
                     .padding(.trailing, 10)
@@ -143,7 +149,7 @@ struct SettingsSidebarView: View {
         SettingsSidebarProviderRow(
             provider: provider,
             store: self.store,
-            isEnabled: self.enabledBinding(for: provider))
+            isEnabled: self.settings.enabledBinding(for: provider, metadata: self.store.metadata(for: provider)))
             .tag(SettingsPane.provider(provider.instanceID))
             .moveDisabled(!self.canReorderProviders)
     }
@@ -152,37 +158,21 @@ struct SettingsSidebarView: View {
         if self.settings.restoreDefaultProviderOrder() { self.settings.registerProviderOrderUndo(in: self.undoManager) }
     }
 
-    private var orderedProviders: [UsageProvider] {
+    private func orderedProviders(enabled: [UsageProvider]) -> [UsageProvider] {
+        let onlyEnabled = self.settings.providersEnabledOnly
         if self.settings.providersSortedByWeeklyReset {
-            let ordered = self.settings.orderedFirstPartyProviders()
-            let enabled = Set(self.store.enabledProvidersForDisplay())
-            let active = ordered.map(\.instanceID).filter(enabled.contains)
-            return self.store.providersOrderedByWeeklyReset(active).compactMap(\.firstPartyProvider)
-                + ordered.filter { !enabled.contains($0.instanceID) }
+            let active = self.store.providersOrderedByWeeklyReset(enabled.map(\.instanceID))
+                .compactMap(\.firstPartyProvider)
+            guard !onlyEnabled else { return active }
+            let enabledSet = Set(enabled)
+            return active + self.settings.orderedFirstPartyProviders().filter { !enabledSet.contains($0) }
         }
         guard self.settings.providersSortedAlphabetically else {
-            return self.settings.orderedFirstPartyProviders()
+            return onlyEnabled ? enabled : self.settings.orderedFirstPartyProviders()
         }
-        return CodexBarConfig.alphabeticalProviderOrder(enablement: { provider in
-            self.settings.isProviderEnabled(provider: provider, metadata: self.store.metadata(for: provider))
-        })
-    }
-
-    private var filteredProviders: [UsageProvider] {
-        let providers = self.orderedProviders.filter { provider in
-            !self.settings.providersEnabledOnly
-                || self.settings.isProviderEnabled(provider: provider, metadata: self.store.metadata(for: provider))
-        }
-        return ProvidersPane.filteredProviders(
-            providers,
-            query: self.searchText,
-            displayName: { self.store.metadata(for: $0).displayName })
-    }
-
-    private var enabledProviderCount: Int {
-        self.orderedProviders.count(where: { provider in
-            self.settings.isProviderEnabled(provider: provider, metadata: self.store.metadata(for: provider))
-        })
+        let enabledSet = Set(enabled)
+        let sorted = CodexBarConfig.alphabeticalProviderOrder(enablement: enabledSet.contains)
+        return onlyEnabled ? sorted.filter(enabledSet.contains) : sorted
     }
 
     private var hasSearchQuery: Bool {
@@ -212,25 +202,17 @@ struct SettingsSidebarView: View {
             ? L("Sorted alphabetically (enabled first) — click to use your custom order")
             : L("Sort providers alphabetically (enabled first)")
     }
+}
 
-    private func enabledBinding(for provider: UsageProvider) -> Binding<Bool> {
-        let meta = self.store.metadata(for: provider)
-        return Binding(
-            get: { self.settings.isProviderEnabled(provider: provider, metadata: meta) },
-            set: { newValue in
-                self.settings.setProviderEnabled(provider: provider, metadata: meta, enabled: newValue)
-            })
+extension SettingsStore {
+    func enabledBinding(for provider: UsageProvider, metadata: ProviderMetadata) -> Binding<Bool> {
+        Binding(
+            get: { self.isProviderEnabled(provider: provider, metadata: metadata) },
+            set: { self.setProviderEnabled(provider: provider, metadata: metadata, enabled: $0) })
     }
 }
 
-private struct SettingsSidebarAppPane: Hashable {
-    let pane: SettingsPane
-    let systemImage: String
-    let color: Color
-}
-
-@MainActor
-private struct SettingsSidebarPaneRow: View {
+private struct SettingsSidebarAppPane: View {
     let pane: SettingsPane
     let systemImage: String
     let color: Color
@@ -272,28 +254,24 @@ private struct SettingsSidebarAboutRow: View {
 @MainActor
 struct SettingsSidebarProviderRow: View {
     let provider: UsageProvider
-    @Bindable var store: UsageStore
+    let store: UsageStore
     @Binding var isEnabled: Bool
 
     var body: some View {
+        let enabled = self.isEnabled
+        let name = self.store.metadata(for: self.provider).displayName
+        let indicator = self.store.status(for: self.provider)?.indicator
         HStack(spacing: 8) {
-            Group {
-                if let brand = ProviderBrandIcon.image(for: self.provider) {
-                    Image(nsImage: brand)
-                        .resizable()
-                        .scaledToFit()
-                } else {
-                    Image(systemName: "circle.dotted")
-                        .resizable()
-                        .scaledToFit()
-                }
-            }
-            .frame(width: 16, height: 16)
-            .foregroundStyle(self.isEnabled ? .primary : .secondary)
-            .accessibilityHidden(true)
+            let icon = ProviderBrandIcon.image(for: self.provider).map(Image.init(nsImage:))
+                ?? Image(systemName: "circle.dotted")
+            icon.resizable()
+                .scaledToFit()
+                .frame(width: 16, height: 16)
+                .foregroundStyle(enabled ? .primary : .secondary)
+                .accessibilityHidden(true)
 
-            Text(self.store.metadata(for: self.provider).displayName)
-                .foregroundStyle(self.isEnabled ? .primary : .secondary)
+            Text(name)
+                .foregroundStyle(enabled ? .primary : .secondary)
 
             Spacer(minLength: 4)
 
@@ -302,29 +280,25 @@ struct SettingsSidebarProviderRow: View {
                     .controlSize(.mini)
             }
 
-            if self.isEnabled, self.store.statusChecksEnabled {
+            if enabled, self.store.statusChecksEnabled {
                 Circle()
-                    .fill(Self.statusColor(for: self.store.status(for: self.provider)?.indicator))
+                    .fill(Self.statusColor(for: indicator))
                     .frame(width: 6, height: 6)
-                    .help(Self.statusDescription(for: self.store.status(for: self.provider)?.indicator))
+                    .help(Self.statusDescription(for: indicator))
                     .accessibilityHidden(true)
             }
         }
-        .opacity(self.isEnabled ? 1 : 0.62)
+        .opacity(enabled ? 1 : 0.62)
         .contextMenu {
-            Button(self.isEnabled ? L("Disable") : L("Enable")) {
+            Button(enabled ? L("Disable") : L("Enable")) {
                 self.isEnabled.toggle()
             }
         }
-        .accessibilityLabel(self.accessibilityLabel)
-    }
-
-    private var accessibilityLabel: String {
-        Self.accessibilityLabel(
-            name: self.store.metadata(for: self.provider).displayName,
-            isEnabled: self.isEnabled,
+        .accessibilityLabel(Self.accessibilityLabel(
+            name: name,
+            isEnabled: enabled,
             statusChecksEnabled: self.store.statusChecksEnabled,
-            indicator: self.store.status(for: self.provider)?.indicator)
+            indicator: indicator))
     }
 
     nonisolated static func accessibilityLabel(
@@ -406,6 +380,7 @@ private struct SettingsSidebarProviderOrderBanner: View {
 
 private struct SettingsSidebarSearchField: View {
     @Binding var searchText: String
+    @FocusState.Binding var isFocused: Bool
 
     var body: some View {
         HStack(spacing: 5) {
@@ -415,6 +390,7 @@ private struct SettingsSidebarSearchField: View {
 
             TextField(L("Search settings"), text: self.$searchText)
                 .textFieldStyle(.plain)
+                .focused(self.$isFocused)
 
             if !self.searchText.isEmpty {
                 Button {
@@ -467,7 +443,7 @@ private struct SettingsSidebarSortToolbar: ToolbarContent {
 }
 
 private struct SettingsSidebarSortToggle: View {
-    @Bindable var settings: SettingsStore
+    let settings: SettingsStore
     @Binding var isOn: Bool
     let title: String
     let help: String

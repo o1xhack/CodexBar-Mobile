@@ -239,7 +239,7 @@ package final class ProductivityNativeCollector: @unchecked Sendable {
         let cache = self.scratch.appendingPathComponent(ProductivityNativeSources.digest(roots.map(\.path)))
         let result = try Self.readScope {
             // Provider-specific by design: Claude and Vertex share a log format; exclude Vertex rows from Claude facts.
-            _ = try CostUsageScanner.loadClaudeDaily(
+            _ = try CostUsageScanner.loadClaudeReport(
                 provider: .claude,
                 range: range,
                 now: now,

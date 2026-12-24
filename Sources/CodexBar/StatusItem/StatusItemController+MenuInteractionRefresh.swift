@@ -8,24 +8,18 @@ extension StatusItemController {
     private static let slowChartRenderThreshold: TimeInterval = 0.050
 
     #if DEBUG
-    private static var deferredMenuInteractionRefreshDelayForTesting: Duration = .milliseconds(250)
+    private static var deferredMenuInteractionRefreshDelay = defaultDeferredMenuInteractionRefreshDelay
 
     static func setDeferredMenuInteractionRefreshDelayForTesting(_ delay: Duration) {
-        self.deferredMenuInteractionRefreshDelayForTesting = delay
+        self.deferredMenuInteractionRefreshDelay = delay
     }
 
     static func resetDeferredMenuInteractionRefreshDelayForTesting() {
-        self.deferredMenuInteractionRefreshDelayForTesting = self.defaultDeferredMenuInteractionRefreshDelay
+        self.deferredMenuInteractionRefreshDelay = self.defaultDeferredMenuInteractionRefreshDelay
     }
+    #else
+    private static let deferredMenuInteractionRefreshDelay = defaultDeferredMenuInteractionRefreshDelay
     #endif
-
-    private static var deferredMenuInteractionRefreshDelay: Duration {
-        #if DEBUG
-        deferredMenuInteractionRefreshDelayForTesting
-        #else
-        defaultDeferredMenuInteractionRefreshDelay
-        #endif
-    }
 
     struct MenuOperationTrace {
         let operation: String
@@ -44,25 +38,12 @@ extension StatusItemController {
 
     func endMenuOperationTrace(_ trace: MenuOperationTrace, menu: NSMenu, provider: UsageProvider?) {
         MainThreadActivityBreadcrumb.pop()
-        self.logMenuOperationDurationIfSlow(
-            trace.operation,
-            startedAt: trace.startedAt,
-            menu: menu,
-            provider: provider)
-    }
-
-    func logMenuOperationDurationIfSlow(
-        _ operation: String,
-        startedAt: CFTimeInterval,
-        menu: NSMenu,
-        provider: UsageProvider?)
-    {
-        let elapsed = CACurrentMediaTime() - startedAt
+        let elapsed = CACurrentMediaTime() - trace.startedAt
         guard elapsed >= Self.slowMenuOperationThreshold else { return }
         self.menuLogger.warning(
             "slow menu operation",
             metadata: [
-                "operation": operation,
+                "operation": trace.operation,
                 "durationMs": String(format: "%.1f", elapsed * 1000),
                 "items": "\(menu.items.count)",
                 "provider": provider?.rawValue ?? "nil",
@@ -84,7 +65,7 @@ extension StatusItemController {
 
     func deferMenuInteractionRefreshIfNeeded(providers: [UsageProvider]) {
         guard !self.store.isRefreshing else { return }
-        self.deferredMenuInteractionRefreshProviders.formUnion(providers.map(\.instanceID))
+        self.deferredMenuInteractionRefreshProviders.formUnion(providers.lazy.map(\.instanceID))
     }
 
     func clearSatisfiedDeferredMenuInteractionRefreshes(for providers: [ProviderInstanceID]) {
@@ -110,11 +91,9 @@ extension StatusItemController {
     }
 
     func scheduleDeferredMenuInteractionRefreshIfNeeded(delay: Duration? = nil) {
-        guard self.openMenus.isEmpty else { return }
-        guard self.deferredMenuInteractionRefreshPending || self.deferredOpenAIDashboardRefreshReason != nil else {
-            return
-        }
-        guard !self.hasPreparedForAppShutdown else { return }
+        guard self.openMenus.isEmpty,
+              self.deferredMenuInteractionRefreshPending || self.deferredOpenAIDashboardRefreshReason != nil,
+              !self.hasPreparedForAppShutdown else { return }
 
         self.cancelDeferredMenuInteractionRefreshTask()
         let delay = delay ?? Self.deferredMenuInteractionRefreshDelay
@@ -126,9 +105,7 @@ extension StatusItemController {
                 return
             }
             let pendingProviders = self.deferredMenuInteractionRefreshProviders
-            let hasProviderRefreshInFlight = pendingProviders.contains {
-                self.store.refreshingProviders.contains($0)
-            }
+            let hasProviderRefreshInFlight = !pendingProviders.isDisjoint(with: self.store.refreshingProviders)
             guard !self.store.isRefreshing,
                   !self.store.hasForcedRefreshEnrichmentInFlight,
                   !hasProviderRefreshInFlight
@@ -141,25 +118,17 @@ extension StatusItemController {
             self.clearSatisfiedDeferredMenuInteractionRefreshes(for: Array(pendingProviders))
             let shouldRefreshStore = self.deferredMenuInteractionRefreshPending
             let openAIDashboardRefreshReason = self.deferredOpenAIDashboardRefreshReason
-            guard shouldRefreshStore || openAIDashboardRefreshReason != nil else {
-                self.deferredMenuInteractionRefreshTask = nil
-                return
-            }
-            guard !self.hasPreparedForAppShutdown else {
-                self.deferredMenuInteractionRefreshTask = nil
-                return
-            }
             self.deferredMenuInteractionRefreshTask = nil
+            guard shouldRefreshStore || openAIDashboardRefreshReason != nil, !self.hasPreparedForAppShutdown else {
+                return
+            }
             self.deferredMenuInteractionRefreshProviders.removeAll()
             self.deferredOpenAIDashboardRefreshReason = nil
             #if DEBUG
             self.onDeferredMenuInteractionRefreshForTesting?()
             #endif
             if shouldRefreshStore {
-                await self.performStoreRefresh(
-                    forceTokenUsage: false,
-                    refreshOpenMenusWhenComplete: false,
-                    interaction: .background)
+                await self.performDeferredStoreRefresh()
                 guard !Task.isCancelled else { return }
             }
             if let openAIDashboardRefreshReason {

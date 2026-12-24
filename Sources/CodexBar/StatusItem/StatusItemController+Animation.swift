@@ -25,26 +25,25 @@ extension StatusItemController {
     }
 
     func activeLoadingAnimationPhase() -> Double? {
-        guard self.needsMenuBarIconAnimation(), self.animationDriver != nil else { return nil }
+        guard self.animationDriver != nil, self.needsMenuBarIconAnimation() else { return nil }
         return self.animationPhase
-    }
-
-    func anyEnabledProviderNeedsLoadingAnimation() -> Bool {
-        UsageProvider.allCases.contains {
-            self.isEnabled($0) && self.shouldAnimate(provider: $0, mergeIcons: false)
-        }
     }
 
     func updateBlinkingState() {
         #if DEBUG
         guard !self.isReleasedForTesting else { return }
         #endif
-        guard self.isBlinkingAllowed(), !self.needsMenuBarIconAnimation(), !self.blinkingProviders().isEmpty else {
+        guard self.isBlinkingAllowed(), !self.needsMenuBarIconAnimation() else {
             self.stopBlinking()
             return
         }
+        let providers = self.blinkingProviders()
+        guard !providers.isEmpty else {
+            self.stopBlinking()
+            return
+        }
+        self.seedBlinkStatesIfNeeded(for: providers)
         guard self.blinkTask == nil else { return }
-        self.seedBlinkStatesIfNeeded()
         let sleep = self.blinkSleep
         self.blinkTask = Task { [weak self] in
             while !Task.isCancelled, let delay = self?.blinkTickSleepDuration() {
@@ -60,10 +59,10 @@ extension StatusItemController {
         let merged = self.shouldMergeIcons
         let providers = merged
             ? [self.primaryProviderForUnifiedIcon()].compactMap(\.firstPartyProvider)
-            : UsageProvider.allCases.filter(self.isVisible)
+            : self.statusItems.keys.compactMap(\.firstPartyProvider).filter(self.isVisible)
         return providers.filter { provider in
             guard !merged || self.isEnabled(provider),
-                  !self.shouldAnimate(provider: provider, mergeIcons: merged) else { return false }
+                  !self.shouldAnimate(provider: provider) else { return false }
             // Stored layouts stay static even without an SVG; only legacy rendering falls back to a critter.
             return !self.settings.menuBarShowsBrandIconWithPercent
                 || (self.renderedMenuBarLayoutResolution(for: provider).usesLegacyRendering
@@ -71,11 +70,10 @@ extension StatusItemController {
         }
     }
 
-    private func seedBlinkStatesIfNeeded() {
-        let now = self.blinkNow()
-        for provider in UsageProvider.allCases where self.blinkStates[provider.instanceID] == nil {
+    private func seedBlinkStatesIfNeeded(for providers: [UsageProvider]) {
+        for provider in providers where self.blinkStates[provider.instanceID] == nil {
             self.blinkStates[provider.instanceID] = BlinkState(
-                nextBlink: now.addingTimeInterval(BlinkState.randomDelay()))
+                nextBlink: self.blinkNow().addingTimeInterval(BlinkState.randomDelay()))
         }
     }
 
@@ -84,13 +82,21 @@ extension StatusItemController {
         task.cancel()
         self.blinkTask = nil
         self.blinkAmounts.removeAll()
-        let phase: Double? = self.activeLoadingAnimationPhase()
+        self.applyAnimationFrame(phase: self.activeLoadingAnimationPhase())
+    }
+
+    private func applyAnimationFrame(phase: Double?) {
         if self.shouldMergeIcons {
             self.applyIcon(phase: phase)
         } else {
-            for provider in UsageProvider.allCases {
-                self.applyIcon(for: provider, phase: phase)
-            }
+            self.applySplitIcons(phase: phase)
+        }
+    }
+
+    func applySplitIcons(phase: Double?) {
+        for (id, item) in self.statusItems {
+            guard let provider = id.firstPartyProvider else { continue }
+            _ = self.applyIcon(for: provider, phase: phase, statusItem: item, merged: false)
         }
     }
 
@@ -153,7 +159,7 @@ extension StatusItemController {
                         state.pendingSecondStart = nil
                         state.nextBlink = now.addingTimeInterval(BlinkState.randomDelay())
                     }
-                    self.clearMotion(for: provider)
+                    self.assignMotion(amount: 0, for: provider, effect: state.effect)
                 } else {
                     let progress = max(0, min(elapsed / blinkDuration, 1))
                     let symmetric = progress < 0.5 ? progress * 2 : (1 - progress) * 2
@@ -167,9 +173,9 @@ extension StatusItemController {
                     state.pendingSecondStart = now.addingTimeInterval(
                         Double.random(in: doubleDelayRange))
                 }
-                self.clearMotion(for: provider)
+                self.assignMotion(amount: 0, for: provider, effect: state.effect)
             } else {
-                self.clearMotion(for: provider)
+                self.assignMotion(amount: 0, for: provider, effect: state.effect)
             }
 
             self.blinkStates[provider.instanceID] = state
@@ -198,26 +204,9 @@ extension StatusItemController {
     }
 
     private func assignMotion(amount: CGFloat, for provider: UsageProvider, effect: MotionEffect) {
-        switch effect {
-        case .blink:
-            self.blinkAmounts[provider.instanceID] = amount
-            self.wiggleAmounts[provider.instanceID] = 0
-            self.tiltAmounts[provider.instanceID] = 0
-        case .wiggle:
-            self.wiggleAmounts[provider.instanceID] = amount
-            self.blinkAmounts[provider.instanceID] = 0
-            self.tiltAmounts[provider.instanceID] = 0
-        case .tilt:
-            self.tiltAmounts[provider.instanceID] = amount
-            self.blinkAmounts[provider.instanceID] = 0
-            self.wiggleAmounts[provider.instanceID] = 0
-        }
-    }
-
-    private func clearMotion(for provider: UsageProvider) {
-        self.blinkAmounts[provider.instanceID] = 0
-        self.wiggleAmounts[provider.instanceID] = 0
-        self.tiltAmounts[provider.instanceID] = 0
+        self.blinkAmounts[provider.instanceID] = effect == .blink ? amount : 0
+        self.wiggleAmounts[provider.instanceID] = effect == .wiggle ? amount : 0
+        self.tiltAmounts[provider.instanceID] = effect == .tilt ? amount : 0
     }
 
     private func randomEffect(for provider: UsageProvider) -> MotionEffect {
@@ -246,23 +235,23 @@ extension StatusItemController {
         bypassMergedMenuTrackingDeferral: Bool = false) -> Bool
     {
         guard let button = self.statusItem.button else { return false }
-        if !bypassMergedMenuTrackingDeferral,
-           self.deferMergedIconRenderDuringMenuTrackingIfNeeded()
-        {
+        if !bypassMergedMenuTrackingDeferral, self.shouldMergeIcons, self.isMergedMenuOpen {
+            self.deferredMergedIconRenderAfterTracking = true
+            self.noteIconPerfRender(skipped: true)
             return true
         }
-        defer {
-            let providers = self.stackedMergeIconProvidersIfActive()?.providers
-                ?? self.primaryProviderForUnifiedIcon().firstPartyProvider.map { [$0] } ?? []
-            self.updateMenuBarSourceDescription(for: button, providers: providers)
-        }
-
-        if let rows = self.stackedMergeIconProvidersIfActive(),
+        let rows = self.stackedMergeIconProvidersIfActive()
+        if let rows,
            let result = self.applyStoredStackedMenuBarLayoutIfNeeded(rows: rows)
         {
+            self.updateMenuBarSourceDescription(for: button, providers: rows.providers)
             return result
         }
         let selected = self.primaryProviderForUnifiedIcon()
+        defer {
+            let providers = rows?.providers ?? selected.firstPartyProvider.map { [$0] } ?? []
+            self.updateMenuBarSourceDescription(for: button, providers: providers)
+        }
         guard let provider = selected.firstPartyProvider else {
             guard let plugin = UserProviderPluginRegistry.plugin(for: selected) else { return false }
             let snapshot = self.store.menuBarSnapshot(for: selected)
@@ -301,22 +290,11 @@ extension StatusItemController {
                 return result
             }
             self.statusItem.length = NSStatusItem.variableLength
-            self.setButtonContent(
-                image: image,
-                title: nil,
-                tint: nil,
-                for: button)
+            self.setButtonContent(image: image, title: nil, tint: nil, for: button)
             self.noteIconPerfRender(skipped: false)
             return false
         }
         return self.applyIcon(for: provider, phase: phase, statusItem: self.statusItem, merged: true)
-    }
-
-    private func deferMergedIconRenderDuringMenuTrackingIfNeeded() -> Bool {
-        guard self.shouldMergeIcons, self.isMergedMenuOpen else { return false }
-        self.deferredMergedIconRenderAfterTracking = true
-        self.noteIconPerfRender(skipped: true)
-        return true
     }
 
     func applyDeferredMergedIconRenderAfterTrackingIfNeeded() {
@@ -332,11 +310,7 @@ extension StatusItemController {
     }
 
     private func shouldSkipMergedIconRender(_ signature: String) -> Bool {
-        guard self.shouldMergeIcons else {
-            self.lastAppliedMergedIconRenderSignature = signature
-            return false
-        }
-        if self.lastAppliedMergedIconRenderSignature == signature {
+        if self.shouldMergeIcons, self.lastAppliedMergedIconRenderSignature == signature {
             return true
         }
         self.lastAppliedMergedIconRenderSignature = signature
@@ -410,14 +384,10 @@ extension StatusItemController {
                 "highContrast=\(self.shouldUseHighContrastStatusItemContent ? "1" : "0")",
                 "providerTint=\(providerTint?.description ?? "template")",
             ].joined(separator: "|")
-            if shouldSkipRender(signature) {
-                self.setButtonContent(image: displayedImage, title: displayText, tint: providerTint, for: button)
-                self.noteIconPerfRender(skipped: true)
-                return true
-            }
+            let cached = shouldSkipRender(signature)
             self.setButtonContent(image: displayedImage, title: displayText, tint: providerTint, for: button)
-            self.noteIconPerfRender(skipped: false)
-            return false
+            self.noteIconPerfRender(skipped: cached)
+            return cached
         }
 
         // OpenRouter always gets a meter here — the brand-logo fallback was removed on purpose.
@@ -441,10 +411,6 @@ extension StatusItemController {
             }
             if pattern == .unbraid {
                 morphProgress = pattern.value(phase: phase) / 100
-                primary = nil
-                weekly = nil
-                credits = nil
-                stale = false
             } else {
                 // Keep loading animation layout stable: IconRenderer switches layouts at `weeklyRemaining == 0`.
                 primary = max(pattern.value(phase: phase), Self.loadingPercentEpsilon)
@@ -469,6 +435,7 @@ extension StatusItemController {
             button,
             highContrast: self.shouldUseHighContrastStatusItemContent,
             isDebugApp: Self.isDebugApp(bundleIdentifier: Bundle.main.bundleIdentifier))
+        let image: NSImage
         if let morphProgress {
             let signature = [
                 "mode=morph",
@@ -486,15 +453,10 @@ extension StatusItemController {
                 self.noteIconPerfRender(skipped: true)
                 return true
             }
-            let image = IconRenderer.makeMorphIcon(
+            image = IconRenderer.makeMorphIcon(
                 progress: morphProgress,
                 style: style,
                 hideCritters: self.settings.menuBarHidesCritters)
-            self.setButtonContent(
-                image: warningFlash ? Self.quotaWarningFlashImage(base: image) : image,
-                title: nil,
-                tint: providerTint,
-                for: button)
         } else {
             let signature = [
                 "mode=icon;measured=\(snapshot?.primary?.measured != nil)",
@@ -518,7 +480,7 @@ extension StatusItemController {
                 self.noteIconPerfRender(skipped: true)
                 return true
             }
-            let image = IconRenderer.makeIcon(
+            image = IconRenderer.makeIcon(
                 primaryRemaining: primary,
                 weeklyRemaining: weekly,
                 creditsRemaining: credits,
@@ -530,12 +492,12 @@ extension StatusItemController {
                 statusIndicator: statusIndicator,
                 hideCritters: self.settings.menuBarHidesCritters,
                 quotaLayoutPolicy: .provider(provider, snapshot: snapshot))
-            self.setButtonContent(
-                image: warningFlash ? Self.quotaWarningFlashImage(base: image) : image,
-                title: nil,
-                tint: providerTint,
-                for: button)
         }
+        self.setButtonContent(
+            image: warningFlash ? Self.quotaWarningFlashImage(base: image) : image,
+            title: nil,
+            tint: providerTint,
+            for: button)
         self.noteIconPerfRender(skipped: false)
         return false
     }
@@ -561,16 +523,12 @@ extension StatusItemController {
         guard let snapshot else { return nil }
         let preference = self.settings.menuBarMetricPreference(for: provider, snapshot: snapshot)
         if preference == .monthlyPlan {
-            guard let metricWindow = self.menuBarMetricWindowForIconOverride(
+            let window = MenuBarMetricWindowResolver.rateWindow(
                 preference: preference,
                 provider: provider,
-                snapshot: snapshot)
-            else {
-                return (primary: nil, secondary: nil)
-            }
-            return (
-                primary: showUsed ? metricWindow.usedPercent : metricWindow.remainingPercent,
-                secondary: nil)
+                snapshot: snapshot,
+                supportsAverage: self.settings.menuBarMetricSupportsAverage(for: provider))
+            return (primary: showUsed ? window?.usedPercent : window?.remainingPercent, secondary: nil)
         }
         // Provider-specific by design: Mistral's balance/spend text replaces percentage lanes in its icon.
         if provider == .mistral {
@@ -580,20 +538,9 @@ extension StatusItemController {
             snapshot: snapshot,
             style: style,
             showUsed: showUsed,
+            percentWindowPreference: provider == .antigravity
+                ? MenuBarPercentWindowPreference.current(in: self.settings.menuBarLayout(for: provider)) : nil,
             secondaryOverrideWindowID: self.settings.copilotIconSecondaryWindowOverrideID(snapshot: snapshot))
-    }
-
-    private func menuBarMetricWindowForIconOverride(
-        preference: MenuBarMetricPreference,
-        provider: UsageProvider,
-        snapshot: UsageSnapshot)
-        -> RateWindow?
-    {
-        MenuBarMetricWindowResolver.rateWindow(
-            preference: preference,
-            provider: provider,
-            snapshot: snapshot,
-            supportsAverage: self.settings.menuBarMetricSupportsAverage(for: provider))
     }
 
     func menuBarCreditsRemainingForIcon(
@@ -616,14 +563,13 @@ extension StatusItemController {
     }
 
     func quotaWarningFlashActive(provider: UsageProvider, now: Date = Date()) -> Bool {
-        guard !self.menuBarUsageSource(for: provider).isFleet,
-              let until = self.quotaWarningFlashUntil[provider.instanceID] else { return false }
+        guard let until = self.quotaWarningFlashUntil[provider.instanceID],
+              !self.menuBarUsageSource(for: provider).isFleet else { return false }
         if until > now {
             return true
         }
         self.quotaWarningFlashUntil.removeValue(forKey: provider.instanceID)
-        self.quotaWarningFlashTasks[provider.instanceID]?.cancel()
-        self.quotaWarningFlashTasks.removeValue(forKey: provider.instanceID)
+        self.quotaWarningFlashTasks.removeValue(forKey: provider.instanceID)?.cancel()
         return false
     }
 
@@ -700,10 +646,11 @@ extension StatusItemController {
 
         guard button.image != nil else { return false }
 
-        let value = Self.buttonTitle(
-            nil,
-            hasImage: true,
-            isDebugApp: isDebugApp)
+        self.setImageButtonTitle(self.buttonTitle(nil, hasImage: true, isDebugApp: isDebugApp), for: button)
+        return true
+    }
+
+    private static func setImageButtonTitle(_ value: String, for button: NSButton) {
         if button.title != value {
             button.title = value
         }
@@ -711,7 +658,6 @@ extension StatusItemController {
         if button.imagePosition != position {
             button.imagePosition = position
         }
-        return true
     }
 
     private func setButtonContent(image: NSImage, title: String?, tint: NSColor?, for button: NSStatusBarButton) {
@@ -737,13 +683,7 @@ extension StatusItemController {
         if button.image !== image {
             button.image = image
         }
-        if button.title != value {
-            button.title = value
-        }
-        let position: NSControl.ImagePosition = value.isEmpty ? .imageOnly : .imageLeft
-        if button.imagePosition != position {
-            button.imagePosition = position
-        }
+        Self.setImageButtonTitle(value, for: button)
     }
 
     static func highContrastButtonTitle(image: NSImage, title: String) -> NSAttributedString {
@@ -809,7 +749,7 @@ extension StatusItemController {
                 now: now)
         }
         if mode != .resetTime,
-           self.settings.menuBarMetricPreference(for: provider, snapshot: snapshot) == .extraUsage,
+           preference == .extraUsage,
            provider != .cursor || mode == .pace,
            let spend = Self.extraUsageSpendDisplayText(snapshot: snapshot)
         {
@@ -817,6 +757,15 @@ extension StatusItemController {
         }
 
         let percentWindow = self.menuBarMetricWindow(for: provider, snapshot: snapshot, now: now)
+        if mode == .resetTime {
+            return MenuBarDisplayText.displayText(
+                mode: mode,
+                percentWindow: percentWindow,
+                showUsed: self.settings.usageBarsShowUsed,
+                estimated: snapshot?.dataConfidence == .estimated,
+                resetTimeDisplayStyle: self.settings.resetTimeDisplayStyle,
+                now: now)
+        }
         let isFleet = self.menuBarUsageSource(for: provider).isFleet
         let codexProjection = isFleet ? nil : self.store.codexConsumerProjectionIfNeeded(
             for: provider,
@@ -830,31 +779,22 @@ extension StatusItemController {
             for: provider, snapshot: snapshot, projection: codexProjection)
 
         let pace: UsagePace?
-        switch mode {
-        case .percent:
-            pace = nil
-        case .pace, .both:
+        if !isFleet, mode == .pace || mode == .both {
             let paceWindow = self.menuBarPaceWindow(
                 for: provider,
                 snapshot: snapshot,
                 projection: codexProjection,
                 combinedLanes: combinedLanes,
                 percentWindow: percentWindow)
-            pace = isFleet ? nil : paceWindow.flatMap { window in
+            pace = paceWindow.flatMap { window in
                 self.store.weeklyPace(
                     provider: provider,
                     window: window,
                     dataConfidence: snapshot?.dataConfidence ?? .unknown,
                     now: now)
             }
-        case .resetTime:
-            return MenuBarDisplayText.displayText(
-                mode: mode,
-                percentWindow: percentWindow,
-                showUsed: self.settings.usageBarsShowUsed,
-                estimated: snapshot?.dataConfidence == .estimated,
-                resetTimeDisplayStyle: self.settings.resetTimeDisplayStyle,
-                now: now)
+        } else {
+            pace = nil
         }
         if mode == .percent,
            !self.settings.usageBarsShowUsed,
@@ -947,24 +887,16 @@ extension StatusItemController {
         showUsed: Bool)
         -> String?
     {
-        guard mode != .hidden else { return nil }
-        guard let snapshot else {
-            return MenuBarDisplayText.percentText(window: snapshot?.primary, showUsed: showUsed)
-        }
+        guard mode != .hidden, let snapshot else { return nil }
         let percentText = MenuBarDisplayText.percentText(
             window: snapshot.primary,
             showUsed: showUsed)
         let creditsLeft = snapshot.detailRow(label: "Credits left")?.value
-        let creditsUsed = snapshot.detailRow(label: "Credits used")?.value
         let creditsTotal = snapshot.detailRow(label: "Credits total")?.value
-        let usedTotal = [creditsUsed, creditsTotal].compactMap(\.self).joined(separator: " / ")
 
         switch mode {
         case .automatic, .creditsLeft:
-            if let creditsLeft, creditsTotal != "0" {
-                return creditsLeft
-            }
-            return percentText
+            return creditsTotal == "0" ? percentText : creditsLeft ?? percentText
         case .hidden:
             return nil
         case .percentLeft:
@@ -975,43 +907,16 @@ extension StatusItemController {
             return creditsLeft.map { "\($0) · \(percentText)" } ?? percentText
         case .usedAndTotal:
             guard creditsTotal != "0" else { return percentText }
+            let creditsUsed = snapshot.detailRow(label: "Credits used")?.value
+            let usedTotal = [creditsUsed, creditsTotal].compactMap(\.self).joined(separator: " / ")
             return usedTotal.isEmpty ? percentText : usedTotal
-        case .overageCreditsWhenExhausted:
-            return self.kiroOverageDisplayText(
-                snapshot: snapshot,
-                format: .credits,
-                fallback: creditsLeft ?? percentText,
-                percentFallback: percentText)
-        case .overageCostWhenExhausted:
-            return self.kiroOverageDisplayText(
-                snapshot: snapshot,
-                format: .cost,
-                fallback: creditsLeft ?? percentText,
-                percentFallback: percentText)
-        case .overageCreditsAndCostWhenExhausted:
-            return self.kiroOverageDisplayText(
-                snapshot: snapshot,
-                format: .creditsAndCost,
-                fallback: creditsLeft ?? percentText,
-                percentFallback: percentText)
+        case .overageCreditsWhenExhausted, .overageCostWhenExhausted, .overageCreditsAndCostWhenExhausted:
+            break
         }
-    }
 
-    private enum KiroOverageDisplayFormat {
-        case credits
-        case cost
-        case creditsAndCost
-    }
-
-    private nonisolated static func kiroOverageDisplayText(
-        snapshot: UsageSnapshot,
-        format: KiroOverageDisplayFormat,
-        fallback: String?,
-        percentFallback: String?)
-        -> String?
-    {
-        guard snapshot.detailRow(label: "Credits total")?.value != "0" else { return percentFallback }
-        guard snapshot.detailRow(label: "Credits left")?.value == "0",
+        guard creditsTotal != "0" else { return percentText }
+        let fallback = creditsLeft ?? percentText
+        guard creditsLeft == "0",
               snapshot.detailRow(label: "Overages")?.value
                   .trimmingCharacters(in: .whitespacesAndNewlines)
                   .lowercased()
@@ -1027,19 +932,15 @@ extension StatusItemController {
         }
         let cost = snapshot.detailRow(label: "Overage cost").map { L("%@ over", $0.value) }
 
-        switch format {
-        case .credits:
-            return credits ?? cost ?? fallback
-        case .cost:
+        if mode == .overageCostWhenExhausted {
             return cost ?? credits ?? fallback
-        case .creditsAndCost:
-            if let credits, let cost {
-                let creditsValue = credits.replacingOccurrences(of: " over", with: "")
-                let costValue = cost.replacingOccurrences(of: " over", with: "")
-                return "\(creditsValue) · \(costValue)"
-            }
-            return credits ?? cost ?? fallback
         }
+        if mode == .overageCreditsAndCostWhenExhausted, let credits, let cost {
+            let creditsValue = credits.replacingOccurrences(of: " over", with: "")
+            let costValue = cost.replacingOccurrences(of: " over", with: "")
+            return "\(creditsValue) · \(costValue)"
+        }
+        return credits ?? cost ?? fallback
     }
 
     /// Resolves the session (5h) and weekly (7d) lanes for the combined "Session + Weekly" menu-bar
@@ -1079,7 +980,8 @@ extension StatusItemController {
     /// while pace/both render the one lane chosen by `combinedDisplayPercentWindow` — mirror that presentation
     /// here rather than scheduling whichever lane happened to drive the icon.
     func menuBarDisplayedResetDates(for provider: UsageProvider, now: Date) -> [Date] {
-        let snapshot = self.menuBarUsageSource(for: provider).snapshot
+        let source = self.menuBarUsageSource(for: provider)
+        let snapshot = source.snapshot
         let layoutResolution = self.renderedMenuBarLayoutResolution(for: provider)
         if !layoutResolution.usesLegacyRendering,
            self.settings.menuBarIconStyle == .iconAndPercent
@@ -1087,43 +989,37 @@ extension StatusItemController {
             return self.menuBarLayoutResetDates(for: provider, now: now)
         }
         let mode = self.settings.menuBarDisplayMode
+        if mode == .resetTime {
+            let window = self.menuBarMetricWindow(for: provider, snapshot: snapshot, now: now)
+            return window?.resetsAt.map { [$0] } ?? []
+        }
 
-        let projection = self.menuBarUsageSource(for: provider).isFleet
+        let projection = source.isFleet
             ? nil : self.store.codexConsumerProjectionIfNeeded(
                 for: provider,
                 surface: .menuBar,
                 snapshotOverride: snapshot,
                 now: now)
+        let window: RateWindow?
         if let lanes = self.combinedSessionWeeklyLanes(
             for: provider, snapshot: snapshot, projection: projection),
             lanes.session != nil || lanes.weekly != nil
         {
-            switch mode {
-            case .percent:
+            if mode == .percent {
                 // Percent renders both lanes independently, so schedule every exhausted reset.
-                return [lanes.session, lanes.weekly]
-                    .compactMap(\.self)
-                    .filter { $0.remainingPercent <= 0 }
-                    .compactMap(\.resetsAt)
-            case .pace, .both:
-                // Pace/both render one usage lane alongside the weekly pace. Use that exact lane rather
-                // than `menuBarMetricWindow`, whose tie-breaking can select the other exhausted window.
-                let window = Self.combinedDisplayPercentWindow(
-                    lanes: lanes,
-                    fallback: self.menuBarMetricWindow(for: provider, snapshot: snapshot, now: now))
-                guard let window, window.remainingPercent <= 0 else { return [] }
-                return window.resetsAt.map { [$0] } ?? []
-            case .resetTime:
-                break
+                return [lanes.session, lanes.weekly].compactMap { lane in
+                    guard let lane, lane.remainingPercent <= 0 else { return nil }
+                    return lane.resetsAt
+                }
             }
+            // Pace and both use the displayed lane, even if the metric window breaks a tie differently.
+            window = Self.combinedDisplayPercentWindow(
+                lanes: lanes,
+                fallback: self.menuBarMetricWindow(for: provider, snapshot: snapshot, now: now))
+        } else {
+            window = self.menuBarMetricWindow(for: provider, snapshot: snapshot, now: now)
         }
-
-        guard let window = self.menuBarMetricWindow(for: provider, snapshot: snapshot, now: now)
-        else { return [] }
-        // Outside reset-time mode the reset text is only visible once the quota is exhausted.
-        if mode != .resetTime, window.remainingPercent > 0 {
-            return []
-        }
+        guard let window, window.remainingPercent <= 0 else { return [] }
         return window.resetsAt.map { [$0] } ?? []
     }
 
@@ -1139,12 +1035,8 @@ extension StatusItemController {
         if let projection {
             return projection.menuBarSelectableRateWindow(for: .session)
         }
-        guard let session = Self.rateWindow(in: snapshot, matchingCadenceMinutes: Self.sessionWindowMinutes)
-        else { return nil }
-        if session.isSyntheticPlaceholder {
-            return nil
-        }
-        return session
+        let session = Self.rateWindow(in: snapshot, matchingCadenceMinutes: Self.sessionWindowMinutes)
+        return session?.isSyntheticPlaceholder == true ? nil : session
     }
 
     /// The window the weekly pace is computed on in pace/both modes. Codex paces on its projected weekly
@@ -1259,16 +1151,14 @@ extension StatusItemController {
     }
 
     private func forceBlinkNow() {
-        guard !self.blinkingProviders().isEmpty else { return }
+        let providers = self.blinkingProviders()
+        guard !providers.isEmpty else { return }
         let now = self.blinkNow()
         self.blinkForceUntil = now.addingTimeInterval(0.6)
-        self.seedBlinkStatesIfNeeded()
+        self.seedBlinkStatesIfNeeded(for: providers)
 
-        for provider in self.blinkingProviders() {
-            var state =
-                self
-                    .blinkStates[provider.instanceID]
-                    ?? BlinkState(nextBlink: now.addingTimeInterval(BlinkState.randomDelay()))
+        for provider in providers {
+            guard var state = self.blinkStates[provider.instanceID] else { continue }
             state.blinkStart = now
             state.pendingSecondStart = nil
             state.effect = self.randomEffect(for: provider)
@@ -1285,42 +1175,29 @@ extension StatusItemController {
         self.tickBlink(now: now)
     }
 
-    func shouldAnimate(provider: UsageProvider, mergeIcons: Bool? = nil) -> Bool {
-        guard !self.menuBarUsageSource(for: provider).isFleet else { return false }
-        if self.store.debugForceAnimation {
-            return true
-        }
-
-        let isMerged = mergeIcons ?? self.shouldMergeIcons
-        let isVisible = isMerged ? self.isEnabled(provider) : self.isVisible(provider)
-        guard isVisible else { return false }
-
-        // Don't animate for fallback provider - it's only shown as a placeholder when nothing is enabled.
-        // Animating the fallback causes unnecessary CPU usage (battery drain). See #269, #139.
-        let isEnabled = self.isEnabled(provider)
-        let isFallbackOnly = !isEnabled && self.fallbackProvider == provider
-        if isFallbackOnly {
-            return false
-        }
-
-        let isStale = self.menuBarIsStale(for: provider)
-        let hasSatisfiedUsageFetch = self.store.hasSatisfiedUsageFetch(for: provider)
+    func shouldAnimate(provider: UsageProvider) -> Bool {
+        // The only visible disabled provider is the empty-install placeholder (#269, #139).
+        let force = self.store.debugForceAnimation
+        guard force || (self.store.isEnabled(provider) && !self.store.hasSatisfiedUsageFetch(for: provider)),
+              !self.menuBarUsageSource(for: provider).isFleet else { return false }
+        if force { return true }
         // Provider-specific by design: Warp animates while its first remote refresh is still in flight.
-        if provider == .warp, !hasSatisfiedUsageFetch, self.store.refreshingProviders.contains(provider.instanceID) {
+        if provider == .warp, self.store.refreshingProviders.contains(provider.instanceID) {
             return true
         }
-        return !hasSatisfiedUsageFetch && !isStale
+        return !self.store.isStale(provider: provider)
     }
 
     func updateAnimationState() {
         let needsAnimation = self.needsMenuBarIconAnimation()
-        let stillLoading = self.anyEnabledProviderNeedsLoadingAnimation()
         if self.animationStartedAt == .distantPast {
+            let stillLoading = UsageProvider.allCases
+                .contains { self.isEnabled($0) && self.shouldAnimate(provider: $0) }
             if !stillLoading {
                 self.animationStartedAt = nil
             }
             if !needsAnimation {
-                self.stopLoadingAnimation(resetStart: false)
+                self.stopLoadingAnimation()
             }
             return
         }
@@ -1332,8 +1209,6 @@ extension StatusItemController {
         if self.animationDriver == nil {
             if let forced = self.settings.debugLoadingPattern {
                 self.animationPattern = forced
-            } else if !LoadingPattern.allCases.contains(self.animationPattern) {
-                self.animationPattern = .knightRider
             }
             self.animationPhase = 0
             self.animationStartedAt = Date()
@@ -1350,19 +1225,12 @@ extension StatusItemController {
         }
     }
 
-    private func stopLoadingAnimation(resetStart: Bool = true) {
+    private func stopLoadingAnimation() {
         guard let driver = self.animationDriver else { return }
         driver.stop()
         self.animationDriver = nil
         self.animationPhase = 0
-        if resetStart {
-            self.animationStartedAt = nil
-        }
-        if self.shouldMergeIcons {
-            self.applyIcon(phase: nil)
-        } else {
-            UsageProvider.allCases.forEach { self.applyIcon(for: $0, phase: nil) }
-        }
+        self.applyAnimationFrame(phase: nil)
     }
 
     private func updateAnimationFrame() {
@@ -1371,15 +1239,11 @@ extension StatusItemController {
         #endif
         if Self.loadingAnimationHasExceededContinuousCap(startedAt: self.animationStartedAt, now: Date()) {
             self.animationStartedAt = .distantPast
-            self.stopLoadingAnimation(resetStart: false)
+            self.stopLoadingAnimation()
             return
         }
         self.animationPhase += Self.loadingAnimationPhaseIncrement
-        if self.shouldMergeIcons {
-            self.applyIcon(phase: self.animationPhase)
-        } else {
-            UsageProvider.allCases.forEach { self.applyIcon(for: $0, phase: self.animationPhase) }
-        }
+        self.applyAnimationFrame(phase: self.animationPhase)
     }
 
     nonisolated static func loadingAnimationHasExceededContinuousCap(
@@ -1390,56 +1254,10 @@ extension StatusItemController {
         return now.timeIntervalSince(startedAt) > Self.loadingAnimationMaxContinuousDuration
     }
 
-    nonisolated static func brandImageWithStatusOverlay(
-        brand: NSImage,
-        statusIndicator: ProviderStatusIndicator) -> NSImage
-    {
-        guard statusIndicator.hasIssue else { return brand }
-
-        let image = NSImage(size: brand.size)
-        image.lockFocus()
-        brand.draw(
-            at: .zero,
-            from: NSRect(origin: .zero, size: brand.size),
-            operation: .sourceOver,
-            fraction: 1.0)
-        Self.drawBrandStatusOverlay(indicator: statusIndicator, size: brand.size)
-        image.unlockFocus()
-        image.isTemplate = brand.isTemplate
-        return image
-    }
-
-    private nonisolated static func drawBrandStatusOverlay(
-        indicator: ProviderStatusIndicator, size: NSSize)
-    {
-        guard indicator.hasIssue else { return }
-
-        let color = NSColor.labelColor
-        switch indicator {
-        case .minor, .maintenance:
-            let dotSize = CGSize(width: 4, height: 4)
-            let dotOrigin = CGPoint(x: size.width - dotSize.width - 2, y: 2)
-            color.setFill()
-            NSBezierPath(ovalIn: CGRect(origin: dotOrigin, size: dotSize)).fill()
-        case .major, .critical, .unknown:
-            color.setFill()
-            let lineRect = CGRect(x: size.width - 6, y: 4, width: 2, height: 6)
-            NSBezierPath(roundedRect: lineRect, xRadius: 1, yRadius: 1).fill()
-            let dotRect = CGRect(x: size.width - 6, y: 2, width: 2, height: 2)
-            NSBezierPath(ovalIn: dotRect).fill()
-        case .none:
-            break
-        }
-    }
-
     private func advanceAnimationPattern() {
         let patterns = LoadingPattern.allCases
-        if let idx = patterns.firstIndex(of: self.animationPattern) {
-            let next = patterns.indices.contains(idx + 1) ? patterns[idx + 1] : patterns.first
-            self.animationPattern = next ?? .knightRider
-        } else {
-            self.animationPattern = .knightRider
-        }
+        guard let index = patterns.firstIndex(of: self.animationPattern) else { return }
+        self.animationPattern = patterns[(index + 1) % patterns.count]
     }
 
     @objc func handleDebugReplayNotification(_ notification: Notification) {

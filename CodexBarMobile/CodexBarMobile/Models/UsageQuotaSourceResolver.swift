@@ -99,7 +99,7 @@ enum UsageQuotaSourceResolver {
         if let window {
             if evidence?.account.isError == true || evidence?.account.sourceReport?.allFailed == true {
                 state = .unavailable
-            } else if presentation?.isBlocked == true { state = .blocked }
+            } else if presentation?.isBlocked == true || window.isBlockedByWeeklyLimit == true { state = .blocked }
             else if !window.usageKnown || !window.usedPercent.isFinite || window.usedPercent < 0 {
                 state = .unknown
             } else if presentation?.hasExpiredObservation(at: now) == true { state = .resetPassed }

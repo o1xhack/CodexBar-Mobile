@@ -127,6 +127,24 @@ struct UsageQuotaSourceResolverTests {
     }
 
     @Test
+    func `a window disabled by the weekly limit is blocked instead of unknown`() throws {
+        let window = SyncRateWindow(
+            id: "primary", label: "Claude 5-hour", usedPercent: 0, usageKnown: false, windowMinutes: 300,
+            resetsAt: nil, resetDescription: nil, isBlockedByWeeklyLimit: true)
+        let known = SyncRateWindow(
+            id: "primary", label: "Claude 5-hour", usedPercent: 10, windowMinutes: 300,
+            resetsAt: Self.now.addingTimeInterval(3600), resetDescription: nil)
+        let before = Self.account(providerID: "antigravity", window: known, windows: [known])
+        let account = Self.account(providerID: "antigravity", window: window, windows: [window])
+        let store = UsageQuotaOverviewStore.inMemory()
+        store.reconcile(accounts: [before], sourceSnapshots: [Self.snapshot(before)], now: Self.now)
+        store.reconcile(accounts: [account], sourceSnapshots: [Self.snapshot(account)], now: Self.now)
+        let line = try #require(store.overview(accounts: [account], now: Self.now).lines.first)
+        #expect(line.state == .blocked)
+        #expect(line.currentRemainingPercent == nil)
+    }
+
+    @Test
     func `raw sources cannot resurrect a removed metric or override canonical unavailability`() throws {
         let extra = SyncRateWindow(
             id: "retired-extra", label: "Fictional extra", usedPercent: 30, windowMinutes: 300,

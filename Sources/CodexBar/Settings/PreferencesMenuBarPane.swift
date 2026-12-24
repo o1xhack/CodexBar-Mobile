@@ -7,7 +7,7 @@ struct MenuBarPane: View {
 
     @State private var isOverviewProviderPopoverPresented = false
     @Bindable var settings: SettingsStore
-    @Bindable var store: UsageStore
+    let store: UsageStore
 
     static func overviewProviderLimitText(limit: Int = Self.maxOverviewProviders) -> String {
         L("overview_choose_providers", String(limit))
@@ -24,6 +24,7 @@ struct MenuBarPane: View {
     }
 
     var body: some View {
+        let layoutEnabled = Self.layoutEditorEnabled(for: self.settings.menuBarIconStyle)
         let paceColorSubtitle = L(
             "Green pace indicator when behind pace, red when ahead of pace (risk of running out early)")
             + "\n" + L("menu_bar_layout_title") + ": " + [
@@ -34,29 +35,23 @@ struct MenuBarPane: View {
             ].joined(separator: ", ")
 
         Form {
-            Section {
-                SettingsMenuPicker(
-                    selection: self.$settings.menuBarIconStyle,
-                    options: MenuBarSettingsMenuOptions.iconStyles,
-                    label: { Text(L("menu_bar_style_title")) },
-                    optionLabel: { style in
-                        Text(style.label)
-                    })
-
-                Toggle(isOn: self.$settings.menuBarHighContrastOnInactiveDisplays) {
-                    SettingsRowLabel(
-                        L("menu_bar_inactive_display_contrast_title"),
-                        subtitle: "\(MenuBarIconStyle.iconAndPercent.label): "
-                            + L("menu_bar_inactive_display_contrast_subtitle"))
+            Section(L("section_icon")) {
+                SettingsMenuPicker(selection: self.$settings.menuBarIconStyle, optionTitle: \.label) {
+                    Text(L("menu_bar_style_title"))
                 }
-                .disabled(!Self.layoutEditorEnabled(for: self.settings.menuBarIconStyle))
 
-                Toggle(isOn: self.$settings.menuBarColorPace) {
-                    SettingsRowLabel(
-                        L("Color Pace Indicator"),
-                        subtitle: paceColorSubtitle)
-                }
-                .disabled(self.settings.menuBarIconStyle != .iconAndPercent)
+                Toggle(
+                    L("menu_bar_inactive_display_contrast_title"),
+                    subtitle: "\(MenuBarIconStyle.iconAndPercent.label): "
+                        + L("menu_bar_inactive_display_contrast_subtitle"),
+                    isOn: self.$settings.menuBarHighContrastOnInactiveDisplays)
+                    .disabled(!layoutEnabled)
+
+                Toggle(
+                    L("Color Pace Indicator"),
+                    subtitle: paceColorSubtitle,
+                    isOn: self.$settings.menuBarColorPace)
+                    .disabled(!layoutEnabled)
 
                 SettingsMenuPicker(
                     selection: self.$settings.menuBarPaceReservePositive,
@@ -65,99 +60,82 @@ struct MenuBarPane: View {
                     optionLabel: { reservePositive in
                         Text(reservePositive ? L("Reserve is +") : L("Ahead of pace is +"))
                     })
-                    .disabled(self.settings.menuBarIconStyle != .iconAndPercent)
+                    .disabled(!layoutEnabled)
 
-                Toggle(isOn: self.$settings.menuBarColorByProvider) {
-                    Text(L("Color by provider"))
-                }
-            } header: {
-                Text(L("section_icon"))
+                Toggle(L("Color by provider"), isOn: self.$settings.menuBarColorByProvider)
             }
 
             Section {
                 MenuBarLayoutEditor(settings: self.settings, store: self.store)
-                    .disabled(!Self.layoutEditorEnabled(for: self.settings.menuBarIconStyle))
+                    .disabled(!layoutEnabled)
             } header: {
                 Text(L("menu_bar_layout_title"))
             } footer: {
                 SettingsSectionFooter(Self.layoutFooterText(for: self.settings.menuBarIconStyle))
             }
 
-            Section {
-                Toggle(isOn: self.$settings.mergeIcons) {
-                    SettingsRowLabel(L("merge_icons_title"), subtitle: L("merge_icons_subtitle"))
-                }
+            Section(L("section_combined_icon")) {
+                let presentation = self.mergedIconPresentation
+                Toggle(
+                    L("merge_icons_title"),
+                    subtitle: L("merge_icons_subtitle"),
+                    isOn: self.$settings.mergeIcons)
 
                 SettingsMenuPicker(
                     selection: Binding(
                         get: { self.mergedIconPresentation.effectiveStyle },
                         set: { self.settings.mergedIconDisplayStyle = $0 }),
-                    options: MenuBarSettingsMenuOptions.mergedIconStyles,
-                    label: {
-                        SettingsRowLabel(L("merged_icon_style_title"), subtitle: L("merged_icon_style_subtitle"))
-                    },
-                    optionLabel: { style in
-                        Text(style.label)
-                    })
-                    .disabled(!self.mergedIconPresentation.canStack)
-
-                if self.mergedIconPresentation.effectiveStyle == .stacked,
-                   let pair = self.mergedIconPresentation.stackedProviders
+                    optionTitle: \.label)
                 {
+                    SettingsRowLabel(L("merged_icon_style_title"), subtitle: L("merged_icon_style_subtitle"))
+                }
+                .disabled(!presentation.canStack)
+
+                if presentation.effectiveStyle == .stacked, let pair = presentation.stackedProviders {
                     self.stackedRowProviderPicker(
                         title: L("merge_icon_stacked_top_provider_title"),
                         selection: Binding(
                             get: { self.mergedIconPresentation.topSelection },
                             set: { self.settings.mergeIconStackedTopProvider = $0 }),
-                        excluding: self.mergedIconPresentation.bottomSelection,
+                        options: presentation.eligibleProviders.filter { $0 != presentation.bottomSelection },
                         automaticProvider: pair.top)
                     self.stackedRowProviderPicker(
                         title: L("merge_icon_stacked_bottom_provider_title"),
                         selection: Binding(
                             get: { self.mergedIconPresentation.bottomSelection },
                             set: { self.settings.mergeIconStackedBottomProvider = $0 }),
-                        excluding: self.mergedIconPresentation.topSelection,
+                        options: presentation.eligibleProviders.filter { $0 != presentation.topSelection },
                         automaticProvider: pair.bottom)
                 }
 
-                SettingsMenuPicker(
-                    selection: self.$settings.switcherRowsOption,
-                    options: MenuBarSettingsMenuOptions.switcherRows,
-                    label: { SettingsRowLabel(L("switcher_rows_title")) },
-                    optionLabel: { option in
-                        Text(option.label)
-                    })
-                    .disabled(!self.settings.mergeIcons)
+                SettingsMenuPicker(selection: self.$settings.switcherRowsOption, optionTitle: \.label) {
+                    SettingsRowLabel(L("switcher_rows_title"))
+                }
+                .disabled(!self.settings.mergeIcons)
 
                 UnifiedIconSourcePicker(selection: self.$settings.unifiedIconSource)
-                    .disabled(!self.settings.mergeIcons || self.mergedIconPresentation.effectiveStyle != .switcher)
+                    .disabled(!self.settings.mergeIcons || presentation.effectiveStyle != .switcher)
 
                 self.overviewProviderRow
                     .disabled(!self.settings.mergeIcons)
-                Toggle(isOn: self.$settings.mergedOverviewAllAccounts) {
-                    SettingsRowLabel(
-                        L("Show all accounts in Overview"),
-                        subtitle: L(
-                            "Expand cached account usage. The six-provider limit still applies."))
-                }
-                .disabled(!self.settings.mergeIcons)
-            } header: {
-                Text(L("section_combined_icon"))
+                Toggle(
+                    L("Show all accounts in Overview"),
+                    subtitle: L(
+                        "Expand cached account usage. The six-provider limit still applies."),
+                    isOn: self.$settings.mergedOverviewAllAccounts)
+                    .disabled(!self.settings.mergeIcons)
             }
 
-            Section {
-                Toggle(isOn: self.$settings.randomBlinkEnabled) {
-                    SettingsRowLabel(L("surprise_me_title"), subtitle: L("surprise_me_subtitle"))
-                }
+            Section(L("section_animation")) {
                 // Brand icons (including stacked rows, which require them) never draw blink frames.
-                .disabled(self.settings.menuBarShowsBrandIconWithPercent)
-            } header: {
-                Text(L("section_animation"))
+                Toggle(
+                    L("surprise_me_title"),
+                    subtitle: L("surprise_me_subtitle"),
+                    isOn: self.$settings.randomBlinkEnabled)
+                    .disabled(self.settings.menuBarShowsBrandIconWithPercent)
             }
         }
-        .formStyle(.grouped)
-        .toggleStyle(.switch)
-        .scrollContentBackground(.hidden)
+        .settingsFormStyle()
         .onAppear {
             self.reconcileOverviewSelection()
         }
@@ -168,8 +146,8 @@ struct MenuBarPane: View {
             }
             self.reconcileOverviewSelection()
         }
-        .onChange(of: self.activeProvidersInOrder) { _, _ in
-            if self.activeProvidersInOrder.isEmpty {
+        .onChange(of: self.activeProvidersInOrder) { _, active in
+            if active.isEmpty {
                 self.isOverviewProviderPopoverPresented = false
             }
             self.reconcileOverviewSelection()
@@ -193,11 +171,12 @@ struct MenuBarPane: View {
 
     private var overviewProviderSubtitle: String {
         if !self.settings.mergeIcons {
-            L("overview_enable_merge_icons_hint")
+            return L("overview_enable_merge_icons_hint")
         } else if self.activeProvidersInOrder.isEmpty {
-            L("overview_no_providers_hint")
+            return L("overview_no_providers_hint")
         } else {
-            self.overviewProviderSelectionSummary
+            let names = self.overviewSelectedProviders.map(self.providerDisplayName)
+            return names.isEmpty ? L("overview_no_providers_selected") : names.joined(separator: ", ")
         }
     }
 
@@ -211,20 +190,22 @@ struct MenuBarPane: View {
 
             ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 6) {
+                    let selected = self.overviewSelectedProviders
                     ForEach(self.activeProvidersInOrder, id: \.self) { provider in
                         Toggle(
                             isOn: Binding(
                                 get: { self.overviewSelectedProviders.contains(provider) },
                                 set: { shouldSelect in
-                                    self.setOverviewProviderSelection(provider: provider, isSelected: shouldSelect)
+                                    self.settings.setMergedOverviewProviderSelection(
+                                        provider: provider,
+                                        isSelected: shouldSelect,
+                                        activeProviders: self.activeProvidersInOrder)
                                 })) {
                             Text(self.providerDisplayName(provider))
                                 .font(.body)
                         }
                         .toggleStyle(.checkbox)
-                        .disabled(
-                            !self.overviewSelectedProviders.contains(provider) &&
-                                self.overviewSelectedProviders.count >= Self.maxOverviewProviders)
+                        .disabled(!selected.contains(provider) && selected.count >= Self.maxOverviewProviders)
                     }
                 }
             }
@@ -245,12 +226,12 @@ struct MenuBarPane: View {
     private func stackedRowProviderPicker(
         title: String,
         selection: Binding<UsageProvider?>,
-        excluding: UsageProvider?,
+        options: [UsageProvider],
         automaticProvider: UsageProvider) -> some View
     {
         SettingsMenuPicker(
             selection: selection,
-            options: [nil] + self.mergedIconPresentation.eligibleProviders.filter { $0 != excluding },
+            options: [nil] + options,
             label: { Text(title) },
             optionLabel: { provider in
                 Text(provider.map(self.providerDisplayName)
@@ -259,15 +240,7 @@ struct MenuBarPane: View {
     }
 
     private var overviewSelectedProviders: [ProviderInstanceID] {
-        self.settings.resolvedMergedOverviewProviders(
-            activeProviders: self.activeProvidersInOrder,
-            maxVisibleProviders: Self.maxOverviewProviders)
-    }
-
-    private var overviewProviderSelectionSummary: String {
-        let selectedNames = self.overviewSelectedProviders.map(self.providerDisplayName)
-        guard !selectedNames.isEmpty else { return L("overview_no_providers_selected") }
-        return selectedNames.joined(separator: ", ")
+        self.settings.resolvedMergedOverviewProviders(activeProviders: self.activeProvidersInOrder)
     }
 
     private func providerDisplayName(_ instanceID: ProviderInstanceID) -> String {
@@ -279,17 +252,7 @@ struct MenuBarPane: View {
         ProviderDescriptorRegistry.descriptor(for: provider).metadata.displayName
     }
 
-    private func setOverviewProviderSelection(provider: ProviderInstanceID, isSelected: Bool) {
-        _ = self.settings.setMergedOverviewProviderSelection(
-            provider: provider,
-            isSelected: isSelected,
-            activeProviders: self.activeProvidersInOrder,
-            maxVisibleProviders: Self.maxOverviewProviders)
-    }
-
     private func reconcileOverviewSelection() {
-        _ = self.settings.reconcileMergedOverviewSelectedProviders(
-            activeProviders: self.activeProvidersInOrder,
-            maxVisibleProviders: Self.maxOverviewProviders)
+        self.settings.reconcileMergedOverviewSelectedProviders(activeProviders: self.activeProvidersInOrder)
     }
 }

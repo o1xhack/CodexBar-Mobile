@@ -1,19 +1,6 @@
 import CodexBarCore
 import Foundation
 
-struct CurrentProviderConfigTokenSnapshot: Sendable, Equatable {
-    let snapshot: CostUsageTokenSnapshot
-    let publicationRevision: UInt64
-    let accounting: PiSnapshotAccounting?
-}
-
-struct CurrentProviderConfigTokenPublication: Sendable, Equatable {
-    let snapshot: CostUsageTokenSnapshot?
-    let publicationRevision: UInt64
-    let accounting: PiSnapshotAccounting?
-    var isUnavailable = false
-}
-
 struct TokenSnapshotPublication: Sendable, Equatable {
     let snapshot: CostUsageTokenSnapshot?
     let publicationRevision: UInt64
@@ -21,6 +8,9 @@ struct TokenSnapshotPublication: Sendable, Equatable {
     let scopeSignature: String
     let accounting: PiSnapshotAccounting?
     var isUnavailable = false
+
+    /// Only independent dashboard history has fixed content across configuration reads.
+    var dashboardRevision: String?
 }
 
 extension UsageStore {
@@ -73,13 +63,18 @@ extension UsageStore {
     }
 
     func tokenAccountingScopeIsCurrent(_ accounting: PiSnapshotAccounting?, for provider: UsageProvider) -> Bool {
-        guard self.usesPiHistoryScope(provider), let scope = accounting?.scope else { return true }
-        guard let current = self.piHistoryScopeFingerprint else { return true }
+        guard self.usesPiHistoryScope(provider), let scope = accounting?.scope,
+              let current = self.piHistoryScopeFingerprint else { return true }
         return scope == current
     }
 
     func refreshPiHistoryScope(for provider: UsageProvider) async -> Bool {
-        guard self.usesPiHistoryScope(provider) else { return true }
+        await self.piContextsForTokenRefresh(for: provider) != nil
+    }
+
+    /// A failed scope lookup blocks publication. An empty list is a successful lookup with no live roots.
+    func piContextsForTokenRefresh(for provider: UsageProvider) async -> [PiSessionProcessContext]? {
+        guard self.usesPiHistoryScope(provider) else { return [] }
         // Synthetic snapshot/cache overrides own their source and must not resolve real processes.
         if self._test_piHistoryScopeResolver == nil,
            self._test_tokenUsageResultLoaderOverride != nil ||
@@ -87,25 +82,30 @@ extension UsageStore {
            self._test_tokenUsageRefreshOverride != nil ||
            self._test_cachedCodexTokenSnapshotLoaderOverride != nil
         {
-            return true
+            return []
         }
         if let pending = self.piHistoryScopeRefreshTask { return await pending.value }
         // One resolver publishes the shared scope; older concurrent completions cannot overwrite it.
-        let task = Task { @MainActor [weak self] in
-            guard let self else { return false }
+        let task = Task<[PiSessionProcessContext]?, Never> { @MainActor [weak self] in
+            guard let self else { return nil }
             defer { self.piHistoryScopeRefreshTask = nil }
+            let contexts: [PiSessionProcessContext]
             let fingerprint: String
             do {
                 if let resolver = self._test_piHistoryScopeResolver {
+                    contexts = []
                     fingerprint = try await resolver(self.environmentBase)
                 } else {
-                    fingerprint = try await CostUsageFetcher.piRootScope(environment: self.environmentBase)
+                    contexts = await self.piProcessContexts(self.environmentBase)
+                    fingerprint = try await self.costUsageFetcher.piRootScope(
+                        environment: self.environmentBase,
+                        contexts: contexts)
                 }
             } catch {
                 self.tokenErrors[provider.instanceID] = "Pi history configuration is unavailable."
-                return false
+                return nil
             }
-            guard self.piHistoryScopeFingerprint != fingerprint else { return true }
+            guard self.piHistoryScopeFingerprint != fingerprint else { return contexts }
             self.piHistoryScopeFingerprint = fingerprint
             self.piHistoryScopeGeneration &+= 1
             // Provider-specific by design: invalidate only consumers that include Pi history.
@@ -116,7 +116,7 @@ extension UsageStore {
                 self.lastTokenFetchScope.removeValue(forKey: scopedProvider.instanceID)
             }
             self.synchronizeSharedSpendDashboardAfterTokenPublication(for: .pi)
-            return true
+            return contexts
         }
         self.piHistoryScopeRefreshTask = task
         return await task.value
@@ -151,6 +151,7 @@ extension UsageStore {
         historyDays: Int,
         cursorCookieHeaderOverride: String? = nil,
         includePiSessions: Bool = true,
+        piSessionProcessContexts: [PiSessionProcessContext] = [],
         reportContext: CostUsageReportContext = .regular) async throws -> CostUsageTokenResult
     {
         if let override = self._test_tokenUsageResultLoaderOverride {
@@ -180,20 +181,11 @@ extension UsageStore {
         let antigravityProfileHomes = self.settings.providerConfig(for: provider)?
             .antigravityAdditionalProfileHomes ?? []
         let scopedCodexHomePath = codexHomePath?.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Provider-specific by design: only Pi-owned, Claude-inclusive, or unscoped Codex scans consume Pi roots.
-        let shouldDiscoverPiSessionProcessContexts = provider == .pi ||
-            (effectiveIncludePiSessions &&
-                (provider == .claude || (provider == .codex && scopedCodexHomePath?.isEmpty != false)))
         // Provider-specific by design: only the ambient Codex ledger opts into local OpenCode history.
         let includeOpenCodeLocalHistory = provider == .codex
             && self.shouldIncludeOpenCodeLocalHistory
             && scopedCodexHomePath?.isEmpty != false
             && reportContext != .spendDashboard
-        let piSessionProcessContexts: [PiSessionProcessContext] = if shouldDiscoverPiSessionProcessContexts {
-            await LocalAgentSessionScanner().piSessionProcessContexts(environment: environment)
-        } else {
-            []
-        }
         return try await withThrowingTaskGroup(of: CostUsageTokenResult.self) { group in
             group.addTask(priority: .utility) {
                 try await fetcher.loadTokenResult(
@@ -238,29 +230,22 @@ extension UsageStore {
     }
 
     func tokenSnapshotForCurrentProviderConfig(
-        for provider: UsageProvider) -> CurrentProviderConfigTokenSnapshot?
+        for provider: UsageProvider) -> CostUsageTokenResult?
     {
         guard let publication = self.tokenSnapshotPublicationForCurrentProviderConfig(for: provider),
               let snapshot = publication.snapshot
         else { return nil }
-        return CurrentProviderConfigTokenSnapshot(
-            snapshot: snapshot,
-            publicationRevision: publication.publicationRevision,
-            accounting: publication.accounting)
+        return CostUsageTokenResult(snapshot: snapshot, accounting: publication.accounting)
     }
 
     func tokenSnapshotPublicationForCurrentProviderConfig(
-        for provider: UsageProvider) -> CurrentProviderConfigTokenPublication?
+        for provider: UsageProvider) -> TokenSnapshotPublication?
     {
         guard let publication = self.tokenSnapshotPublications[provider.instanceID],
               publication.providerConfigRevision == self.settings.providerConfigRevision(for: provider),
               publication.scopeSignature == self.tokenSnapshotScopeSignature(for: provider)
         else { return nil }
-        return CurrentProviderConfigTokenPublication(
-            snapshot: publication.snapshot,
-            publicationRevision: publication.publicationRevision,
-            accounting: publication.accounting,
-            isUnavailable: publication.isUnavailable)
+        return publication
     }
 
     func tokenSnapshotPublicationRevision(for provider: UsageProvider) -> UInt64 {
@@ -277,14 +262,11 @@ extension UsageStore {
 
     func retainsEstablishedTokenHistory(_ snapshot: CostUsageTokenSnapshot, for provider: UsageProvider) -> Bool {
         // Provider-specific by design: bounded Codex and partial Antigravity scans retain complete same-scope history.
-        if (provider == .codex && !snapshot.historyCoverageIsEstablished)
-            || (provider == .antigravity && snapshot.historyScanIsPartial),
-            self.tokenSnapshotPublicationForCurrentProviderConfig(for: provider)?
-                .snapshot?.historyCoverageIsEstablished == true
-        {
-            return true
-        }
-        return false
+        // A settled fork gap is final, so retaining older history would freeze the totals.
+        guard let published = self.tokenSnapshotPublicationForCurrentProviderConfig(for: provider)?.snapshot
+        else { return false }
+        if provider == .codex { return published.retainsCodexHistory(over: snapshot) }
+        return provider == .antigravity && snapshot.historyScanIsPartial && published.historyCoverageIsEstablished
     }
 
     func publishTokenSnapshot(
@@ -334,37 +316,35 @@ extension UsageStore {
 
     func clearTokenSnapshots() {
         self.tokenSnapshotPublications.removeAll()
-        self.spendDashboardTokenPublications.removeAll()
-        self.spendDashboardTokenPublicationRevisions.removeAll()
-        self.spendDashboardTokenIncorporatedTriggers.removeAll()
-        self.spendDashboardTokenFailedTriggers.removeAll()
+        self.clearSpendDashboardTokenPublications()
     }
 
     func installProviderDerivedTokenSnapshot(from snapshot: UsageSnapshot, for provider: UsageProvider) {
-        guard Self.tokenCostRequiresProviderSnapshot(provider) else { return }
-        // A timed-out local scan is not evidence of empty history.
-        guard provider != .opencodego || snapshot.opencodegoUsage?.localHistoryPending != true else { return }
-        if let tokenSnapshot = self.tokenSnapshot(fromProviderSnapshot: snapshot, provider: provider) {
-            self.installCachedTokenSnapshot(tokenSnapshot, for: provider)
-        } else if ProviderDescriptorRegistry.descriptor(for: provider).tokenCost.isUsageUnavailable(snapshot) {
-            self.installCachedTokenSnapshot(nil, for: provider, isUnavailable: true)
-        } else {
-            self.clearTokenSnapshot(for: provider)
-        }
-        self.tokenErrors[provider.instanceID] = nil
-        self.tokenFailureGates[provider.instanceID]?.recordSuccess()
+        self.updateProviderDerivedTokenSnapshot(from: snapshot, for: provider, publish: false)
     }
 
     func publishProviderDerivedTokenSnapshot(from snapshot: UsageSnapshot, for provider: UsageProvider) {
+        self.updateProviderDerivedTokenSnapshot(from: snapshot, for: provider, publish: true)
+    }
+
+    private func updateProviderDerivedTokenSnapshot(
+        from snapshot: UsageSnapshot,
+        for provider: UsageProvider,
+        publish: Bool)
+    {
         guard Self.tokenCostRequiresProviderSnapshot(provider) else { return }
         // A timed-out local scan is not evidence of empty history.
         guard provider != .opencodego || snapshot.opencodegoUsage?.localHistoryPending != true else { return }
         let tokenSnapshot = self.tokenSnapshot(fromProviderSnapshot: snapshot, provider: provider)
-        self.publishTokenSnapshot(
-            tokenSnapshot,
-            for: provider,
-            isUnavailable: tokenSnapshot == nil && ProviderDescriptorRegistry.descriptor(for: provider)
-                .tokenCost.isUsageUnavailable(snapshot))
+        let unavailable = tokenSnapshot == nil && ProviderDescriptorRegistry.descriptor(for: provider)
+            .tokenCost.isUsageUnavailable(snapshot)
+        if publish {
+            self.publishTokenSnapshot(tokenSnapshot, for: provider, isUnavailable: unavailable)
+        } else if tokenSnapshot != nil || unavailable {
+            self.installCachedTokenSnapshot(tokenSnapshot, for: provider, isUnavailable: unavailable)
+        } else {
+            self.clearTokenSnapshot(for: provider)
+        }
         self.tokenErrors[provider.instanceID] = nil
         self.tokenFailureGates[provider.instanceID]?.recordSuccess()
     }
@@ -392,14 +372,14 @@ extension UsageStore {
     @discardableResult
     func hydrateCachedTokenSnapshots(now: Date = Date()) -> Task<Void, Never>? {
         // Provider-specific by design: only the Codex local ledger hydrates a cached snapshot before the first scan.
-        guard self.settings.isCostUsageEffectivelyEnabled(for: .codex) else { return nil }
-        guard self.settings.enabledProvidersOrdered(metadataByProvider: self.providerMetadata).contains(.codex) else {
+        guard self.settings.isCostUsageEffectivelyEnabled(for: .codex),
+              self.settings.enabledProviderOrder.contains(.codex)
+        else {
             return nil
         }
 
         return Task { @MainActor [weak self] in
-            guard let self else { return }
-            guard await self.refreshPiHistoryScope(for: .codex) else { return }
+            guard let self, await self.refreshPiHistoryScope(for: .codex) else { return }
             let scope = self.tokenCostScope(for: .codex)
             let historyDays = self.settings.costReportingPeriod.days(
                 now: now,
@@ -438,10 +418,7 @@ extension UsageStore {
                             accounting: $0.accounting)
                     }
             }
-            guard let result
-            else {
-                return
-            }
+            guard let result else { return }
             // Provider-specific by design: cache hydration publishes only after all fixed Codex scope checks pass.
             guard await self.refreshPiHistoryScope(for: .codex),
                   self.providerPublicationRevisionIsCurrent(publicationRevision, for: .codex),
@@ -479,7 +456,7 @@ extension UsageStore {
     }
 
     func tokenCostRefreshIsActive(for provider: UsageProvider) -> Bool {
-        if self.tokenRefreshInFlight.contains(provider.instanceID) {
+        if self.isTokenRefreshInFlight(for: provider) {
             return true
         }
         return provider == .codex && self.codexCostCatchUpActivity?.phase == .indexing
@@ -622,11 +599,8 @@ extension UsageStore {
     {
         guard self.tokenSnapshotPublicationForCurrentProviderConfig(for: provider) != nil,
               let last = self.lastTokenFetchAt[provider.instanceID],
-              self.lastTokenFetchScope[provider.instanceID] == costScopeSignature
-        else {
-            return false
-        }
-        guard let tokenFetchTTL = self.tokenFetchTTL else { return false }
+              self.lastTokenFetchScope[provider.instanceID] == costScopeSignature,
+              let tokenFetchTTL = self.tokenFetchTTL else { return false }
         return now.timeIntervalSince(last) < tokenFetchTTL
     }
 
@@ -725,12 +699,13 @@ extension UsageStore {
     func tokenSnapshot(
         fromProviderSnapshot snapshot: UsageSnapshot?,
         provider: UsageProvider,
-        historyDays: Int? = nil)
+        historyDays: Int? = nil,
+        now: Date = Date())
         -> CostUsageTokenSnapshot?
     {
         let windowDays = historyDays ?? self.settings.costUsageHistoryDays
         // Provider-specific by design: snapshot-backed spend sources own their live billing
-        // projection. Grok contributes local session tokens only; xAI contributes Management API
+        // projection. Grok contributes local CLI usage; xAI contributes Management API
         // daily spend only. Neither converts a quota or prepaid balance into dollars.
         let result: CostUsageTokenSnapshot? = switch provider {
         case .openai:
@@ -755,10 +730,9 @@ extension UsageStore {
             nil
         }
         guard historyDays == nil else { return result }
-        return result?.selecting(
-            self.settings.costReportingPeriod,
-            now: Date(),
-            calendar: self.settings.costUsageBucketCalendar)
+        let calendar = ProviderDescriptorRegistry.descriptor(for: provider).tokenCost.chartCalendar
+            ?? self.settings.costUsageBucketCalendar
+        return result?.selecting(self.settings.costReportingPeriod, now: now, calendar: calendar)
     }
 
     nonisolated static func tokenCostRequiresProviderSnapshot(_ provider: UsageProvider) -> Bool {
@@ -775,10 +749,7 @@ extension UsageStore {
     nonisolated static func costUsageCacheDirectory(
         fileManager: FileManager = .default) -> URL
     {
-        let root = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first!
-        return root
-            .appendingPathComponent("CodexBar", isDirectory: true)
-            .appendingPathComponent("cost-usage", isDirectory: true)
+        CostUsageStoreLocation.cacheDirectory(fileManager: fileManager)
     }
 
     func clearCostUsageCache(
@@ -787,7 +758,7 @@ extension UsageStore {
         let errorMessage: String? = await Task.detached(priority: .utility) {
             let fileManager = fileManagerFactory()
             do {
-                try fileManager.removeItem(at: Self.costUsageCacheDirectory(fileManager: fileManager))
+                try CostUsageStoreLocation.clear(fileManager: fileManager)
             } catch let error as NSError {
                 if error.domain == NSCocoaErrorDomain, error.code == NSFileNoSuchFileError {
                     return nil
@@ -822,6 +793,8 @@ extension UsageStore {
         guard snapshot.daily.isEmpty, snapshot.meteredCostUSD == nil, snapshot.cursorGrokBot == nil else {
             return false
         }
+        // A settled missing-parent gap with no rows is a zero lower bound, not "no data": publish it.
+        if snapshot.hasSettledMissingParentGap { return false }
         if snapshot.historyCoverageIsEstablished { return true }
         guard self.retainsEstablishedTokenHistory(snapshot, for: provider) else {
             throw TokenSnapshotError.historyUnavailable

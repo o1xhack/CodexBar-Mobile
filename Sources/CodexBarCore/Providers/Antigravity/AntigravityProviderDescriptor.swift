@@ -14,9 +14,16 @@ public enum AntigravityProviderDescriptor {
                     "antigravity-quota-summary-3p-weekly": "Claude/GPT weekly",
                 ],
                 namedExtraShortLabels: [
-                    "antigravity-quota-summary-gemini-5h": "5h",
+                    "antigravity-quota-summary-gemini-5h": "G 5h",
+                    "antigravity-quota-summary-3p-5h": "C/G 5h",
                     "antigravity-quota-summary-gemini-weekly": "G W",
                     "antigravity-quota-summary-3p-weekly": "C/G W",
+                ],
+                namedExtraFamilyTags: [
+                    "antigravity-quota-summary-gemini-5h": "G",
+                    "antigravity-quota-summary-gemini-weekly": "G",
+                    "antigravity-quota-summary-3p-5h": "C/G",
+                    "antigravity-quota-summary-3p-weekly": "C/G",
                 ],
                 pickerLabels: [.primary: "Session", .secondary: "Weekly"]),
             metadata: ProviderMetadata(
@@ -68,6 +75,14 @@ public enum AntigravityProviderDescriptor {
             pace: ProviderPaceCapability(sessionPaceWindowRule: .windowDuration(minutes: 300)),
             history: .alwaysTracked,
             presentation: ProviderUsagePresentation(
+                rateWindowLabeler: { metadata, snapshot, _ in
+                    let family = AntigravityStatusSnapshot.singleThirdPartyLabel(in: snapshot)
+                    return ProviderRateWindowLabels(
+                        primary: metadata.sessionLabel,
+                        secondary: family ?? metadata.weeklyLabel,
+                        tertiary: metadata.opusLabel ?? "Sonnet",
+                        showsTertiary: metadata.supportsOpus)
+                },
                 iconWindowResolver: self.iconWindows,
                 // Provider-specific by design: Antigravity decorates its mixed-model usage with the Gemini badge.
                 iconDecorations: [.gemini, .antigravity],
@@ -121,29 +136,26 @@ public enum AntigravityProviderDescriptor {
     private static let compactFallbackPrefix = "antigravity-compact-fallback-"
 
     private static func semanticWindows(snapshot: UsageSnapshot) -> ProviderSemanticWindows {
-        let rows = (snapshot.extraRateWindows ?? []).filter { $0.id.hasPrefix(self.quotaSummaryPrefix) }
-        guard !rows.isEmpty else {
-            return ProviderUsagePresentation.standardSemanticWindows(snapshot: snapshot)
-        }
-        // Family representatives can use different cadences; unavailable summary lanes must stay unavailable.
-        let known = rows.filter(\.usageKnown)
-        return ProviderSemanticWindows(
-            session: self.mostConstrained(windows: known, minutes: 300),
-            weekly: self.mostConstrained(windows: known, minutes: 7 * 24 * 60))
+        self.summaryWindows(snapshot: snapshot) ?? ProviderUsagePresentation.standardSemanticWindows(snapshot: snapshot)
     }
 
     private static func iconWindows(context: ProviderIconWindowContext) -> ProviderUsageWindowPair {
-        let windows = (context.snapshot.extraRateWindows ?? [])
-            .filter { $0.usageKnown && $0.id.hasPrefix(self.quotaSummaryPrefix) }
-        guard !windows.isEmpty else { return ProviderUsageWindowPair(primary: nil, secondary: nil) }
-        return ProviderUsageWindowPair(
-            primary: self.mostConstrained(windows: windows, minutes: 300),
-            secondary: self.mostConstrained(windows: windows, minutes: 7 * 24 * 60))
+        let windows = self.summaryWindows(snapshot: context.snapshot)
+        return ProviderUsageWindowPair(primary: windows?.session, secondary: windows?.weekly)
+    }
+
+    private static func summaryWindows(snapshot: UsageSnapshot) -> ProviderSemanticWindows? {
+        let rows = (snapshot.extraRateWindows ?? []).filter { $0.id.hasPrefix(self.quotaSummaryPrefix) }
+        guard !rows.isEmpty else { return nil }
+        // Family representatives can use different cadences; unavailable summary lanes must stay unavailable.
+        return ProviderSemanticWindows(
+            session: self.mostConstrained(windows: rows, minutes: 300),
+            weekly: self.mostConstrained(windows: rows, minutes: 7 * 24 * 60))
     }
 
     private static func mostConstrained(windows: [NamedRateWindow], minutes: Int) -> RateWindow? {
-        windows
-            .filter { $0.window.windowMinutes == minutes }
+        windows.lazy
+            .filter { $0.usageKnown && $0.window.windowMinutes == minutes }
             .max { lhs, rhs in
                 if lhs.window.usedPercent != rhs.window.usedPercent {
                     return lhs.window.usedPercent < rhs.window.usedPercent
@@ -266,68 +278,29 @@ struct AntigravityCLIUsageFetchStrategy: ProviderFetchStrategy {
     func fetchUsage(
         binary: String,
         environment: [String: String],
-        timeout: TimeInterval = 90) async throws -> ProviderFetchResult
+        timeout: TimeInterval = CLIUsageCommand.timeout) async throws -> ProviderFetchResult
     {
         let environment = Self.childEnvironment(environment)
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("codexbar-agy-usage-" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(
-            at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let snapshot = try await Self.runUsage(
-            binary: binary,
-            environment: environment,
-            directory: directory,
-            timeout: timeout)
-        return try self.makeResult(usage: snapshot.toUsageSnapshot(), sourceLabel: "cli")
-    }
-
-    static func runUsage(
-        binary: String,
-        environment: [String: String],
-        directory: URL,
-        timeout: TimeInterval) async throws -> AntigravityStatusSnapshot
-    {
-        try Task.checkCancellation()
-        let result: SubprocessResult
         do {
-            let version = try await Self.agyVersion(
-                binary: binary,
-                environment: environment,
-                directory: directory,
-                timeout: min(timeout, 3))
-            guard let version, version >= (1, 5, 22)
-            else { throw AntigravityStatusProbeError.requiresUpdate }
-            // A signed-out refresh must not start an interactive browser login.
-            // Reuse the private probe directory; its owner removes the stubs after descendant cleanup.
-            var environment = environment
-            for command in ["open", "xdg-open"] {
-                guard FileManager.default.createFile(
-                    atPath: directory.appendingPathComponent(command).path,
-                    contents: Data("#!/bin/sh\nexit 1\n".utf8),
-                    attributes: [.posixPermissions: 0o700])
-                else { throw AntigravityStatusProbeError.cliReportFailed(.launchFailed) }
-            }
-            environment["PATH"] = directory.path + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
-            environment["BROWSER"] = directory.appendingPathComponent("open").path
-            result = try await SubprocessRunner.run(
+            let data = try await CLIUsageCommand.run(
                 binary: binary,
                 arguments: ["usage", "--json"],
                 environment: environment,
-                timeout: timeout,
-                maxOutputBytes: 1_048_576,
-                standardInput: FileHandle.nullDevice,
-                currentDirectoryURL: directory,
-                reapDescendants: true,
-                label: "antigravity-cli-usage")
+                label: "agy-usage",
+                timeout: timeout)
+            { directory in
+                let version = try await Self.agyVersion(
+                    binary: binary,
+                    environment: environment,
+                    directory: directory,
+                    timeout: min(timeout, 3))
+                guard let version, version >= (1, 5, 22) else { throw AntigravityStatusProbeError.requiresUpdate }
+            }
+            let snapshot = try AntigravityStatusProbe.parseCLIUsageReport(data)
+            return try self.makeResult(usage: snapshot.toUsageSnapshot(), sourceLabel: "cli")
         } catch let error as SubprocessRunnerError {
-            try Task.checkCancellation()
-            // Subprocess errors may contain raw stderr; classify them into safe,
-            // fixed diagnostics instead of surfacing the process output.
             throw AntigravityCLIPrintFailure.error(for: error)
         }
-        try Task.checkCancellation()
-        return try AntigravityStatusProbe.parseCLIUsageReport(Data(result.stdout.utf8))
     }
 
     /// Parses `agy --version`; anything but a plain `major.minor.patch` is unknown.
@@ -377,7 +350,6 @@ struct AntigravityCLIUsageFetchStrategy: ProviderFetchStrategy {
         environment: [String: String],
         directory: URL? = nil,
         timeout: TimeInterval = 3,
-        maxOutputBytes: Int = 4096,
         versionCache: AgyVersionCache = .shared) async throws -> (UInt, UInt, UInt)?
     {
         try await versionCache.resolve(binary: binary) {
@@ -386,7 +358,7 @@ struct AntigravityCLIUsageFetchStrategy: ProviderFetchStrategy {
                 arguments: ["--version"],
                 environment: Self.childEnvironment(environment),
                 timeout: timeout,
-                maxOutputBytes: maxOutputBytes,
+                maxOutputBytes: 4096,
                 standardInput: FileHandle.nullDevice,
                 currentDirectoryURL: directory,
                 reapDescendants: true,
@@ -420,18 +392,18 @@ struct AntigravityOfflineFetchStrategy: ProviderFetchStrategy {
     let kind: ProviderFetchKind = .localProbe
 
     func isAvailable(_ context: ProviderFetchContext) async -> Bool {
-        // Cheap file existence check; no SQLite open.
+        self.conversationCount(context) > 0
+    }
+
+    private func conversationCount(_ context: ProviderFetchContext) -> Int {
         let homeURL = context.env["HOME"]
             .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
             ?? FileManager.default.homeDirectoryForCurrentUser
-        return AntigravityOfflineStore.hasOfflineData(home: homeURL, env: context.env)
+        return AntigravityOfflineStore.countConversations(home: homeURL, env: context.env)
     }
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
-        let homeURL = context.env["HOME"]
-            .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
-            ?? FileManager.default.homeDirectoryForCurrentUser
-        let count = AntigravityOfflineStore.countConversations(home: homeURL, env: context.env)
+        let count = self.conversationCount(context)
         guard count > 0 else {
             throw AntigravityStatusProbeError.notRunning
         }
@@ -495,10 +467,5 @@ struct AntigravityOfflineFetchStrategy: ProviderFetchStrategy {
         default:
             return "check Diagnostics for per-source details"
         }
-    }
-
-    func shouldFallback(on _: Error, context _: ProviderFetchContext) -> Bool {
-        // Offline is terminal; no further fallback.
-        false
     }
 }

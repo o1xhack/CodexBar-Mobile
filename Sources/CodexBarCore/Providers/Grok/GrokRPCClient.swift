@@ -110,7 +110,7 @@ final class GrokRPCClient: @unchecked Sendable {
 
     private func request(
         method: String,
-        params: [String: Any]? = nil,
+        params: [String: Any],
         timeout: TimeInterval? = nil) async throws -> [String: Any]
     {
         let id = self.nextID
@@ -119,7 +119,7 @@ final class GrokRPCClient: @unchecked Sendable {
             "jsonrpc": "2.0",
             "id": id,
             "method": method,
-            "params": params ?? [:],
+            "params": params,
         ])
 
         let resolvedTimeout = timeout ?? self.requestTimeoutSeconds
@@ -131,8 +131,7 @@ final class GrokRPCClient: @unchecked Sendable {
                 while true {
                     let message = try await self.readNextMessage()
                     // Skip notifications (no id) or unrelated responses.
-                    if message["id"] == nil { continue }
-                    guard let messageID = self.jsonID(message["id"]), messageID == id else { continue }
+                    guard (message["id"] as? NSNumber)?.intValue == id else { continue }
                     if let error = message["error"] as? [String: Any] {
                         let messageText = (error["message"] as? String) ?? "unknown JSON-RPC error"
                         throw GrokRPCError.requestFailed(messageText, code: error["code"] as? Int)
@@ -181,10 +180,6 @@ final class GrokRPCClient: @unchecked Sendable {
         }
         throw GrokRPCError.malformed("grok agent stdio closed stdout")
     }
-
-    private func jsonID(_ value: Any?) -> Int? {
-        (value as? NSNumber)?.intValue
-    }
 }
 
 enum GrokRPCBilling: Sendable {
@@ -199,6 +194,7 @@ public enum GrokRPCError: LocalizedError, Sendable {
     case timeout(method: String)
     case malformed(String)
     case notAuthenticated
+    case modelEndpoint
 
     public var errorDescription: String? {
         switch self {
@@ -218,6 +214,8 @@ public enum GrokRPCError: LocalizedError, Sendable {
             return "Grok RPC timed out on `\(method)`."
         case let .malformed(message):
             return "Malformed Grok RPC response: \(message)"
+        case .modelEndpoint:
+            return "Grok CLI returned modelEndpoint without quota. Use a SuperGrok OAuth token or Browser cookies."
         case .notAuthenticated:
             return "Not authenticated to Grok. Run `grok login`."
         }

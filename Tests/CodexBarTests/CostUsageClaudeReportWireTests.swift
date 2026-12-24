@@ -17,11 +17,15 @@ struct CostUsageClaudeReportWireTests {
     }
 
     @Test(arguments: [0, 1, 4096])
-    func `memo bytes and decoded values match the whole-array envelope`(count: Int) throws {
+    func `small memo bytes and decoded values match the whole-array envelope`(count: Int) throws {
         let fixture = try Fixture(count: count)
         defer { fixture.cleanup() }
         let expected = try fixture.encoded()
-        fixture.store()
+        let work = CostUsageScanner.ClaudeScanWorkRecorder()
+        CostUsageScanner.withClaudeScanWorkRecorderForTesting(work) {
+            fixture.store()
+        }
+        #expect(work.snapshot().largestQuotaEncodingBatch == min(count, 4096))
         let manifest = try #require(JSONSerialization
             .jsonObject(with: Data(contentsOf: fixture.memoURL)) as? [String: Any])
         let encoded = try #require(manifest["header"] as? String)
@@ -130,6 +134,30 @@ struct CostUsageClaudeReportWireTests {
         fixture.store(report: oracle.report)
         #expect(try Data(contentsOf: fixture.memoURL) == bytes)
         #expect(CostUsageClaudeFileStamp.read(at: fixture.memoURL) == stamp)
+    }
+
+    @Test
+    func `large persisted reports reopen without decoding one JSON object per quota event`() throws {
+        let fixture = try Fixture(count: 12000)
+        defer { fixture.cleanup() }
+        try fixture.encoded().write(to: fixture.memoURL, options: .atomic)
+        let legacy = try #require(fixture.load())
+        fixture.store(report: legacy.report)
+        CostUsageClaudeFragments.shared.evict(at: fixture.memoURL)
+        let counter = WireCounter()
+        let observer: @Sendable (Int) -> Void = { counter.record($0) }
+        let reopened = try CostUsageClaudeReportMemo.$observeWireEntriesForTesting.withValue(observer) {
+            try #require(fixture.load())
+        }
+        #expect(reopened.report.quotaSlices == legacy.report.quotaSlices)
+        #expect(counter.snapshot()[0] == 0)
+
+        var envelope = try claudeMemoObjectForTesting(at: fixture.memoURL)
+        var packed = try #require(envelope["quotaSlices"] as? [String: Any])
+        packed["checksum"] = Data(repeating: 0, count: 32).base64EncodedString()
+        envelope["quotaSlices"] = packed
+        try JSONSerialization.data(withJSONObject: envelope).write(to: fixture.memoURL, options: .atomic)
+        #expect(fixture.load() == nil)
     }
 
     @Test

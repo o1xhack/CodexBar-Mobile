@@ -1,3 +1,4 @@
+import Crypto
 import Foundation
 
 /// Bounds cover all decoded source timestamps, including rows excluded by the current report window.
@@ -171,7 +172,10 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
         }
 
         init(from decoder: Decoder) throws {
-            var container = try decoder.unkeyedContainer()
+            guard var container = try? decoder.unkeyedContainer() else {
+                self.values = try Packed(from: decoder).unpack()
+                return
+            }
             var values: [CostUsageTimedEntry] = []
             values.reserveCapacity(container.count ?? 0)
             while !container.isAtEnd {
@@ -185,6 +189,13 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
         }
 
         func encode(to encoder: Encoder) throws {
+            if self.values.count > 4096 {
+                try Packed(self.values).encode(to: encoder)
+                return
+            }
+            #if DEBUG
+            CostUsageScanner.recordClaudeScanWork(.quotaEncodingBatch(self.values.count))
+            #endif
             var container = encoder.unkeyedContainer()
             for value in self.values {
                 let wire = CostUsageCodexPreviousReport.QuotaSlice(value)
@@ -192,6 +203,74 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
                 CostUsageClaudeReportMemo.observeWireEntriesForTesting?(1)
                 #endif
                 try container.encode(wire)
+            }
+        }
+
+        /// Keep the existing JSON array for small reports. A large array builds a JSON object index per
+        /// event on every launch. Pack just those events, preserving the original millisecond and cost bits.
+        private struct Packed: Codable {
+            let eventsV1: Data
+            let checksum: Data
+
+            static let stride = 25
+
+            init(_ values: [CostUsageTimedEntry]) throws {
+                var data = Data(count: values.count * Self.stride)
+                try data.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+                    for (index, value) in values.enumerated() {
+                        guard value.costUSD?.isFinite != false,
+                              let milliseconds = Int64(exactly: (value.timestamp.timeIntervalSince1970 * 1000)
+                                  .rounded())
+                        else { throw CocoaError(.fileWriteUnknown) }
+                        let offset = index * Self.stride
+                        bytes.storeBytes(of: milliseconds.littleEndian, toByteOffset: offset, as: Int64.self)
+                        bytes.storeBytes(
+                            of: Int64(value.totalTokens ?? 0).littleEndian,
+                            toByteOffset: offset + 8,
+                            as: Int64.self)
+                        bytes.storeBytes(
+                            of: (value.costUSD ?? 0).bitPattern.littleEndian,
+                            toByteOffset: offset + 16,
+                            as: UInt64.self)
+                        var flags: UInt8 = 0
+                        if value.totalTokens != nil { flags |= 1 }
+                        if value.costUSD != nil { flags |= 2 }
+                        if value.tokensAreComplete { flags |= 4 }
+                        if value.costIsComplete { flags |= 8 }
+                        bytes[offset + 24] = flags
+                    }
+                }
+                self.eventsV1 = data
+                self.checksum = Data(SHA256.hash(data: data))
+            }
+
+            func unpack() throws -> [CostUsageTimedEntry] {
+                guard self.eventsV1.count.isMultiple(of: Self.stride),
+                      self.checksum == Data(SHA256.hash(data: self.eventsV1))
+                else { throw CocoaError(.fileReadCorruptFile) }
+                return try self.eventsV1.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+                    var values: [CostUsageTimedEntry] = []
+                    values.reserveCapacity(bytes.count / Self.stride)
+                    for offset in Swift.stride(from: 0, to: bytes.count, by: Self.stride) {
+                        let flags = bytes[offset + 24]
+                        let time = Int64(littleEndian: bytes.loadUnaligned(fromByteOffset: offset, as: Int64.self))
+                        let tokens = Int64(littleEndian: bytes.loadUnaligned(
+                            fromByteOffset: offset + 8,
+                            as: Int64.self))
+                        let bits = UInt64(littleEndian: bytes.loadUnaligned(
+                            fromByteOffset: offset + 16,
+                            as: UInt64.self))
+                        let cost = Double(bitPattern: bits)
+                        guard flags < 16, cost.isFinite else { throw CocoaError(.fileReadCorruptFile) }
+                        values.append(CostUsageTimedEntry(
+                            timestamp: Date(timeIntervalSince1970: Double(time) / 1000),
+                            totalTokens: flags & 1 == 0 ? nil : Int(tokens),
+                            costUSD: flags & 2 == 0 ? nil : cost,
+                            tokensAreComplete: flags & 4 != 0,
+                            costIsComplete: flags & 8 != 0))
+                    }
+                    return values
+                }
             }
         }
     }
@@ -414,13 +493,16 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
             hasWindowScopedRows: entry.hasWindowScopedRows,
             breakdowns: entry.breakdowns)
         return try? CostUsageClaudeFragments.shared.save(
-            header: envelope, values: entry.sourceInventory, at: url)
+            header: envelope,
+            values: entry.sourceInventory,
+            at: url)
     }
 }
 
 #if DEBUG
 extension CostUsageScanner {
     enum ClaudeScanWork: Sendable {
+        case inventoryURL
         case cacheDecode
         case transcriptParse(startOffset: Int64)
         case reconcile
@@ -429,6 +511,8 @@ extension CostUsageScanner {
         case artifactRead
         case artifactWrite
         case reprice
+        case quotaEncodingBatch(Int)
+        case groupedRowCopies(Int)
         case normalizationCacheMiss
         case identifierTrim
         case vertexMetadataWalk

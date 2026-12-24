@@ -1,5 +1,4 @@
 import CodexBarCore
-import CryptoKit
 import Foundation
 
 enum CodexHistoryPersistedOwner: Equatable {
@@ -32,7 +31,7 @@ enum CodexHistoryOwnership {
 
     static func legacyEmailHash(normalizedEmail: String) -> String {
         guard let normalized = CodexIdentityResolver.normalizeEmail(normalizedEmail) else { return "" }
-        return self.sha256Hex(normalized)
+        return UsageStore.sha256Hex(normalized)
     }
 
     static func classifyPersistedKey(
@@ -85,32 +84,18 @@ enum CodexHistoryOwnership {
     {
         guard !hasAdjacentMultiAccountVeto else { return false }
 
-        let normalizedCandidates = Set(scopedRawKeys.compactMap { rawKey in
+        var foundTarget = false
+        for rawKey in scopedRawKeys {
             let owner = self.classifyPersistedKey(rawKey, legacyEmailHash: legacyEmailHash)
-            if self.belongsToTargetContinuity(
+            if owner == .legacyUnscoped { continue }
+            guard self.belongsToTargetContinuity(
                 owner,
                 targetCanonicalKey: targetCanonicalKey,
                 canonicalEmailHashKey: canonicalEmailHashKey)
-            {
-                return targetCanonicalKey
-            }
-
-            switch owner {
-            case .legacyUnscoped:
-                return nil
-            case let .legacyOpaqueScoped(key):
-                return "legacy-opaque:\(key)"
-            case let .legacyEmailHash(hash):
-                return "legacy-email-hash:\(hash)"
-            case let .canonical(key):
-                return key
-            }
-        })
-
-        guard normalizedCandidates.count == 1, normalizedCandidates.first == targetCanonicalKey else {
-            return false
+            else { return false }
+            foundTarget = true
         }
-        return true
+        return foundTarget
     }
 
     private static func normalizedCanonicalKey(_ rawKey: String) -> String? {
@@ -137,10 +122,5 @@ enum CodexHistoryOwnership {
             return nil
         }
         return trimmed
-    }
-
-    private static func sha256Hex(_ input: String) -> String {
-        let digest = SHA256.hash(data: Data(input.utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
     }
 }

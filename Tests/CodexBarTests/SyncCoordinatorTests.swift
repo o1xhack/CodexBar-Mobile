@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import CodexBarCore
 import CodexBarSync
 import Foundation
@@ -25,10 +26,12 @@ final class MockSyncPusher: SyncPushing, @unchecked Sendable {
     var fetchRecordNamesLastDeviceID: String?
     var nextFetchRecordNamesResult: [String] = []
     var fetchRecordNamesFailuresRemaining = 0
+    var duringUpload: (@MainActor () -> Void)?
 
     @discardableResult
     func pushSnapshot(_ snapshot: SyncedUsageSnapshot) async -> SyncPushResult {
         self.pushCount += 1
+        await self.duringUpload?()
         self.lastSnapshot = snapshot
         return self.nextResult
     }
@@ -1433,6 +1436,171 @@ struct SyncCoordinatorTests {
 
         #expect(mock.fetchRecordNamesCallCount == 1)
         #expect(mock.deleteCallCount == 0) // no stranded records to clean
+    }
+
+    @Test
+    func `L1 startup: enabled providers keep records until they load while disabled ones are removed`() async throws {
+        let settings = self.makeSettingsStore(suite: "SyncCoord-l1-startup-retention")
+        settings.iCloudSyncEnabled = true
+        for provider in [UsageProvider.codex, .claude] {
+            try settings.setProviderEnabled(
+                provider: provider,
+                metadata: #require(ProviderDefaults.metadata[provider]),
+                enabled: true)
+        }
+        let store = self.makeUsageStore(settings: settings)
+        let mock = MockSyncPusher()
+        let prefix = "startup-mac"
+        let codex = "\(prefix)|codex|user@example.com"
+        let codexSibling = "\(prefix)|codex|sibling@example.com"
+        let claude = "\(prefix)|claude|claude@example.com"
+        let disabled = "\(prefix)|antigravity|old@example.com"
+        mock.nextFetchRecordNamesResult = [codex, codexSibling, claude, disabled]
+        let coordinator = SyncCoordinator(
+            store: store, settings: settings, syncManager: mock, deviceID: prefix)
+        func deleted() -> Set<String> {
+            Set(mock.deletedRecordNamesAcrossCalls.flatMap(\.self))
+        }
+
+        // Local cost loads before the account does. Its account-less card must not replace the full record.
+        store._setTokenSnapshotForTesting(
+            CostUsageTokenSnapshot(
+                sessionTokens: 100,
+                sessionCostUSD: 0.1,
+                last30DaysTokens: 1000,
+                last30DaysCostUSD: 1.0,
+                daily: [],
+                updatedAt: Date()),
+            provider: .codex)
+        await coordinator.pushCurrentSnapshot()
+        #expect(deleted() == [disabled])
+        #expect(mock.perProviderCallCount == 0)
+
+        // One account loads first; the sibling is still on its way.
+        store._setSnapshotForTesting(
+            UsageSnapshot(
+                primary: nil,
+                secondary: nil,
+                updatedAt: Date(),
+                identity: ProviderIdentitySnapshot(
+                    providerID: .codex,
+                    accountEmail: "user@example.com",
+                    accountOrganization: nil,
+                    loginMethod: nil)),
+            provider: .codex)
+        for _ in 0..<3 {
+            await coordinator.pushCurrentSnapshot()
+        }
+        #expect(deleted() == [disabled])
+
+        // Startup is over. A removed sibling goes after the usual confirmation, but Claude, which has
+        // reported neither usage nor an error yet, keeps its last data.
+        store.hasCompletedInitialRefresh = true
+        for _ in 0..<3 {
+            await coordinator.pushCurrentSnapshot()
+        }
+        #expect(deleted() == [disabled, codexSibling])
+
+        try settings.setProviderEnabled(
+            provider: .claude,
+            metadata: #require(ProviderDefaults.metadata[.claude]),
+            enabled: false)
+        await coordinator.pushCurrentSnapshot()
+        #expect(deleted() == [disabled, codexSibling, claude])
+    }
+
+    @Test
+    func `L1 startup: a provider that loads during an upload keeps its record`() async throws {
+        let settings = self.makeSettingsStore(suite: "SyncCoord-l1-startup-upload-race")
+        settings.iCloudSyncEnabled = true
+        for provider in [UsageProvider.codex, .claude] {
+            try settings.setProviderEnabled(
+                provider: provider,
+                metadata: #require(ProviderDefaults.metadata[provider]),
+                enabled: true)
+        }
+        let store = self.makeUsageStore(settings: settings)
+        let mock = MockSyncPusher()
+        let prefix = "race-mac"
+        let codex = "\(prefix)|codex|user@example.com"
+        let claude = "\(prefix)|claude|user@example.com"
+        mock.nextFetchRecordNamesResult = [codex, claude]
+        // Codex has local cost, so this push holds an account-less card for it and nothing for Claude.
+        store._setTokenSnapshotForTesting(
+            CostUsageTokenSnapshot(
+                sessionTokens: 100,
+                sessionCostUSD: 0.1,
+                last30DaysTokens: 1000,
+                last30DaysCostUSD: 1.0,
+                daily: [],
+                updatedAt: Date()),
+            provider: .codex)
+        mock.duringUpload = {
+            for provider in [UsageProvider.codex, .claude] {
+                store._setSnapshotForTesting(
+                    UsageSnapshot(
+                        primary: RateWindow(
+                            usedPercent: 10, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+                        secondary: nil,
+                        updatedAt: Date(),
+                        identity: ProviderIdentitySnapshot(
+                            providerID: provider.instanceID,
+                            accountEmail: "user@example.com",
+                            accountOrganization: nil,
+                            loginMethod: nil)),
+                    provider: provider)
+            }
+            store.hasCompletedInitialRefresh = true
+        }
+        let coordinator = SyncCoordinator(
+            store: store, settings: settings, syncManager: mock, deviceID: prefix)
+
+        await coordinator.pushCurrentSnapshot()
+        #expect(mock.deleteCallCount == 0)
+        #expect(mock.perProviderCallCount == 0)
+
+        await coordinator.pushCurrentSnapshot()
+        #expect(mock.deleteCallCount == 0)
+        #expect(Set(mock.lastPerProviderEnvelopes.map(\.provider.providerID)) == ["codex", "claude"])
+        #expect(mock.lastPerProviderEnvelopes.allSatisfy { $0.provider.accountEmail == "user@example.com" })
+    }
+
+    @Test
+    func `L1 startup: local cost alone never replaces a record that has not loaded`() async throws {
+        let prefix = "placeholder-mac"
+        // With an email the placeholder would rename the record; without one it would overwrite it.
+        for (provider, account, finishedStartup) in [
+            (UsageProvider.codex, "user@example.com", false),
+            (.codex, "_", false),
+            (.codex, "user@example.com", true),
+            (.antigravity, "user@example.com", true),
+        ] {
+            let record = "\(prefix)|\(provider.rawValue)|\(account)"
+            let settings = self.makeSettingsStore(suite: "SyncCoord-l1-placeholder-\(UUID().uuidString)")
+            settings.iCloudSyncEnabled = true
+            try settings.setProviderEnabled(
+                provider: provider, metadata: #require(ProviderDefaults.metadata[provider]), enabled: true)
+            let store = self.makeUsageStore(settings: settings)
+            store._setTokenSnapshotForTesting(
+                CostUsageTokenSnapshot(
+                    sessionTokens: 100,
+                    sessionCostUSD: 0.1,
+                    last30DaysTokens: 1000,
+                    last30DaysCostUSD: 1.0,
+                    daily: [],
+                    updatedAt: Date()),
+                provider: provider)
+            store.hasCompletedInitialRefresh = finishedStartup
+            let mock = MockSyncPusher()
+            mock.nextFetchRecordNamesResult = [record]
+            let coordinator = SyncCoordinator(
+                store: store, settings: settings, syncManager: mock, deviceID: prefix)
+            for _ in 0..<3 {
+                await coordinator.pushCurrentSnapshot()
+            }
+            #expect(mock.perProviderCallCount == 0, "\(record), startup finished: \(finishedStartup)")
+            #expect(mock.deleteCallCount == 0, "\(record), startup finished: \(finishedStartup)")
+        }
     }
 
     @Test

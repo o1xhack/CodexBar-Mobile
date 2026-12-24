@@ -164,6 +164,11 @@
 "Gateway region" = "Regió de la passarel·la";
 "Gemini CLI not found" = "No s'ha trobat la CLI de Gemini";
 "General" = "General";
+
+"Network proxy" = "Proxy de xarxa";
+"Proxy (optional)" = "Proxy (opcional)";
+"Leave empty to use the system proxy. Restart CodexBar to apply changes." = "Deixa-ho buit per utilitzar el proxy del sistema. Reinicia CodexBar per aplicar els canvis.";
+"HTTP, HTTPS or SOCKS5 host:port. No proxy authentication. Remote requests fail if the proxy is unavailable. Localhost, loopback, link-local and .local destinations connect directly." = "HTTP, HTTPS o SOCKS5 host:port. Sense autenticació del proxy. Les peticions remotes fallen si el proxy no està disponible. Les destinacions localhost, loopback, link-local i .local es connecten directament.";
 "GitHub" = "GitHub";
 "GitHub Copilot Login" = "Inici de sessió de GitHub Copilot";
 "GitHub Login" = "Inici de sessió de GitHub";
@@ -281,6 +286,9 @@
 "Updates unavailable in this build." = "Actualitzacions no disponibles en aquesta compilació.";
 "Usage" = "Ús";
 "Usage breakdown" = "Desglossament d'ús";
+"Muse CLI" = "Muse CLI";
+"OAuth" = "OAuth";
+"To request direct access, choose OAuth and click Refresh." = "Per demanar accés directe, tria OAuth i fes clic a Actualitza.";
 "Usage source" = "Origen de l'ús";
 "Use Account" = "Utilitza el compte";
 "Use international or China mainland console gateways for quota fetches." = "Feu servir les passarel·les de consola internacionals o de la Xina continental per obtenir la quota.";
@@ -364,6 +372,7 @@
 "cost_auto_refresh_info" = "Actualització automàtica: interval global (mínim 5 min) · Temps d'espera: 10 min";
 "cost_comparison_periods_title" = "Mostra períodes de comparació més curts";
 "cost_comparison_periods_subtitle" = "Afegeix totals de 7, 30 i 90 dies quan càpiguen dins l'interval d'historial seleccionat. Aquests totals reutilitzen la mateixa exploració local.";
+"claude_cli_refresh_caption" = "Les actualitzacions en segon pla poden reutilitzar les lectures de la CLI fins a 15 minuts, fins i tot amb un interval més curt. Fes clic a Actualitza per comprovar-ho ara.";
 "refresh_interval_title" = "Interval d'actualització";
 "manual_refresh_hint" = "L'actualització automàtica està desactivada; feu servir l'ordre Actualitza del menú.";
 "refresh_on_open_title" = "Actualitza en obrir el menú";
@@ -594,9 +603,11 @@
 "openai_cookies_caption" = "Registres d'importació de galetes i extracció amb WebKit de l'últim intent de galetes d'OpenAI.";
 "no_log_yet" = "Encara no hi ha registre. Actualitzeu les galetes d'OpenAI a Proveïdors → Codex per executar una importació.";
 "section_caches" = "Memòries cau";
-"caches_caption" = "Esborreu els resultats d'anàlisi de cost a la memòria cau o les memòries cau de galetes del navegador.";
+"caches_caption" = "Esborreu l’historial de costos local o les galetes del navegador desades a la memòria cau.";
 "clear_cookie_cache" = "Esborreu la memòria cau de galetes";
-"clear_cost_cache" = "Esborreu la memòria cau de cost";
+"clear_cost_cache" = "Esborreu l’historial de costos";
+"clear_cost_cache_confirmation" = "Voleu esborrar l’historial de costos de tots els comptes?";
+"clear_cost_cache_warning" = "No es poden recuperar els costos de les sessions comprimides de Codex.";
 "section_notifications" = "Notificacions";
 "notifications_caption" = "Llanceu notificacions de prova per a la finestra de sessió de 5 hores (esgotada/restaurada).";
 "post_depleted" = "Envia esgotada";
@@ -796,6 +807,9 @@
 "Access key ID" = "ID de clau d'accés";
 "Add Account" = "Afegiu compte";
 "Adding Account…" = "S'està afegint el compte…";
+"Weekly limit reached" = "S’ha assolit el límit setmanal";
+"antigravity_cli_install" = "Instal·leu o actualitzeu l’Antigravity CLI a agy v1.5.22 o posterior.";
+"antigravity_cli_run_command" = "Executa %@ al terminal i actualitza CodexBar.";
 "Antigravity login failed" = "L'inici de sessió d'Antigravity ha fallat";
 "Antigravity login timed out" = "L'inici de sessió d'Antigravity ha esgotat el temps";
 "Auth source" = "Font d'autenticació";
@@ -1037,7 +1051,7 @@
 "Missing DeepSeek API key." = "Falta la clau d'API de DeepSeek.";
 "Music Generation" = "Generació de música";
 "No %@ utilization data yet." = "Encara no hi ha dades d'utilització de %@.";
-"No available fetch strategy for minimax." = "No hi ha cap estratègia d'obtenció disponible per a MiniMax.";
+"Check the usage source and sign-in details for %@." = "Comprova la font de les dades d’ús i les dades d’inici de sessió de %@.";
 "No JetBrains IDE with AI Assistant detected. Install a JetBrains IDE and enable AI Assistant." = "No s'ha detectat cap IDE de JetBrains amb AI Assistant. Instal·leu un IDE de JetBrains i activeu l'AI Assistant.";
 "No local data found" = "No s'han trobat dades locals";
 "No OpenCode session cookies found in browsers." = "No s'han trobat galetes de sessió d'OpenCode als navegadors.";
@@ -2073,6 +2087,7 @@
 "Current" = "Actual";
 "Refill" = "Omplir";
 "Monthly credits" = "Crèdits mensual";
+"No cap" = "Sense límit";
 "Nous Portal cost summary is not available." = "Nous El resum de costos del portal no està disponible.";
 "Rolling" = "Rodant";
 "Voices" = "Veus";
@@ -2120,6 +2135,7 @@
 "Five-hour quota" = "Quota de cinc hores";
 "Weekly tokens" = "tokens setmanal";
 "Synthetic cost summary is not supported." = "El resum de costos Synthetic no s'admet.";
+"Unlimited" = "Sense límit";
 "Add-on credits" = "Complement Crèdits";
 "Store multiple Replicate Cookie headers." = "Emmagatzemeu diverses capçaleres Replicate Cookie.";
 "Fuel Pack" = "Paquet de combustible";
@@ -2244,7 +2260,7 @@
 
 "Add folder…" = "Afegeix carpeta…";
 "Additional Gemini profile homes" = "Directoris d’inici addicionals dels perfils de Gemini";
-"Optional. Select each profile's .gemini folder to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "Opcional. Selecciona la carpeta .gemini de cada perfil per combinar l’historial local de tokens i costos. El directori d’inici principal sempre s’inclou. No modifica l’inici de sessió ni les quotes.";
+"Optional. Select each profile's Gemini folder (usually .gemini; for T3 Code, the profile folder containing antigravity-acp) to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "Opcional. Selecciona la carpeta de Gemini de cada perfil (normalment .gemini; amb T3 Code, la carpeta del perfil que conté antigravity-acp) per combinar l’historial local de tokens i costos. El directori d’inici principal sempre s’inclou. No modifica l’inici de sessió ni les quotes.";
 
 /* Selected browser profile */
 "Browser profile" = "Perfil de navegador";
@@ -2668,6 +2684,11 @@
 "Tripo is rate limiting requests. Try again later." = "Tripo limita la freqüència de les sol·licituds. Torna-ho a provar més tard.";
 "Tripo request failed. Try refreshing later." = "La sol·licitud a Tripo ha fallat. Torna a actualitzar més tard.";
 "Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo ha retornat una resposta desconeguda. Actualitza CodexBar i torna-ho a provar.";
+"Meshy" = "Meshy";
+"Show Meshy usage" = "Mostra l’ús de Meshy";
+"Meshy is rate limiting requests. Try again later." = "Meshy limita la freqüència de les sol·licituds. Torna-ho a provar més tard.";
+"Meshy request failed. Try refreshing later." = "La sol·licitud a Meshy ha fallat. Torna a actualitzar més tard.";
+"Meshy returned an unrecognized response. Update CodexBar and try again." = "Meshy ha retornat una resposta desconeguda. Actualitza CodexBar i torna-ho a provar.";
 
 /* Provider setup guidance. */
 "Authorize GitHub's device code to save a Copilot token account." = "Autoritza el codi de dispositiu de GitHub per desar un compte amb testimoni de Copilot.";
@@ -2713,6 +2734,7 @@
 "TrustedRouter request failed. Try refreshing later." = "La sol·licitud a TrustedRouter ha fallat. Torna a actualitzar més tard.";
 "TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter ha retornat una resposta desconeguda. Actualitza CodexBar i torna-ho a provar.";
 "MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo ha retornat una resposta desconeguda. Actualitza CodexBar i torna-ho a provar.";
+"International" = "Internacional";
 "China mainland" = "Xina continental";
 "Singapore" = "Singapur";
 "MiMo is rate limiting requests. Try again later." = "MiMo limita la freqüència de les sol·licituds. Torna-ho a provar més tard.";
@@ -2746,6 +2768,16 @@
 "Morse is rate limiting requests. Try again later." = "Morse limita la freqüència de les sol·licituds. Torna-ho a provar més tard.";
 "Morse request failed. Try refreshing later." = "La sol·licitud a Morse ha fallat. Torna a actualitzar més tard.";
 "Morse returned an unrecognized response. Update CodexBar and try again." = "Morse ha retornat una resposta desconeguda. Actualitza CodexBar i torna-ho a provar.";
+"Higgsfield" = "Higgsfield";
+"Show Higgsfield usage" = "Mostra l’ús de Higgsfield";
+"Run higgsfield auth login and select a workspace with higgsfield workspace set <id>." = "Executa higgsfield auth login i selecciona un espai de treball amb higgsfield workspace set <id>.";
+"Higgsfield is rate limiting requests. Try again later." = "Higgsfield limita la freqüència de les sol·licituds. Torna-ho a provar més tard.";
+"Higgsfield request failed. Try refreshing later." = "La sol·licitud a Higgsfield ha fallat. Torna a actualitzar més tard.";
+"Higgsfield returned an unrecognized response. Update CodexBar and try again." = "Higgsfield ha retornat una resposta desconeguda. Actualitza CodexBar i torna-ho a provar.";
+"Google AI Ultra" = "Google AI Ultra";
+"Show Google AI Ultra usage" = "Mostra l’ús de Google AI Ultra";
+"Monthly allowance" = "Quota mensual";
+"Google AI Ultra cost summary is not available." = "El resum de costos de Google AI Ultra no està disponible.";
 "cache_savings_title" = "Estalvi de memòria cau a preus de catàleg de l’API";
 "cache_savings_help" = "Estimació dels mateixos prompts facturats com a entrada normal a preus de catàleg de l’API, separada de la subscripció. Si es desconeix la durada d’escriptura, s’aplica la tarifa d’una hora. Se n’exclouen les sol·licituds sense preu o sense preu d’API.";
 "cache_savings_ratio" = "Estalvi / cost API de les mateixes sol·licituds: %@×.";
@@ -2760,6 +2792,8 @@
 "Weekly reset" = "Restabliment setmanal";
 "G W" = "G S";
 "C/G W" = "C/G S";
+"G 5h" = "G 5h";
+"C/G 5h" = "C/G 5h";
 "Gemini weekly" = "Gemini setmanal";
 "Claude/GPT weekly" = "Claude/GPT setmanal";
 "Gemini 5-hour" = "Gemini de 5 hores";

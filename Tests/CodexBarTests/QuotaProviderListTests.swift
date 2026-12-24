@@ -15,7 +15,7 @@ import Testing
 @Suite("QuotaProviderList contract")
 struct QuotaProviderListTests {
     @Test
-    func `Provider list has 100 entries and appends Morse`() {
+    func `Provider list has 101 entries and appends Google AI Ultra`() {
         // 25 base → 27 in iOS 1.5.0 (Abacus + Mistral) → 38 in iOS 1.6.0
         // (11 new from Mac v0.24+v0.25) → 40 in iOS 1.7.0 (Moonshot +
         // AWS Bedrock from upstream v0.26.0) → 45 in iOS 1.8.0 (Grok,
@@ -35,9 +35,9 @@ struct QuotaProviderListTests {
         // 95 with the v0.80–v0.82 additions, then 99 with the v0.84–v0.85 additions.
         // Must stay synced with
         // iOS-side test in CodexBarMobileTests/QuotaProviderListTests.swift.
-        #expect(QuotaProviderList.providers.count == 100)
+        #expect(QuotaProviderList.providers.count == 101)
         #expect(QuotaProviderList.providers.suffix(5).map(\.id) == [
-            "siliconflow", "tripo", "googledeveloper", "trustedrouter", "morse",
+            "tripo", "googledeveloper", "trustedrouter", "morse", "googleaiultra",
         ])
     }
 
@@ -102,7 +102,7 @@ struct QuotaProviderListTests {
     }
 
     @Test
-    func `iOS subscription count is 100 × 3 = 300 (depleted + restored + warning)`() {
+    func `iOS subscription count is 101 × 3 = 303 (depleted + restored + warning)`() {
         // 54 → 76 in iOS 1.5.x → 114 in iOS 1.6.0 (38 × 3 after adding
         // the "warning" state for pre-depletion threshold pushes) →
         // 120 in iOS 1.7.0 (40 × 3 after the v0.26 catch-up) →
@@ -130,7 +130,7 @@ struct QuotaProviderListTests {
         // `QuotaTransitionSubscriptions.makeConfigs()`.
         let states = ["depleted", "restored", "warning"]
         let subscriptionCount = QuotaProviderList.providers.count * states.count
-        #expect(subscriptionCount == 300)
+        #expect(subscriptionCount == 303)
     }
 
     @Test

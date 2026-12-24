@@ -178,6 +178,11 @@
 "Gateway region" = "ゲートウェイリージョン";
 "Gemini CLI not found" = "Gemini CLI が見つかりません";
 "General" = "一般";
+
+"Network proxy" = "ネットワークプロキシ";
+"Proxy (optional)" = "プロキシ（任意）";
+"Leave empty to use the system proxy. Restart CodexBar to apply changes." = "空欄の場合はシステムのプロキシを使用します。変更を適用するには CodexBar を再起動してください。";
+"HTTP, HTTPS or SOCKS5 host:port. No proxy authentication. Remote requests fail if the proxy is unavailable. Localhost, loopback, link-local and .local destinations connect directly." = "HTTP、HTTPS または SOCKS5 の host:port。プロキシ認証には対応していません。プロキシを利用できない場合、リモートリクエストは失敗します。localhost、ループバック、リンクローカル、.local の宛先には直接接続します。";
 "GitHub" = "GitHub";
 "GitHub Copilot Login" = "GitHub Copilot ログイン";
 "GitHub Login" = "GitHub ログイン";
@@ -293,6 +298,9 @@
 "Updates unavailable in this build." = "このビルドではアップデートを利用できません。";
 "Usage" = "使用量";
 "Usage breakdown" = "使用量の内訳";
+"Muse CLI" = "Muse CLI";
+"OAuth" = "OAuth";
+"To request direct access, choose OAuth and click Refresh." = "直接アクセスをリクエストするには、OAuth を選択し、「更新」をクリックしてください。";
 "Usage source" = "使用量の取得元";
 "Use international or China mainland console gateways for quota fetches." = "クォータ取得に国際版または中国本土版のコンソールゲートウェイを使用します。";
 "Version" = "バージョン";
@@ -375,6 +383,7 @@
 "cost_auto_refresh_info" = "自動更新: グローバル間隔（最短 5 分）· タイムアウト: 10 分";
 "cost_comparison_periods_title" = "短い比較期間を表示";
 "cost_comparison_periods_subtitle" = "選択した履歴期間に収まる場合、7日、30日、90日の合計を追加します。これらの合計には同じローカルスキャンを再利用します。";
+"claude_cli_refresh_caption" = "更新間隔を短くしても、バックグラウンド更新では最大15分間、CLIの取得結果を再利用することがあります。今すぐ確認するには「更新」をクリックしてください。";
 "refresh_interval_title" = "更新間隔";
 "manual_refresh_hint" = "自動更新はオフです。メニューの「更新」コマンドを使用してください。";
 "refresh_on_open_title" = "メニューを開いたときに更新";
@@ -608,9 +617,11 @@
 "openai_cookies_caption" = "前回の OpenAI Cookie 試行における Cookie インポートと WebKit スクレイピングのログです。";
 "no_log_yet" = "ログはまだありません。プロバイダ → Codex で OpenAI Cookie を更新するとインポートが実行されます。";
 "section_caches" = "キャッシュ";
-"caches_caption" = "キャッシュされたコストスキャン結果またはブラウザの Cookie キャッシュを消去します。";
+"caches_caption" = "ローカルのコスト履歴またはキャッシュされたブラウザの Cookie を消去します。";
 "clear_cookie_cache" = "Cookie キャッシュを消去";
-"clear_cost_cache" = "コストキャッシュを消去";
+"clear_cost_cache" = "コスト履歴を消去";
+"clear_cost_cache_confirmation" = "すべてのアカウントのコスト履歴を消去しますか？";
+"clear_cost_cache_warning" = "圧縮された Codex セッションのコスト情報は復元できません。";
 "section_notifications" = "通知";
 "notifications_caption" = "5時間セッション枠（枯渇/回復）のテスト通知を発行します。";
 "post_depleted" = "枯渇通知を送信";
@@ -706,7 +717,7 @@
 "Image Generation" = "画像生成";
 "No local data found" = "ローカルデータが見つかりません";
 "Credits unavailable; keep Codex running to refresh." = "クレジット情報を取得できません。更新するには Codex を実行したままにしてください。";
-"No available fetch strategy for minimax." = "minimax に利用可能な取得戦略がありません。";
+"Check the usage source and sign-in details for %@." = "%@ の使用状況データの取得元とログイン情報を確認してください。";
 "No OpenCode session cookies found in browsers." = "ブラウザに OpenCode のセッション Cookie が見つかりません。";
 "Today" = "今日";
 "Today tokens" = "今日のトークン";
@@ -924,6 +935,9 @@
 "Access key ID" = "アクセスキー ID";
 "Add Account" = "アカウントを追加";
 "Adding Account…" = "アカウントを追加中…";
+"Weekly limit reached" = "週間上限に達しました";
+"antigravity_cli_install" = "Antigravity CLI を agy v1.5.22 以降に更新するか、インストールしてください。";
+"antigravity_cli_run_command" = "ターミナルで %@ を実行してから、CodexBar の表示を更新してください。";
 "Antigravity login failed" = "Antigravity のログインに失敗しました";
 "Antigravity login timed out" = "Antigravity のログインがタイムアウトしました";
 "Auth source" = "認証ソース";
@@ -2070,6 +2084,7 @@
 "Current" = "現在";
 "Refill" = "リフィル";
 "Monthly credits" = "月刊 クレジット";
+"No cap" = "上限なし";
 "Nous Portal cost summary is not available." = "Nous ポータルのコスト概要は利用できません。";
 "Rolling" = "ローリング";
 "Voices" = "声";
@@ -2117,6 +2132,7 @@
 "Five-hour quota" = "5時間 クォータ";
 "Weekly tokens" = "週刊 トークン";
 "Synthetic cost summary is not supported." = "Synthetic コスト概要はサポートされていません。";
+"Unlimited" = "無制限";
 "Add-on credits" = "アドオン クレジット";
 "Store multiple Replicate Cookie headers." = "複数の Replicate Cookie ヘッダーを保存します。";
 "Fuel Pack" = "燃料パック";
@@ -2241,7 +2257,7 @@
 
 "Add folder…" = "フォルダを追加…";
 "Additional Gemini profile homes" = "追加の Gemini プロファイルのホームディレクトリ";
-"Optional. Select each profile's .gemini folder to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "任意設定です。各プロファイルの .gemini フォルダを選択すると、ローカルのトークン使用量と費用の履歴を統合できます。メインのホームディレクトリは常に含まれます。サインインや利用上限には影響しません。";
+"Optional. Select each profile's Gemini folder (usually .gemini; for T3 Code, the profile folder containing antigravity-acp) to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "任意設定です。各プロファイルの Gemini フォルダ（通常は .gemini、T3 Code では antigravity-acp を含むプロファイルフォルダ）を選択すると、ローカルのトークン使用量と費用の履歴を統合できます。メインのホームディレクトリは常に含まれます。サインインや利用上限には影響しません。";
 
 /* Selected browser profile */
 "Browser profile" = "ブラウザープロファイル";
@@ -2667,6 +2683,11 @@
 "Tripo is rate limiting requests. Try again later." = "Tripo がリクエストの頻度を制限しています。後でもう一度お試しください。";
 "Tripo request failed. Try refreshing later." = "Tripo へのリクエストに失敗しました。後でもう一度更新してください。";
 "Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
+"Meshy" = "Meshy";
+"Show Meshy usage" = "Meshy の使用状況を表示";
+"Meshy is rate limiting requests. Try again later." = "Meshy がリクエストの頻度を制限しています。後でもう一度お試しください。";
+"Meshy request failed. Try refreshing later." = "Meshy へのリクエストに失敗しました。後でもう一度更新してください。";
+"Meshy returned an unrecognized response. Update CodexBar and try again." = "Meshy から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
 
 /* Provider setup guidance. */
 "Authorize GitHub's device code to save a Copilot token account." = "GitHubのデバイスコードを承認して、Copilotトークンアカウントを保存します。";
@@ -2712,6 +2733,7 @@
 "TrustedRouter request failed. Try refreshing later." = "TrustedRouter へのリクエストに失敗しました。後でもう一度更新してください。";
 "TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
 "MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
+"International" = "国際版";
 "China mainland" = "中国本土";
 "Singapore" = "シンガポール";
 "MiMo is rate limiting requests. Try again later." = "MiMo がリクエストの頻度を制限しています。後でもう一度お試しください。";
@@ -2745,6 +2767,16 @@
 "Morse is rate limiting requests. Try again later." = "Morse がリクエストの頻度を制限しています。後でもう一度お試しください。";
 "Morse request failed. Try refreshing later." = "Morse へのリクエストに失敗しました。後でもう一度更新してください。";
 "Morse returned an unrecognized response. Update CodexBar and try again." = "Morse から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
+"Higgsfield" = "Higgsfield";
+"Show Higgsfield usage" = "Higgsfield の使用状況を表示";
+"Run higgsfield auth login and select a workspace with higgsfield workspace set <id>." = "higgsfield auth login を実行し、higgsfield workspace set <id> でワークスペースを選択してください。";
+"Higgsfield is rate limiting requests. Try again later." = "Higgsfield がリクエストの頻度を制限しています。後でもう一度お試しください。";
+"Higgsfield request failed. Try refreshing later." = "Higgsfield へのリクエストに失敗しました。後でもう一度更新してください。";
+"Higgsfield returned an unrecognized response. Update CodexBar and try again." = "Higgsfield から認識できない応答が返されました。CodexBar を更新して、もう一度お試しください。";
+"Google AI Ultra" = "Google AI Ultra";
+"Show Google AI Ultra usage" = "Google AI Ultra の使用状況を表示";
+"Monthly allowance" = "月間利用枠";
+"Google AI Ultra cost summary is not available." = "Google AI Ultra のコスト概要は利用できません。";
 "cache_savings_title" = "API定価でのキャッシュ節約額";
 "cache_savings_help" = "同じプロンプトを通常入力としてAPI定価で課金した場合の推定で、サブスクリプション料金とは別です。保存期間が不明なキャッシュ書き込みには1時間の料金を適用します。価格不明またはAPI価格の対象外のリクエストは除外します。";
 "cache_savings_ratio" = "節約額 / 同じリクエストのAPI推定費用：%@倍。";
@@ -2759,6 +2791,8 @@
 "Weekly reset" = "週次リセット";
 "G W" = "G 週";
 "C/G W" = "C/G 週";
+"G 5h" = "G 5時間";
+"C/G 5h" = "C/G 5時間";
 "Gemini weekly" = "Gemini 週間";
 "Claude/GPT weekly" = "Claude/GPT 週間";
 "Gemini 5-hour" = "Gemini 5時間";

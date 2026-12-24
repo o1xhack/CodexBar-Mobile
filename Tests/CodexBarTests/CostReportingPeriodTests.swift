@@ -169,6 +169,66 @@ struct CostReportingPeriodTests {
     }
 
     @Test
+    func `empty month under a settled fork gap is a lower-bound zero`() {
+        let now = self.date("2026-02-02T20:00:00Z")
+        let source = CostUsageFetcher.tokenSnapshot(
+            from: .init(data: [.init(
+                date: "2026-01-31",
+                inputTokens: nil,
+                outputTokens: nil,
+                totalTokens: nil,
+                costUSD: nil,
+                modelsUsed: nil,
+                modelBreakdowns: nil,
+                unmeteredRequestCount: 1)], summary: nil),
+            now: now,
+            historyDays: 90,
+            calendar: self.calendar,
+            historyCoverageIsEstablished: false,
+            historyScanIsPartial: true,
+            hasSettledMissingParentGap: true)
+        #expect(source.hasSettledMissingParentGap)
+        #expect(source.last30DaysCostUSD == nil)
+        let selected = source.selecting(.monthToDate, now: now, calendar: self.calendar)
+        #expect(selected.daily.isEmpty)
+        #expect(selected.hasSettledMissingParentGap)
+        #expect(selected.historyScanIsPartial)
+        #expect(!selected.historyCoverageIsEstablished)
+        #expect(selected.last30DaysCostUSD == 0)
+        #expect(selected.last30DaysTokens == 0)
+        #expect(selected.sessionCostUSD == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func `month selection keeps measured subtotals beside an unmetered fork`(retained: Bool) {
+        let now = self.date("2026-02-02T20:00:00Z")
+        let marker = CostUsageDailyReport.Entry(
+            date: "2026-02-01",
+            inputTokens: nil,
+            outputTokens: nil,
+            totalTokens: nil,
+            costUSD: nil,
+            modelsUsed: nil,
+            modelBreakdowns: nil,
+            unmeteredRequestCount: 1)
+        let source = CostUsageFetcher.tokenSnapshot(
+            from: .merged([.init(data: [marker, self.entry("2026-02-02", cost: 3)], summary: nil)]),
+            now: now,
+            historyDays: 90,
+            calendar: self.calendar,
+            historyCoverageIsEstablished: false,
+            historyScanIsPartial: true,
+            hasSettledMissingParentGap: !retained)
+        let selected = source.selecting(.monthToDate, now: now, calendar: self.calendar)
+        #expect(selected.last30DaysCostUSD == 3)
+        #expect(selected.last30DaysTokens == 10)
+        #expect(selected.daily.first?.unmeteredRequestCount == 1)
+        #expect(selected.daily.first?.costUSD == nil)
+        #expect(selected.historyScanIsPartial)
+        #expect(selected.hasSettledMissingParentGap == !retained)
+    }
+
+    @Test
     func `cost cache cannot reuse a previous period after a failed refresh`() async {
         let cache = CLIServeResponseCache()
         let now = Date(timeIntervalSince1970: 1_784_179_200)
@@ -224,6 +284,114 @@ struct CostReportingPeriodTests {
         #expect(payload.totals?.totalCostUSD == 7)
         #expect(payload.totals?.coverage == payload.coverage)
         #expect(payload.totals?.coverage?.priced == 1)
+    }
+
+    @Test
+    func `rolling selection slices daily data totals and labels without widening coverage`() {
+        let now = self.date("2026-02-02T20:00:00Z")
+        let source = CostUsageFetcher.tokenSnapshot(
+            from: .init(data: [self.entry("2026-01-01", cost: 100), self.entry("2026-02-02", cost: 4)], summary: nil),
+            now: now,
+            historyDays: 90,
+            calendar: self.calendar,
+            meteredCostUSD: 52,
+            costProvenance: .mixed,
+            historyLabel: "Billing cycle")
+        let selected = source.selecting(.rolling(days: 7), now: now, calendar: self.calendar)
+        #expect(selected.daily.map(\.date) == ["2026-02-02"])
+        #expect(selected.last30DaysCostUSD == 4)
+        #expect(selected.last30DaysTokens == 10)
+        #expect(selected.historyDays == 7)
+        #expect(selected.periodLabel == "Last 7 days")
+        #expect(selected.costProvenance == .unknown)
+        #expect(selected.meteredCostUSD == nil)
+        #expect(selected.historyCoverageIsEstablished)
+        #expect(selected.bucketTimeZoneIdentifier == self.calendar.timeZone.identifier)
+        #expect(selected.selecting(.rolling(days: 30), now: now, calendar: self.calendar) == selected)
+    }
+
+    @Test
+    func `empty rolling slice preserves unavailable counters and source session values`() {
+        let now = self.date("2026-02-02T20:00:00Z")
+        let source = CostUsageTokenSnapshot(
+            sessionTokens: nil,
+            sessionCostUSD: nil,
+            last30DaysTokens: nil,
+            last30DaysCostUSD: 100,
+            historyDays: 90,
+            daily: [.init(
+                date: "2026-01-01",
+                inputTokens: nil,
+                outputTokens: nil,
+                totalTokens: nil,
+                costUSD: 100,
+                modelsUsed: nil,
+                modelBreakdowns: nil)],
+            updatedAt: now)
+        let selected = source.selecting(.rolling(days: 7), now: now, calendar: self.calendar)
+        #expect(selected.last30DaysCostUSD == 0)
+        #expect(selected.last30DaysTokens == nil)
+        #expect(selected.last30DaysRequests == nil)
+        #expect(selected.sessionCostUSD == nil)
+        let stale = source.selecting(.rolling(days: 7), now: now.addingTimeInterval(86400), calendar: self.calendar)
+        #expect(!stale.historyCoverageIsEstablished)
+        #expect(stale.last30DaysCostUSD == nil)
+    }
+
+    @Test
+    func `aggregate only totals cannot establish an empty shorter window`() {
+        let now = self.date("2026-02-02T20:00:00Z")
+        for total in [100, 0] {
+            let source = CostUsageTokenSnapshot(
+                sessionTokens: nil,
+                sessionCostUSD: nil,
+                last30DaysTokens: total,
+                last30DaysCostUSD: Double(total),
+                last30DaysRequests: total,
+                historyDays: 90,
+                daily: [],
+                updatedAt: now)
+            let selected = source.selecting(.rolling(days: 7), now: now, calendar: self.calendar)
+            #expect(selected.last30DaysCostUSD == (total == 0 ? 0 : nil))
+            #expect(selected.last30DaysTokens == (total == 0 ? 0 : nil))
+            #expect(selected.last30DaysRequests == (total == 0 ? 0 : nil))
+            #expect(selected.historyCoverageIsEstablished == (total == 0))
+        }
+    }
+
+    @Test @MainActor
+    func `OpenRouter completed UTC days cannot become local today`() throws {
+        let settings = testSettingsStore(
+            suiteName: "CostReportingPeriodTests.UTC",
+            userDefaults: InMemoryUserDefaults())
+        settings.providerDetectionCompleted = true
+        settings.refreshFrequency = .manual
+        settings.statusChecksEnabled = false
+        settings.costUsageBucketTimeZoneIdentifier = "Pacific/Auckland"
+        settings.costReportingPeriod = .rolling(days: 1)
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(
+                homeDirectory: "/nonexistent", cacheTTL: 0, fileExists: { _ in false }, directoryContents: { _ in [] }),
+            settings: settings,
+            startupBehavior: .testing,
+            environmentBase: [:])
+        let now = self.date("2026-02-02T03:00:00Z")
+        let source = CostUsageTokenSnapshot(
+            sessionTokens: nil,
+            sessionCostUSD: nil,
+            last30DaysTokens: 10,
+            last30DaysCostUSD: 4,
+            historyDays: 30,
+            daily: [self.entry("2026-02-01", cost: 4)],
+            updatedAt: self.date("2026-02-01T12:00:00Z"))
+        let selected = try #require(store.tokenSnapshot(
+            fromProviderSnapshot: UsageSnapshot(primary: nil, secondary: nil, costUsage: source, updatedAt: now),
+            provider: .openrouter,
+            now: now))
+        #expect(selected.daily.isEmpty)
+        #expect(selected.last30DaysCostUSD == nil)
+        #expect(!selected.historyCoverageIsEstablished)
     }
 
     private func entry(_ day: String, cost: Double, requests: Int? = nil) -> CostUsageDailyReport.Entry {

@@ -27,7 +27,7 @@ public struct AntigravityModelQuota: Sendable {
     }
 }
 
-private enum AntigravityModelFamily {
+private enum AntigravityModelFamily: Int {
     case claudeModels
     case gpt
     case geminiPro
@@ -66,9 +66,7 @@ private struct AntigravityModelVersion: Comparable {
 private struct AntigravityNormalizedModel {
     let quota: AntigravityModelQuota
     let family: AntigravityModelFamily
-    let selectionPriority: Int?
-    let isImage: Bool
-    let isLite: Bool
+    let isSelectableTextModel: Bool
     let isAutocomplete: Bool
     let version: AntigravityModelVersion?
     let tier: Int
@@ -108,13 +106,12 @@ public struct AntigravityStatusSnapshot: Sendable {
     init(
         quotaSummary: AntigravityQuotaSummary,
         accountEmail: String?,
-        accountPlan: String?,
-        source: AntigravityModelQuotaSource = .local)
+        accountPlan: String?)
     {
         self.modelQuotas = []
         self.accountEmail = accountEmail
         self.accountPlan = accountPlan
-        self.source = source
+        self.source = .local
         self.quotaSummary = quotaSummary
     }
 
@@ -135,17 +132,12 @@ public struct AntigravityStatusSnapshot: Sendable {
         let primaryQuota = Self.representative(for: .geminiAI, in: summaryCandidates)
             ?? Self.sharedUnclassifiedGeminiRepresentative(in: normalized)
         let secondaryQuota = Self.representative(for: .claudeGPT, in: summaryCandidates)
-        let fallbackQuota: AntigravityModelQuota? = if primaryQuota == nil, secondaryQuota == nil {
-            switch self.source {
-            case .local:
-                Self.fallbackRepresentative(in: normalized.filter {
-                    $0.family == .unknown &&
-                        Self.isSelectableTextModel($0) &&
-                        $0.quota.remainingFraction != nil
-                })
-            case .remote:
-                nil
-            }
+        let fallbackQuota: AntigravityModelQuota? = if self.source == .local, primaryQuota == nil,
+                                                       secondaryQuota == nil
+        {
+            Self.fallbackRepresentative(in: normalized.filter {
+                $0.family == .unknown && $0.isSelectableTextModel && $0.quota.remainingFraction != nil
+            })
         } else {
             nil
         }
@@ -212,16 +204,7 @@ public struct AntigravityStatusSnapshot: Sendable {
         let known = windows.filter {
             $0.usageKnown && AntigravityQuotaFamilyVisibility.knownFamily(windowID: $0.id, title: $0.title) == family
         }
-        let ordinaryIDs = Set(Self.sessionCadenceAliases.union(["weekly"]).map {
-            Self.quotaSummaryWindowIDPrefix + "gemini-" + $0
-        })
-        let ordinary = known.filter { window in
-            var id = window.id.lowercased().replacingOccurrences(of: "_", with: "-")
-            if id.hasSuffix(" limit") {
-                id.removeLast(" limit".count)
-            }
-            return ordinaryIDs.contains(id)
-        }
+        let ordinary = known.filter { Self.ordinaryGeminiIDs.contains(Self.normalizedCadence($0.id)) }
         return (ordinary.isEmpty ? known : ordinary)
             .max { lhs, rhs in
                 if lhs.window.usedPercent != rhs.window.usedPercent {
@@ -239,24 +222,23 @@ public struct AntigravityStatusSnapshot: Sendable {
 
         return sortedGroups.flatMap { group in
             let groupTitle = Self.displayTitle(forQuotaGroup: group)
-            let sortedBuckets = group.buckets.sorted {
-                Self.quotaBucketSortRank($0) < Self.quotaBucketSortRank($1)
+            let buckets = group.buckets.map { ($0, Self.cadence(for: $0)) }
+            let weeklyLimitReached = buckets.contains { bucket, cadence in
+                cadence.minutes == 10080 && !bucket.disabled && bucket.remainingFraction == 0
             }
-
-            return sortedBuckets.map { bucket in
-                let bucketTitle = Self.displayTitle(forQuotaBucket: bucket)
-                let remainingPercent = Self.remainingPercent(from: bucket.remainingFraction)
-                let usedPercent = remainingPercent.map { 100 - $0 } ?? 0
+            return buckets.sorted { $0.1.rank < $1.1.rank }.map { bucket, cadence in
                 let window = RateWindow(
-                    usedPercent: usedPercent,
-                    windowMinutes: Self.windowMinutes(forQuotaBucket: bucket),
+                    usedPercent: bucket.remainingFraction.map { 100 - max(0, min(100, $0 * 100)) } ?? 0,
+                    windowMinutes: cadence.minutes,
                     resetsAt: bucket.resetTime,
                     resetDescription: bucket.resetDescription)
                 return NamedRateWindow(
                     id: Self.quotaSummaryWindowIDPrefix + bucket.bucketId,
-                    title: "\(groupTitle) \(bucketTitle)",
+                    title: "\(groupTitle) \(cadence.title)",
                     window: window,
-                    usageKnown: !bucket.disabled && bucket.remainingFraction != nil)
+                    usageKnown: !bucket.disabled && bucket.remainingFraction != nil,
+                    isBlockedByWeeklyLimit: weeklyLimitReached && cadence.minutes == 300 && bucket.disabled &&
+                        bucket.remainingFraction.map { (0...1).contains($0) } == true)
             }
         }
     }
@@ -267,11 +249,6 @@ public struct AntigravityStatusSnapshot: Sendable {
 
     private static let quotaSummaryWindowIDPrefix = "antigravity-quota-summary-"
 
-    private static func remainingPercent(from remainingFraction: Double?) -> Double? {
-        guard let remainingFraction else { return nil }
-        return max(0, min(100, remainingFraction * 100))
-    }
-
     private static func displayTitle(forQuotaGroup group: AntigravityQuotaSummaryGroup) -> String {
         let title = group.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         let lowercasedTitle = title.lowercased()
@@ -279,133 +256,105 @@ public struct AntigravityStatusSnapshot: Sendable {
         if lowercasedTitle.contains("gemini"), !title.contains(where: \.isNumber) {
             return "Gemini"
         }
-        if lowercasedTitle.contains("claude") || lowercasedTitle.contains("gpt") {
+        // agy can retain an older group name. Only an explicit roster overrides it, never incidental prose.
+        let prefix = "models within this group:"
+        if let description = group.description?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+           description.hasPrefix(prefix)
+        {
+            let roster = description.dropFirst(prefix.count)
+            if roster.split(separator: ",").allSatisfy({ Self.thirdPartyFamilyLabel(in: String($0)) != nil }),
+               let family = Self.thirdPartyFamilyLabel(in: String(roster))
+            {
+                return family
+            }
+        }
+        return Self.thirdPartyFamilyLabel(in: lowercasedTitle) ?? (title.isEmpty ? "Quota" : title)
+    }
+
+    private static func thirdPartyFamilyLabel(in lowercased: String) -> String? {
+        // Provider-specific by design: Antigravity quota groups name model families, not CodexBar providers.
+        let hasClaude = lowercased.contains("claude")
+        let hasGPT = lowercased.contains("gpt") || lowercased.contains("openai")
+        switch (hasClaude, hasGPT) {
+        case (true, true):
             return "Claude/GPT"
-        }
-        return title.isEmpty ? "Quota" : title
-    }
-
-    private static func displayTitle(forQuotaBucket bucket: AntigravityQuotaSummaryBucket) -> String {
-        switch self.quotaBucketKind(for: bucket) {
-        case .session:
-            "5-hour"
-        case .weekly:
-            "weekly"
-        case .other:
-            bucket.displayName
+        case (true, false):
+            return "Claude"
+        case (false, true):
+            return "GPT"
+        case (false, false):
+            return nil
         }
     }
 
-    private static func windowMinutes(forQuotaBucket bucket: AntigravityQuotaSummaryBucket) -> Int? {
-        switch self.quotaBucketKind(for: bucket) {
-        case .session:
-            300
-        case .weekly:
-            10080
-        case .other:
-            nil
+    package static func singleThirdPartyLabel(in snapshot: UsageSnapshot) -> String? {
+        var label: String?
+        for row in snapshot.extraRateWindows ?? [] where AntigravityQuotaFamilyVisibility.knownFamily(
+            windowID: row.id, title: row.title) == .claudeGPT
+        {
+            guard let family = self.thirdPartyFamilyLabel(in: row.title.lowercased()), family != "Claude/GPT",
+                  label == nil || label == family else { return nil }
+            label = family
         }
-    }
-
-    private enum QuotaBucketKind {
-        case session
-        case weekly
-        case other
+        return label
     }
 
     private static func quotaGroupSortRank(_ group: AntigravityQuotaSummaryGroup) -> Int {
         switch self.displayTitle(forQuotaGroup: group) {
         case "Gemini": 0
-        case "Claude/GPT": 1
+        case "Claude/GPT", "Claude", "GPT": 1
         default: 2
         }
     }
 
-    private static func quotaBucketSortRank(_ bucket: AntigravityQuotaSummaryBucket) -> Int {
-        switch self.quotaBucketKind(for: bucket) {
-        case .session:
-            0
-        case .weekly:
-            1
-        case .other:
-            2
+    private static let sessionCadenceAliases = ["session", "5h", "5-hour", "five hour", "five-hour"]
+    private static let ordinaryGeminiIDs = Set((sessionCadenceAliases + ["weekly"]).map {
+        quotaSummaryWindowIDPrefix + "gemini-" + $0
+    })
+
+    private static func normalizedCadence(_ value: String) -> String {
+        var normalized = value.lowercased().replacingOccurrences(of: "_", with: "-")
+        if normalized.hasSuffix(" limit") {
+            normalized.removeLast(" limit".count)
         }
+        return normalized
     }
 
-    private static func quotaBucketKind(for bucket: AntigravityQuotaSummaryBucket) -> QuotaBucketKind {
-        let candidates = Self.quotaCadenceCandidates(for: bucket)
-        if !candidates.isDisjoint(with: Self.sessionCadenceAliases) {
-            return .session
+    private static func cadence(for bucket: AntigravityQuotaSummaryBucket)
+    -> (rank: Int, title: String, minutes: Int?) {
+        let explicit = bucket.window?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let values = explicit.isEmpty ? [bucket.bucketId, bucket.displayName] : [explicit]
+        let candidates = values.map { Self.normalizedCadence($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        func matches(_ alias: String) -> Bool {
+            candidates.contains { $0 == alias || $0.hasSuffix("-\(alias)") }
         }
-        if candidates.contains("weekly") {
-            return .weekly
-        }
-        return .other
-    }
-
-    private static let sessionCadenceAliases: Set<String> = [
-        "session",
-        "5h",
-        "5-hour",
-        "five hour",
-        "five-hour",
-    ]
-
-    private static func quotaCadenceCandidates(for bucket: AntigravityQuotaSummaryBucket) -> Set<String> {
-        let explicit = bucket.window?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let values = if let explicit, !explicit.isEmpty {
-            [explicit]
-        } else {
-            [bucket.bucketId, bucket.displayName]
-        }
-        var candidates: Set<String> = []
-        for rawValue in values {
-            let normalized = rawValue
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .lowercased()
-                .replacingOccurrences(of: "_", with: "-")
-            guard !normalized.isEmpty else { continue }
-
-            var normalizedCandidates = [normalized]
-            if normalized.hasSuffix(" limit") {
-                normalizedCandidates.append(String(normalized.dropLast(" limit".count)))
-            }
-            for candidate in normalizedCandidates {
-                candidates.insert(candidate)
-                for alias in Self.sessionCadenceAliases.union(["weekly"])
-                    where candidate.hasSuffix("-\(alias)")
-                {
-                    candidates.insert(alias)
-                }
-            }
-        }
-        return candidates
+        if Self.sessionCadenceAliases.contains(where: matches) { return (0, "5-hour", 300) }
+        if matches("weekly") { return (1, "weekly", 10080) }
+        return (2, bucket.displayName, nil)
     }
 
     static func quotaDisplayLabel(_ quota: AntigravityModelQuota) -> String {
         let trimmed = quota.label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty || trimmed == quota.modelId else { return quota.label }
-        return Self.humanizedModelID(Self.canonicalModelID(quota.modelId))
+        return Self.humanizedModelID(quota.modelId)
     }
 
-    /// Retired Flash generations (opencodex lesson): Google removes previous Flash from CCA
-    /// almost immediately after a successor ships. Keep old picker selections routable and
-    /// prevent stale payloads from republishing dead wire ids as separate rows.
-    private static let retiredFlashTiers: [String: String] = [
-        "gemini-3.6-flash": "gemini-3.7-flash",
-        "gemini-3.6-flash-low": "gemini-3.7-flash",
-        "gemini-3.6-flash-medium": "gemini-3.7-flash",
-        "gemini-3.6-flash-high": "gemini-3.7-flash",
-        "gemini-3.5-flash-extra-low": "gemini-3.7-flash",
-        "gemini-3.5-flash-low": "gemini-3.7-flash",
-        "gemini-3.5-flash-mid": "gemini-3.7-flash",
-        "gemini-3.5-flash-high": "gemini-3.7-flash",
-        "gemini-3-flash-agent": "gemini-3.7-flash",
+    /// Collapse retired Flash wire IDs before selecting representatives and building rows.
+    private static let retiredFlashTiers: Set<String> = [
+        "gemini-3.6-flash",
+        "gemini-3.6-flash-low",
+        "gemini-3.6-flash-medium",
+        "gemini-3.6-flash-high",
+        "gemini-3.5-flash-extra-low",
+        "gemini-3.5-flash-low",
+        "gemini-3.5-flash-mid",
+        "gemini-3.5-flash-high",
+        "gemini-3-flash-agent",
     ]
 
     static func canonicalModelID(_ modelId: String) -> String {
         let key = modelId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return Self.retiredFlashTiers[key] ?? modelId
+        return Self.retiredFlashTiers.contains(key) ? "gemini-3.7-flash" : modelId
     }
 
     static func humanizedModelID(_ modelId: String) -> String {
@@ -458,52 +407,23 @@ public struct AntigravityStatusSnapshot: Sendable {
         _ lhs: AntigravityNormalizedModel,
         _ rhs: AntigravityNormalizedModel) -> Bool
     {
-        // 1. Family rank: claude=0, geminiPro=1, geminiFlash=2, unknown=3
-        let lhsFamilyRank = Self.familyRank(lhs.family)
-        let rhsFamilyRank = Self.familyRank(rhs.family)
-        if lhsFamilyRank != rhsFamilyRank {
-            return lhsFamilyRank < rhsFamilyRank
+        if lhs.family != rhs.family {
+            return lhs.family.rawValue < rhs.family.rawValue
         }
-
-        // 2. Version descending (newer first); nil version sorts after non-nil
-        switch (lhs.version, rhs.version) {
-        case let (.some(lv), .some(rv)):
-            if lv != rv {
-                return lv > rv
-            }
-        case (.some, .none):
-            return true
-        case (.none, .some):
-            return false
-        case (.none, .none):
-            break
+        if lhs.version != rhs.version {
+            guard let left = lhs.version else { return false }
+            guard let right = rhs.version else { return true }
+            return left > right
         }
-
-        // 3. Tier ascending: High(0) < Medium(1) < Low(2)
         if lhs.tier != rhs.tier {
             return lhs.tier < rhs.tier
         }
 
-        // 4. Label tiebreaker
         return lhs.quota.label.localizedCaseInsensitiveCompare(rhs.quota.label) == .orderedAscending
     }
 
-    private static func familyRank(_ family: AntigravityModelFamily) -> Int {
-        switch family {
-        case .claudeModels: 0
-        case .gpt: 1
-        case .geminiPro: 2
-        case .geminiFlash: 3
-        case .unknown: 4
-        }
-    }
-
     private static func isSummaryCandidate(_ model: AntigravityNormalizedModel) -> Bool {
-        self.usagePool(for: model) != nil && self.isSelectableTextModel(model)
-    }
-
-    private static func isSelectableTextModel(_ model: AntigravityNormalizedModel) -> Bool {
-        !model.isLite && !model.isAutocomplete && !model.isImage
+        model.family != .unknown && model.isSelectableTextModel
     }
 
     private static func normalizeModel(_ quota: AntigravityModelQuota) -> AntigravityNormalizedModel {
@@ -519,64 +439,33 @@ public struct AntigravityStatusSnapshot: Sendable {
         }()
         let modelId = canonicalQuota.modelId.lowercased()
         let label = canonicalQuota.label.lowercased()
-        let family = Self.family(forModelID: modelId, label: label)
+        let family = Self.family(from: modelId) ?? Self.family(from: label) ?? .unknown
 
         let isLite = modelId.contains("lite") || label.contains("lite")
         let isAutocomplete = modelId.contains("autocomplete") || label.contains("autocomplete") || modelId
             .hasPrefix("tab_")
         let isImage = modelId.contains("image") || label.contains("image")
-        let isSelectableTextModel = !isLite && !isAutocomplete && !isImage
-        let isLowPriorityGeminiPro = modelId.contains("pro-low")
-            || (label.contains("pro") && label.contains("low"))
-
-        let selectionPriority: Int? = switch family {
-        case .claudeModels, .gpt:
-            0
-        case .geminiPro:
-            if isLowPriorityGeminiPro, isSelectableTextModel {
-                0
-            } else if isSelectableTextModel {
-                1
-            } else {
-                nil
-            }
-        case .geminiFlash:
-            isSelectableTextModel ? 0 : nil
-        case .unknown:
-            nil
-        }
-
         let version = Self.parseVersion(from: label)
         let tier = Self.parseTier(from: label, modelId: modelId)
 
         return AntigravityNormalizedModel(
             quota: canonicalQuota,
             family: family,
-            selectionPriority: selectionPriority,
-            isImage: isImage,
-            isLite: isLite,
+            isSelectableTextModel: !isLite && !isAutocomplete && !isImage,
             isAutocomplete: isAutocomplete,
             version: version,
             tier: tier)
     }
 
+    /// Raw model IDs may separate the major and minor version with a dash.
+    private static let versionPattern = try? NSRegularExpression(pattern: #"(\d+)(?:[.\-](\d+))?"#)
+
     private static func parseVersion(from label: String) -> AntigravityModelVersion? {
-        // Accept either "." or "-" between major and minor so a raw model id used as the
-        // label when displayName is missing (e.g. "gemini-3-1-pro-low") still parses 3.1.
-        guard let regex = try? NSRegularExpression(pattern: #"(\d+)(?:[.\-](\d+))?"#) else { return nil }
-        let nsLabel = label as NSString
-        let range = NSRange(location: 0, length: nsLabel.length)
-        guard let match = regex.firstMatch(in: label, options: [], range: range) else { return nil }
-        let majorRange = Range(match.range(at: 1), in: label)
-        guard let majorRange, let major = Int(label[majorRange]) else { return nil }
-        let minor: Int = if match.range(at: 2).location != NSNotFound,
-                            let minorRange = Range(match.range(at: 2), in: label),
-                            let parsed = Int(label[minorRange])
-        {
-            parsed
-        } else {
-            0
-        }
+        let range = NSRange(label.startIndex..., in: label)
+        guard let match = self.versionPattern?.firstMatch(in: label, range: range),
+              let majorRange = Range(match.range(at: 1), in: label),
+              let major = Int(label[majorRange]) else { return nil }
+        let minor = Range(match.range(at: 2), in: label).flatMap { Int(label[$0]) } ?? 0
         return AntigravityModelVersion(major: major, minor: minor)
     }
 
@@ -595,7 +484,6 @@ public struct AntigravityStatusSnapshot: Sendable {
         let candidates = models.filter {
             Self.usagePool(for: $0) == pool && $0.quota.remainingFraction != nil
         }
-        guard !candidates.isEmpty else { return nil }
         return candidates.min { lhs, rhs in
             if lhs.quota.remainingPercent != rhs.quota.remainingPercent {
                 return lhs.quota.remainingPercent < rhs.quota.remainingPercent
@@ -627,12 +515,12 @@ public struct AntigravityStatusSnapshot: Sendable {
     private static func sharedUnclassifiedGeminiRepresentative(
         in models: [AntigravityNormalizedModel]) -> AntigravityModelQuota?
     {
-        guard !models.contains(where: { Self.usagePool(for: $0) == .geminiAI && Self.isSummaryCandidate($0) }) else {
+        guard !models.contains(where: { Self.usagePool(for: $0) == .geminiAI && $0.isSelectableTextModel }) else {
             return nil
         }
         let candidates = models.filter {
             $0.family == .unknown &&
-                Self.isSelectableTextModel($0) &&
+                $0.isSelectableTextModel &&
                 Self.isUnclassifiedGeminiModel($0) &&
                 $0.quota.remainingFraction != nil
         }
@@ -662,10 +550,9 @@ public struct AntigravityStatusSnapshot: Sendable {
         source: AntigravityModelQuotaSource) -> [NamedRateWindow]
     {
         let resetOnlyPoolWindows = [AntigravityUsagePool.geminiAI, .claudeGPT].compactMap { pool -> NamedRateWindow? in
-            guard representedQuotas[pool] == nil else { return nil }
-            let candidates = summaryCandidates.filter { Self.usagePool(for: $0) == pool }
-            guard let resetOnly = candidates.first(where: { model in
-                model.quota.remainingFraction == nil &&
+            guard representedQuotas[pool] == nil, let resetOnly = summaryCandidates.first(where: { model in
+                Self.usagePool(for: model) == pool &&
+                    model.quota.remainingFraction == nil &&
                     (model.quota.resetTime != nil || model.quota.resetDescription != nil)
             }) else {
                 return nil
@@ -693,27 +580,30 @@ public struct AntigravityStatusSnapshot: Sendable {
                 }
             }
             .filter { model in
-                let pool = Self.usagePool(for: model) ?? (model.isAutocomplete ? .geminiAI : nil)
-                let matchingPoolQuotas: [AntigravityModelQuota] = if model.family == .unknown,
-                                                                     Self.isSelectableTextModel(model)
-                {
-                    Self.isUnclassifiedGeminiModel(model)
-                        ? representedQuotas[.geminiAI].map { [$0] } ?? []
-                        : Array(representedQuotas.values)
-                } else if source == .remote {
-                    pool.flatMap { representedQuotas[$0] }.map { [$0] } ?? []
-                } else {
-                    []
+                if model.quota.modelId == compactFallbackModelID { return true }
+                guard !Self.isSummaryCandidate(model) else { return false }
+                guard let fraction = model.quota.remainingFraction else {
+                    return model.quota.resetTime != nil || model.quota.resetDescription != nil
                 }
-                return model.quota.modelId == compactFallbackModelID || Self.shouldShowDistinctExtraWindow(
-                    model,
-                    matchingPoolQuotas: matchingPoolQuotas)
+                guard model.quota.remainingPercent < 99.9 else { return false }
+                guard let reset = model.quota.resetTime else { return true }
+
+                func mirrors(_ quota: AntigravityModelQuota?) -> Bool {
+                    quota?.resetTime == reset && quota?.remainingFraction == fraction
+                }
+                if model.family == .unknown, model.isSelectableTextModel {
+                    return Self.isUnclassifiedGeminiModel(model)
+                        ? !mirrors(representedQuotas[.geminiAI])
+                        : !representedQuotas.values.contains(where: mirrors)
+                }
+                let pool = Self.usagePool(for: model) ?? (model.isAutocomplete ? .geminiAI : nil)
+                return source != .remote || !mirrors(pool.flatMap { representedQuotas[$0] })
             }
             .sorted(by: Self.modelOrderPrecedes)
             .map { m in
                 NamedRateWindow(
                     id: m.quota.modelId == compactFallbackModelID
-                        ? Self.compactFallbackWindowID(modelID: m.quota.modelId)
+                        ? "antigravity-compact-fallback-\(m.quota.modelId)"
                         : m.quota.modelId,
                     title: Self.quotaDisplayLabel(m.quota),
                     window: Self.rateWindow(for: m.quota),
@@ -721,29 +611,6 @@ public struct AntigravityStatusSnapshot: Sendable {
             }
 
         return resetOnlyPoolWindows + distinctWindows
-    }
-
-    private static func compactFallbackWindowID(modelID: String) -> String {
-        "antigravity-compact-fallback-\(modelID)"
-    }
-
-    private static func shouldShowDistinctExtraWindow(
-        _ model: AntigravityNormalizedModel,
-        matchingPoolQuotas: [AntigravityModelQuota]) -> Bool
-    {
-        guard !self.isSummaryCandidate(model) else { return false }
-        if let reset = model.quota.resetTime,
-           let fraction = model.quota.remainingFraction,
-           matchingPoolQuotas.contains(where: { poolQuota in
-               reset == poolQuota.resetTime && fraction == poolQuota.remainingFraction
-           })
-        {
-            return false
-        }
-        if model.quota.remainingFraction == nil {
-            return model.quota.resetTime != nil || model.quota.resetDescription != nil
-        }
-        return model.quota.remainingPercent < 99.9
     }
 
     private static func usagePool(for model: AntigravityNormalizedModel) -> AntigravityUsagePool? {
@@ -757,16 +624,8 @@ public struct AntigravityStatusSnapshot: Sendable {
         }
     }
 
-    private static func family(forModelID modelId: String, label: String) -> AntigravityModelFamily {
-        let modelIDFamily = Self.family(from: modelId)
-        if modelIDFamily != .unknown {
-            return modelIDFamily
-        }
-        return Self.family(from: label)
-    }
-
     /// Provider-specific by design: model family classification via string matching.
-    private static func family(from text: String) -> AntigravityModelFamily {
+    private static func family(from text: String) -> AntigravityModelFamily? {
         if text.contains("claude") {
             return .claudeModels
         }
@@ -779,7 +638,7 @@ public struct AntigravityStatusSnapshot: Sendable {
         if text.contains("gemini"), text.contains("flash") {
             return .geminiFlash
         }
-        return .unknown
+        return nil
     }
 }
 
@@ -815,7 +674,7 @@ public enum AntigravityStatusProbeError: LocalizedError, Sendable, Equatable {
         case .timedOut:
             "Antigravity quota request timed out."
         case .authenticationRequired:
-            "Antigravity CLI is signed out. Run agy in a terminal to sign in, then retry."
+            "Antigravity CLI is signed out. Run agy login in a terminal, then refresh."
         case .requiresUpdate:
             "Update agy to v1.5.22 or later to read Antigravity quota."
         }
@@ -833,7 +692,7 @@ public enum AntigravityStatusProbe {
     public static func parseUserStatusResponse(_ data: Data) throws -> AntigravityStatusSnapshot {
         let decoder = JSONDecoder()
         let response = try decoder.decode(UserStatusResponse.self, from: data)
-        if let invalid = Self.invalidCode(response.code) {
+        if let invalid = response.code?.failure {
             throw AntigravityStatusProbeError.apiError(invalid)
         }
         guard let userStatus = response.userStatus else {
@@ -864,18 +723,20 @@ public enum AntigravityStatusProbe {
             resetDescription: nil)
     }
 
-    static func invalidCode(_ code: CodeValue?) -> String? {
-        guard let code else { return nil }
-        if code.isOK { return nil }
-        return "\(code.rawValue)"
+    /// agy uses the Unix epoch (or zero time) for an untouched quota with no reset scheduled.
+    static func knownReset(_ date: Date) -> Date? {
+        let timestamp = date.timeIntervalSince1970
+        return timestamp.isFinite && timestamp > 0 ? date : nil
     }
 
     static func parseDate(_ value: String) -> Date? {
-        if let date = ISO8601DateFormatter().date(from: value) {
-            return date
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if let date = ISO8601DateParser.parse(trimmed) {
+            return Self.knownReset(date)
         }
-        if let seconds = Double(value) {
-            return Date(timeIntervalSince1970: seconds)
+        if let seconds = Double(trimmed), seconds.isFinite {
+            return Self.knownReset(Date(timeIntervalSince1970: seconds))
         }
         return nil
     }

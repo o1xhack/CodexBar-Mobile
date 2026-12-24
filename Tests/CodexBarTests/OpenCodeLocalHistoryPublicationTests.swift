@@ -5,6 +5,7 @@ import Testing
 
 struct OpenCodeLocalHistoryPublicationTests {
     @Test
+    // swiftlint:disable:next function_body_length
     func `ambient OpenCode history stays cached and out of Spend Dashboard`() async throws {
         // This integration check requires the repository runner's contained home.
         let home = try #require(ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"])
@@ -95,6 +96,35 @@ struct OpenCodeLocalHistoryPublicationTests {
             includeOpenCodeLocalHistory: true,
             environment: ["OPENCODE_DB": url.path])
         #expect(pending.pending)
+        var nativeCache = CostUsageStoreAccess.read(
+            cacheRoot: options.cacheRoot, home: CodexHomeCostStoreScope.key(options: options), calendar: calendar)
+        var fork = CostUsageFileUsage(mtimeUnixMs: 0, size: 0, days: [:])
+        fork.forkedFromId = "missing-fixture-parent"
+        fork.forkBaselineDependencyKey = "missing|fixture-parent"
+        fork.codexScanComplete = true
+        nativeCache.files[roots[0].appendingPathComponent("fixture-orphan.jsonl").path] = fork
+        nativeCache.codexPreviousReport = try #require(CostUsageCodexPreviousReport(
+            report: CostUsageDailyReport(data: [], summary: nil),
+            cache: nativeCache,
+            reportSinceKey: "2026-03-06",
+            reportUntilKey: "2026-03-06",
+            calendar: calendar))
+        nativeCache.codexScanCatchUpPending = true
+        let nativeStore = CostUsageStore(cacheRoot: options.cacheRoot)
+        #expect(try !nativeStore.syncSaveCodexCache(
+            nativeCache,
+            calendar: calendar,
+            requestedScanWindow: (
+                sinceKey: #require(nativeCache.scanSinceKey),
+                untilKey: #require(nativeCache.scanUntilKey))).catchUpRequired)
+        let partialSource = try #require(await CostUsageFetcher.loadCachedCodexTokenSnapshotResult(
+            now: Date(timeIntervalSince1970: Double(timestamp) / 1000),
+            historyDays: 1,
+            includePiSessions: false,
+            scannerOptions: options,
+            environment: ["OPENCODE_DB": url.path]))
+        #expect(partialSource.snapshot.historyScanIsPartial)
+        #expect(!partialSource.snapshot.hasSettledMissingParentGap)
         var advanced = try await fetcher.advanceCodexScanCatchUp(
             now: Date(timeIntervalSince1970: Double(timestamp) / 1000),
             historyDays: 1,

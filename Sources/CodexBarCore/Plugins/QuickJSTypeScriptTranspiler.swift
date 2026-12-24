@@ -1,7 +1,7 @@
 import CQuickJS
 import Foundation
 
-enum QuickJSTypeScriptTranspiler {
+extension QuickJSProviderPluginEngine {
     /// A Thread subclass with an overridden main() instead of Thread(block:): the block closure
     /// picks up @MainActor inference under some SDKs (Xcode 26.3), and the embedded executor
     /// check then traps off-main when the OS runtime enforces isolation dynamically.
@@ -19,14 +19,14 @@ enum QuickJSTypeScriptTranspiler {
 
         override func main() {
             self.box.finish(Result {
-                try QuickJSTypeScriptTranspiler.transpileOnCurrentThread(
+                try QuickJSProviderPluginEngine.transpileOnCurrentThread(
                     source: self.source,
                     sucraseSource: self.sucraseSource)
             })
         }
     }
 
-    static func transpile(source: String, sucraseSource: String) throws -> String {
+    static func transpileTypeScript(source: String, sucraseSource: String) throws -> String {
         let box = QuickJSBlockingResult<String>()
         let thread = TranspileThread(box: box, source: source, sucraseSource: sucraseSource)
         // Dispatch/Swift cooperative workers can have less native stack than QuickJS's 2 MiB limit.
@@ -72,30 +72,24 @@ enum QuickJSTypeScriptTranspiler {
             cqjs_watchdog_destroy(watchdog)
         }
 
-        func exceptionMessage() -> String {
-            let exception = JS_GetException(context)
-            defer { cqjs_free_value(context, exception) }
+        func string(_ value: JSValue) -> String? {
             var length = 0
-            guard let pointer = JS_ToCStringLen2(context, &length, exception, false) else { return "unknown error" }
+            guard let pointer = JS_ToCStringLen2(context, &length, value, false) else { return nil }
             defer { JS_FreeCString(context, pointer) }
             let bytes = UnsafeRawPointer(pointer).assumingMemoryBound(to: UInt8.self)
-            return String(bytes: UnsafeBufferPointer(start: bytes, count: length), encoding: .utf8) ?? "unknown error"
+            return String(bytes: UnsafeBufferPointer(start: bytes, count: length), encoding: .utf8)
         }
 
         func evaluate(_ script: String, filename: String) throws -> JSValue {
             JS_UpdateStackTop(runtime)
-            let value = script.utf8CString.withUnsafeBufferPointer { scriptBuffer in
-                filename.withCString { filenamePointer in
-                    JS_Eval(
-                        context,
-                        scriptBuffer.baseAddress,
-                        scriptBuffer.count - 1,
-                        filenamePointer,
-                        JS_EVAL_TYPE_GLOBAL)
-                }
+            let value = script.withCString { buffer in
+                JS_Eval(context, buffer, script.utf8.count, filename, JS_EVAL_TYPE_GLOBAL)
             }
             guard !cqjs_is_exception(value) else {
-                throw ProviderPluginError.load("TypeScript transpilation failed: \(exceptionMessage())")
+                let exception = JS_GetException(context)
+                defer { cqjs_free_value(context, exception) }
+                throw ProviderPluginError
+                    .load("TypeScript transpilation failed: \(string(exception) ?? "unknown error")")
             }
             return value
         }
@@ -104,23 +98,15 @@ enum QuickJSTypeScriptTranspiler {
         cqjs_free_value(context, sucrase)
         let global = JS_GetGlobalObject(context)
         defer { cqjs_free_value(context, global) }
-        let sourceValue = source.utf8CString.withUnsafeBufferPointer { buffer in
-            JS_NewStringLen(context, buffer.baseAddress, buffer.count - 1)
-        }
+        let sourceValue = source.withCString { JS_NewStringLen(context, $0, source.utf8.count) }
         _ = JS_SetPropertyStr(context, global, "__codexbarTypeScriptSource", sourceValue)
         let result = try evaluate(
             "sucrase.transform(__codexbarTypeScriptSource, {transforms:['typescript']}).code",
             filename: "<sucrase-transform>")
         defer { cqjs_free_value(context, result) }
-        var length = 0
-        guard let pointer = JS_ToCStringLen2(context, &length, result, false) else {
+        guard let output = string(result), !output.isEmpty else {
             throw ProviderPluginError.load("TypeScript transpilation returned no output")
         }
-        defer { JS_FreeCString(context, pointer) }
-        let bytes = UnsafeRawPointer(pointer).assumingMemoryBound(to: UInt8.self)
-        guard let output = String(bytes: UnsafeBufferPointer(start: bytes, count: length), encoding: .utf8),
-              !output.isEmpty
-        else { throw ProviderPluginError.load("TypeScript transpilation returned no output") }
         return output
     }
 }

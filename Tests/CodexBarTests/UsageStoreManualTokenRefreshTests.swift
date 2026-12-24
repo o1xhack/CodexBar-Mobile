@@ -90,6 +90,23 @@ private actor TokenRefreshRecorder {
 @Suite(.serialized)
 struct UsageStoreManualTokenRefreshTests {
     @Test
+    func `a fresh token cache does not restart the idle relief timer`() async throws {
+        let store = Self.makeStore()
+        store.settings.refreshFrequency = .oneMinute
+        store._test_tokenUsageRefreshOverride = { _, _ in }
+        defer { store.memoryPressureReliefTask?.cancel() }
+
+        await store.refreshTokenUsageNow(force: false)
+        let first = try #require(store.memoryPressureReliefTask)
+        store.installCachedTokenSnapshot(nil, for: .codex)
+        await store.refreshTokenUsageNow(force: false)
+        #expect(store.memoryPressureReliefTask == first)
+
+        await store.refreshTokenUsageNow(force: true)
+        #expect(store.memoryPressureReliefTask != first)
+    }
+
+    @Test
     func `manual refresh waits for token-cost refresh before completing`() async {
         let store = Self.makeStore()
         let gate = TokenRefreshGate()
@@ -213,7 +230,7 @@ struct UsageStoreManualTokenRefreshTests {
 
         // Do not yield between installing the scheduled slot and starting the scoped refresh. This
         // exercises the window before the scheduled task receives its first MainActor turn.
-        store.scheduleTokenRefreshForTesting()
+        store.scheduleTokenRefresh()
         await store.refreshTokenUsageNow(for: .claude, force: true)
 
         let recordedBothRefreshes = await recorder.waitForCallCount(2)
@@ -275,7 +292,7 @@ struct UsageStoreManualTokenRefreshTests {
             }
         }
 
-        store.scheduleTokenRefreshForTesting()
+        store.scheduleTokenRefresh()
         await gate.waitForStart()
 
         // Re-entry while the scheduled sequence is blocked must not preempt it, and the two
@@ -375,7 +392,7 @@ struct UsageStoreManualTokenRefreshTests {
         #expect(didRecord)
         await store.tokenRefreshSequenceTask?.value
 
-        store.scheduleTokenRefreshForTesting()
+        store.scheduleTokenRefresh()
         await gate.waitForStart()
 
         // The scheduled sequence is in flight, but the floor drops the request before it can queue.

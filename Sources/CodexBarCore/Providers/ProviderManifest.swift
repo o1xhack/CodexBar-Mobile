@@ -121,5 +121,8 @@ public enum ProviderManifest {
         GoogleDeveloperProviderDescriptor.descriptor,
         TrustedRouterProviderDescriptor.descriptor,
         MorseProviderDescriptor.descriptor,
+        MeshyProviderDescriptor.descriptor,
+        HiggsfieldProviderDescriptor.descriptor,
+        GoogleAIUltraProviderDescriptor.descriptor,
     ]
 }

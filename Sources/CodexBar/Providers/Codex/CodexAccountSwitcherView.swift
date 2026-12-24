@@ -3,9 +3,6 @@ import CodexBarCore
 
 final class CodexAccountSwitcherView: NSView {
     private let accounts: [CodexVisibleAccount]
-    private let hidePersonalInfo: Bool
-    private let switcherLabels: [String: String]
-    private let accountOrdinals: [String: Int]
     private let onSelect: (CodexVisibleAccount) -> Void
     private var selectedAccountID: String
     private var pressedAccountID: String?
@@ -29,15 +26,11 @@ final class CodexAccountSwitcherView: NSView {
         onSelect: @escaping (CodexVisibleAccount) -> Void)
     {
         self.accounts = accounts
-        self.hidePersonalInfo = hidePersonalInfo
-        self.accountOrdinals = CodexAccountSwitcherLabeling.ordinals(for: accounts)
-        self.switcherLabels = CodexAccountSwitcherLabeling.labels(
-            for: accounts, hidePersonalInfo: hidePersonalInfo)
         self.onSelect = onSelect
         self.selectedAccountID = selectedAccountID ?? accounts.first?.id ?? ""
         var columns = max(1, accounts.count > 3 ? Int(ceil(Double(accounts.count) / 2)) : accounts.count)
         let font = self.buttonFont
-        let discriminatorWidth = accounts.compactMap(\.displayDiscriminator).map {
+        let discriminatorWidth = accounts.lazy.compactMap(\.displayDiscriminator).map {
             ceil(($0 as NSString).size(withAttributes: [.font: font]).width)
         }.max()
         if let discriminatorWidth {
@@ -51,7 +44,7 @@ final class CodexAccountSwitcherView: NSView {
         self.preferredSize = NSSize(width: width, height: height)
         super.init(frame: NSRect(x: 0, y: 0, width: width, height: height))
         self.wantsLayer = true
-        self.buildButtons(columns: columns)
+        self.buildButtons(columns: columns, hidePersonalInfo: hidePersonalInfo)
         self.updateButtonStyles()
     }
 
@@ -68,18 +61,18 @@ final class CodexAccountSwitcherView: NSView {
         self.preferredSize
     }
 
-    private func buildButtons(columns: Int) {
-        let rows: [[CodexVisibleAccount]] = self.accounts.isEmpty ? [[]] : stride(
-            from: 0, to: self.accounts.count, by: columns).map { start in
-            Array(self.accounts[start..<min(start + columns, self.accounts.count)])
-        }
+    private func buildButtons(columns: Int, hidePersonalInfo: Bool) {
+        let ordinals = hidePersonalInfo ? CodexAccountSwitcherLabeling.ordinals(for: self.accounts) : [:]
+        let labels = CodexAccountSwitcherLabeling.labels(
+            for: self.accounts, ordinals: ordinals, hidePersonalInfo: hidePersonalInfo)
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .width
         stack.spacing = self.rowSpacing
         stack.translatesAutoresizingMaskIntoConstraints = false
 
-        for rowAccounts in rows {
+        for start in stride(from: 0, to: max(1, self.accounts.count), by: columns) {
+            let rowAccounts = self.accounts[start..<min(start + columns, self.accounts.count)]
             let row = NSStackView()
             row.orientation = .horizontal
             row.alignment = .centerY
@@ -89,13 +82,16 @@ final class CodexAccountSwitcherView: NSView {
 
             let buttonWidth = self.buttonWidth(for: rowAccounts.count)
             for account in rowAccounts {
-                let title = self.compactButtonTitle(for: account, buttonWidth: buttonWidth)
+                let ordinal = hidePersonalInfo ? (ordinals[account.id] ?? 1) : nil
+                let label = labels[account.id] ?? CodexAccountSwitcherLabeling.accountLabel(ordinal: ordinal)
+                let title = self.compactButtonTitle(
+                    for: account, buttonWidth: buttonWidth, label: label, privateOrdinal: ordinal)
                 let button = PaddedToggleButton(
                     title: title,
                     target: self,
                     action: #selector(self.handleSelect))
                 button.identifier = NSUserInterfaceItemIdentifier(account.id)
-                button.toolTip = self.resolvedLabel(for: account)
+                button.toolTip = label
                 button.isBordered = false
                 button.setButtonType(.toggle)
                 button.controlSize = .small
@@ -122,11 +118,6 @@ final class CodexAccountSwitcherView: NSView {
         ])
     }
 
-    private func resolvedLabel(for account: CodexVisibleAccount) -> String {
-        self.switcherLabels[account.id] ?? CodexAccountSwitcherLabeling
-            .accountLabel(ordinal: self.accountOrdinals[account.id])
-    }
-
     private func buttonWidth(for count: Int) -> CGFloat {
         let contentWidth = self.bounds.width - (self.buttonSideInset * 2)
         let spacing = self.rowSpacing * CGFloat(max(0, count - 1))
@@ -134,32 +125,31 @@ final class CodexAccountSwitcherView: NSView {
         return max(44, floor((contentWidth - spacing) / CGFloat(count)))
     }
 
-    private func compactButtonTitle(for account: CodexVisibleAccount, buttonWidth: CGFloat) -> String {
+    private func compactButtonTitle(
+        for account: CodexVisibleAccount, buttonWidth: CGFloat, label: String, privateOrdinal: Int?) -> String
+    {
         let availableTextWidth = max(24, buttonWidth - self.buttonHorizontalPadding)
-        if self.hidePersonalInfo {
-            let label = self.resolvedLabel(for: account)
+        if let ordinal = privateOrdinal {
             if self.textWidth(label) <= availableTextWidth { return label }
-            let ordinal = self.accountOrdinals[account.id] ?? 1
             let short = CodexAccountSwitcherLabeling.accountLabel(ordinal: ordinal)
             return self.textWidth(short) <= availableTextWidth ? short : String(ordinal)
         }
-        if self.textWidth(account.menuDisplayName) <= availableTextWidth {
-            return account.menuDisplayName
-        }
+        let displayName = account.menuDisplayName
+        if self.textWidth(displayName) <= availableTextWidth { return displayName }
 
         if account.customName != nil {
-            return self.truncateMiddle(account.menuDisplayName, toFit: availableTextWidth)
+            return self.truncate(displayName, toFit: availableTextWidth, middle: true)
         }
 
         if let discriminator = account.displayDiscriminator {
             let suffix = "|\(discriminator)"
             let emailWidth = max(0, availableTextWidth - self.textWidth(suffix))
             guard emailWidth > self.textWidth("…") else { return discriminator }
-            return "\(self.truncateMiddle(account.email, toFit: emailWidth))\(suffix)"
+            return "\(self.truncate(account.email, toFit: emailWidth, middle: true))\(suffix)"
         }
 
         guard let workspace = account.menuWorkspaceLabel else {
-            return self.truncateMiddle(account.email, toFit: availableTextWidth)
+            return self.truncate(account.email, toFit: availableTextWidth, middle: true)
         }
 
         let separator = "|"
@@ -170,62 +160,26 @@ final class CodexAccountSwitcherView: NSView {
         var emailWidth = max(minimumEmailWidth, contentWidth * 0.58)
         var workspaceWidth = max(minimumWorkspaceWidth, contentWidth - emailWidth)
 
-        func makeTitle() -> String {
-            let email = self.truncateMiddle(account.email, toFit: emailWidth)
-            let workspace = self.truncateTail(workspace, toFit: workspaceWidth)
-            return "\(email)\(separator)\(workspace)"
-        }
+        var title = ""
+        for attempt in 0...16 {
+            let emailText = self.truncate(account.email, toFit: emailWidth, middle: true)
+            let workspaceText = self.truncate(workspace, toFit: workspaceWidth, middle: false)
+            title = "\(emailText)\(separator)\(workspaceText)"
+            guard self.textWidth(title) > availableTextWidth, attempt < 16 else { break }
 
-        var title = makeTitle()
-        var attempts = 0
-        while self.textWidth(title) > availableTextWidth, attempts < 16 {
-            let emailText = self.truncateMiddle(account.email, toFit: emailWidth)
-            let workspaceText = self.truncateTail(workspace, toFit: workspaceWidth)
-            let emailRenderedWidth = self.textWidth(emailText)
-            let workspaceRenderedWidth = self.textWidth(workspaceText)
-
-            if emailRenderedWidth >= workspaceRenderedWidth, emailWidth > minimumEmailWidth {
+            if self.textWidth(emailText) >= self.textWidth(workspaceText), emailWidth > minimumEmailWidth {
                 emailWidth = max(minimumEmailWidth, emailWidth - 6)
             } else if workspaceWidth > minimumWorkspaceWidth {
                 workspaceWidth = max(minimumWorkspaceWidth, workspaceWidth - 6)
             } else {
                 break
             }
-
-            title = makeTitle()
-            attempts += 1
         }
 
         return title
     }
 
-    private func truncateTail(_ text: String, toFit width: CGFloat) -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return text }
-        if self.textWidth(trimmed) <= width {
-            return trimmed
-        }
-
-        let ellipsis = "…"
-        let ellipsisWidth = self.textWidth(ellipsis)
-        guard ellipsisWidth < width else { return ellipsis }
-
-        var candidate = ""
-        for character in trimmed {
-            let next = candidate + String(character)
-            if self.textWidth(next + ellipsis) > width {
-                break
-            }
-            candidate = next
-        }
-
-        if candidate.isEmpty {
-            return ellipsis
-        }
-        return candidate + ellipsis
-    }
-
-    private func truncateMiddle(_ text: String, toFit width: CGFloat) -> String {
+    private func truncate(_ text: String, toFit width: CGFloat, middle: Bool) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return text }
         if self.textWidth(trimmed) <= width {
@@ -238,34 +192,21 @@ final class CodexAccountSwitcherView: NSView {
 
         var prefix = ""
         var suffix = ""
-        var prefixIndex = trimmed.startIndex
-        var suffixIndex = trimmed.endIndex
+        var remaining = trimmed[...]
         var best = ellipsis
-        var takeSuffixNext = true
+        var takeSuffixNext = middle
 
-        while prefixIndex < suffixIndex {
-            let nextPrefix: String
-            let nextSuffix: String
+        while !remaining.isEmpty {
             if takeSuffixNext {
-                let previousIndex = trimmed.index(before: suffixIndex)
-                nextPrefix = prefix
-                nextSuffix = String(trimmed[previousIndex]) + suffix
-                suffixIndex = previousIndex
+                suffix = String(remaining.removeLast()) + suffix
             } else {
-                nextPrefix = prefix + String(trimmed[prefixIndex])
-                nextSuffix = suffix
-                prefixIndex = trimmed.index(after: prefixIndex)
+                prefix.append(remaining.removeFirst())
             }
 
-            let candidate = nextPrefix + ellipsis + nextSuffix
-            if self.textWidth(candidate) > width {
-                break
-            }
-
-            prefix = nextPrefix
-            suffix = nextSuffix
+            let candidate = prefix + ellipsis + suffix
+            if self.textWidth(candidate) > width { break }
             best = candidate
-            takeSuffixNext.toggle()
+            if middle { takeSuffixNext.toggle() }
         }
 
         return best
@@ -347,52 +288,41 @@ final class CodexAccountSwitcherView: NSView {
         self.applySelection(account)
     }
 
-    func _test_simulateRuntimeClick(id: String) -> Bool {
-        guard let button = self.buttons.first(where: { $0.identifier?.rawValue == id }) else { return false }
+    private func buttonCenter(id: String) -> NSPoint? {
+        guard let button = self.buttons.first(where: { $0.identifier?.rawValue == id }) else { return nil }
         self.updateConstraintsForSubtreeIfNeeded()
         self.layoutSubtreeIfNeeded()
-        let point = self.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button)
-        guard let mouseDownEvent = NSEvent.mouseEvent(
-            with: .leftMouseDown,
-            location: point,
-            modifierFlags: [],
-            timestamp: 0,
-            windowNumber: 0,
-            context: nil,
-            eventNumber: 1,
-            clickCount: 1,
-            pressure: 1),
-            let mouseUpEvent = NSEvent.mouseEvent(
-                with: .leftMouseUp,
+        return self.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button)
+    }
+
+    func _test_simulateRuntimeClick(id: String) -> Bool {
+        guard let point = self.buttonCenter(id: id) else { return false }
+        func event(_ type: NSEvent.EventType, number: Int, pressure: Float) -> NSEvent? {
+            NSEvent.mouseEvent(
+                with: type,
                 location: point,
                 modifierFlags: [],
                 timestamp: 0,
                 windowNumber: 0,
                 context: nil,
-                eventNumber: 2,
+                eventNumber: number,
                 clickCount: 1,
-                pressure: 0)
-        else {
-            return false
+                pressure: pressure)
         }
+        guard let mouseDownEvent = event(.leftMouseDown, number: 1, pressure: 1),
+              let mouseUpEvent = event(.leftMouseUp, number: 2, pressure: 0) else { return false }
         self.mouseDown(with: mouseDownEvent)
         self.mouseUp(with: mouseUpEvent)
         return self.selectedAccountID == id
     }
 
     func _test_hitTestSwallowsChildButton(id: String) -> Bool {
-        guard let button = self.buttons.first(where: { $0.identifier?.rawValue == id }) else { return false }
-        self.updateConstraintsForSubtreeIfNeeded()
-        self.layoutSubtreeIfNeeded()
-        let point = self.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button)
+        guard let point = self.buttonCenter(id: id) else { return false }
         return self.hitTest(point) === self
     }
 
     func _test_toolTipAfterHitTest(id: String) -> String? {
-        guard let button = self.buttons.first(where: { $0.identifier?.rawValue == id }) else { return nil }
-        self.updateConstraintsForSubtreeIfNeeded()
-        self.layoutSubtreeIfNeeded()
-        let point = self.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button)
+        guard let point = self.buttonCenter(id: id) else { return nil }
         _ = self.hitTest(point)
         return self.toolTip
     }

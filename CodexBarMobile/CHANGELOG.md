@@ -1,5 +1,21 @@
 # Changelog — CodexBar Mobile (iOS)
 
+## 3.8.0 (267) — Unreleased
+
+### Added
+- Show Meshy and Higgsfield credit balances and the Google AI Ultra monthly allowance. Register Google AI Ultra quota notifications.
+- Show Claude Duet credit with a local reset or expiry date, and drop the balance once that date passes.
+- Show credits used this month on Codex accounts without a cap. Requires Mac 0.88.1.1 or later.
+- Localize Vercel Token Pass and Ollama activity by model.
+
+### Changed
+- Show "Weekly limit reached" instead of "Usage unavailable" when an Antigravity weekly limit blocks the 5-hour allowance. Requires Mac 0.88.1.1 or later.
+- Include estimated Grok CLI and Muse Code costs from the paired Mac.
+
+### Fixed
+- Keep services visible while CodexBar starts on the Mac. Requires Mac 0.88.1.1 or later.
+- Load Muse (muse.ai) weekly usage again after the site changed (#251). Requires Mac 0.88.1.1 or later.
+
 ## 3.7.1 (266) — Unreleased
 
 ### Fixed

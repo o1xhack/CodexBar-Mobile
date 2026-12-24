@@ -161,6 +161,11 @@
 "Gateway region" = "ภูมิภาคเกตเวย์";
 "Gemini CLI not found" = "ไม่พบ Gemini CLI";
 "General" = "ทั่วไป";
+
+"Network proxy" = "พร็อกซีเครือข่าย";
+"Proxy (optional)" = "พร็อกซี (ไม่บังคับ)";
+"Leave empty to use the system proxy. Restart CodexBar to apply changes." = "เว้นว่างไว้เพื่อใช้พร็อกซีของระบบ เริ่ม CodexBar ใหม่เพื่อใช้การเปลี่ยนแปลง";
+"HTTP, HTTPS or SOCKS5 host:port. No proxy authentication. Remote requests fail if the proxy is unavailable. Localhost, loopback, link-local and .local destinations connect directly." = "HTTP, HTTPS หรือ SOCKS5 ในรูปแบบ host:port ไม่รองรับการยืนยันตัวตนพร็อกซี คำขอระยะไกลจะล้มเหลวหากพร็อกซีไม่พร้อมใช้งาน ปลายทาง localhost, loopback, link-local และ .local จะเชื่อมต่อโดยตรง";
 "GitHub" = "GitHub";
 "GitHub Copilot Login" = "เข้าสู่ระบบ GitHub Copilot";
 "GitHub Login" = "เข้าสู่ระบบ GitHub";
@@ -278,6 +283,9 @@
 "Updates unavailable in this build." = "การอัปเดตไม่พร้อมใช้งานในรุ่นนี้";
 "Usage" = "การใช้";
 "Usage breakdown" = "รายละเอียดการใช้งาน";
+"Muse CLI" = "Muse CLI";
+"OAuth" = "OAuth";
+"To request direct access, choose OAuth and click Refresh." = "หากต้องการขอสิทธิ์เข้าถึงโดยตรง ให้เลือก OAuth แล้วคลิกรีเฟรช";
 "Usage source" = "แหล่งที่มาของการใช้งาน";
 "Use Account" = "ใช้บัญชี";
 "Use international or China mainland console gateways for quota fetches." = "ใช้เกตเวย์คอนโซลระหว่างประเทศหรือจีนแผ่นดินใหญ่สําหรับการดึงข้อมูลโควต้า";
@@ -362,6 +370,7 @@
 "cost_comparison_periods_title" = "แสดงช่วงเปรียบเทียบที่สั้นกว่า";
 "cost_comparison_periods_subtitle" = "เพิ่มยอดรวม 7, 30 และ 90 วันเมื่ออยู่ภายในกรอบเวลาประวัติที่เลือก โดยใช้การสแกนในเครื่องเดียวกัน";
 "cost_auto_refresh_info" = "รีเฟรชอัตโนมัติ: ช่วงเวลาส่วนกลาง (ขั้นต่ำ 5 นาที) · หมดเวลา: 10 นาที";
+"claude_cli_refresh_caption" = "การรีเฟรชเบื้องหลังอาจใช้ข้อมูล CLI เดิมนานถึง 15 นาที แม้จะตั้งช่วงเวลาไว้สั้นกว่านั้น คลิกรีเฟรชเพื่อตรวจสอบทันที";
 "refresh_interval_title" = "ช่วงเวลาการรีเฟรช";
 "manual_refresh_hint" = "การรีเฟรชอัตโนมัติปิดอยู่ ใช้คําสั่งรีเฟรชของเมนู";
 "refresh_on_open_title" = "รีเฟรชเมื่อเปิดเมนู";
@@ -617,9 +626,11 @@
 "openai_cookies_caption" = "การนําเข้าคุกกี้ + บันทึกการขูด WebKit จากความพยายามใช้คุกกี้ OpenAI ครั้งล่าสุด";
 "no_log_yet" = "ยังไม่มีบันทึก อัปเดตคุกกี้ OpenAI ในผู้ให้บริการ→ Codex เพื่อเรียกใช้การนําเข้า";
 "section_caches" = "แคช";
-"caches_caption" = "ล้างผลการสแกนค่าใช้จ่ายที่แคชไว้หรือแคชคุกกี้ของเบราว์เซอร์";
+"caches_caption" = "ล้างประวัติค่าใช้จ่ายในเครื่องหรือคุกกี้เบราว์เซอร์ที่แคชไว้";
 "clear_cookie_cache" = "ล้างแคชคุกกี้";
-"clear_cost_cache" = "ล้างแคชต้นทุน";
+"clear_cost_cache" = "ล้างประวัติค่าใช้จ่าย";
+"clear_cost_cache_confirmation" = "ล้างประวัติค่าใช้จ่ายของทุกบัญชีหรือไม่";
+"clear_cost_cache_warning" = "ไม่สามารถกู้คืนข้อมูลค่าใช้จ่ายของเซสชัน Codex ที่บีบอัดไว้ได้";
 "section_notifications" = "การแจ้งเตือน";
 "notifications_caption" = "ทริกเกอร์การแจ้งเตือนการทดสอบสําหรับกรอบเวลาเซสชัน 5 ชั่วโมง (หมด /restored)";
 "post_depleted" = "โพสต์หมด";
@@ -715,7 +726,7 @@
 "Image Generation" = "การสร้างภาพ";
 "No local data found" = "ไม่พบข้อมูลในเครื่อง";
 "Credits unavailable; keep Codex running to refresh." = "ไม่มีเครดิต Codex ทํางานต่อไปเพื่อรีเฟรช";
-"No available fetch strategy for minimax." = "ไม่มีกลยุทธ์การดึงข้อมูลสําหรับ minimax";
+"Check the usage source and sign-in details for %@." = "ตรวจสอบแหล่งข้อมูลการใช้งานและรายละเอียดการลงชื่อเข้าใช้ของ %@";
 "No OpenCode session cookies found in browsers." = "ไม่พบคุกกี้เซสชัน OpenCode ในเบราว์เซอร์";
 "Today" = "วันนี้";
 "Today tokens" = "โทเค็นวันนี้";
@@ -940,6 +951,9 @@
 "Access key ID" = "รหัสคีย์การเข้าถึง";
 "Add Account" = "เพิ่มบัญชี";
 "Adding Account…" = "การเพิ่มบัญชี...";
+"Weekly limit reached" = "ถึงขีดจำกัดรายสัปดาห์แล้ว";
+"antigravity_cli_install" = "ติดตั้งหรืออัปเดต Antigravity CLI เป็น agy v1.5.22 หรือใหม่กว่า";
+"antigravity_cli_run_command" = "เรียกใช้ %@ ในเทอร์มินัล แล้วรีเฟรช CodexBar";
 "Antigravity login failed" = "การเข้าสู่ระบบ Antigravity ล้มเหลว";
 "Antigravity login timed out" = "Antigravity เข้าสู่ระบบหมดเวลา";
 "Auth source" = "แหล่งที่มาของการตรวจสอบสิทธิ์";
@@ -2072,6 +2086,7 @@
 "Current" = "ปัจจุบัน";
 "Refill" = "เติมเงิน";
 "Monthly credits" = "เครดิต รายเดือน";
+"No cap" = "ไม่มีขีดจำกัด";
 "Nous Portal cost summary is not available." = "ไม่มีสรุปต้นทุนพอร์ทัล Nous";
 "Rolling" = "กลิ้ง";
 "Voices" = "เสียง";
@@ -2119,6 +2134,7 @@
 "Five-hour quota" = "โควต้า ห้าชั่วโมง";
 "Weekly tokens" = "โทเค็น รายสัปดาห์";
 "Synthetic cost summary is not supported." = "ไม่รองรับการสรุปต้นทุน Synthetic";
+"Unlimited" = "ไม่จำกัด";
 "Add-on credits" = "อุปกรณ์เสริม เครดิต";
 "Store multiple Replicate Cookie headers." = "เก็บส่วนหัว Replicate Cookie หลายรายการ";
 "Fuel Pack" = "ชุดเชื้อเพลิง";
@@ -2243,7 +2259,7 @@
 
 "Add folder…" = "เพิ่มโฟลเดอร์…";
 "Additional Gemini profile homes" = "ไดเรกทอรีหลักเพิ่มเติมของโปรไฟล์ Gemini";
-"Optional. Select each profile's .gemini folder to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "ไม่บังคับ เลือกโฟลเดอร์ .gemini ของแต่ละโปรไฟล์เพื่อรวมประวัติการใช้โทเค็นและค่าใช้จ่ายในเครื่อง โดยจะรวมไดเรกทอรีหลักเริ่มต้นไว้เสมอ การตั้งค่านี้ไม่เปลี่ยนการลงชื่อเข้าใช้หรือโควตา";
+"Optional. Select each profile's Gemini folder (usually .gemini; for T3 Code, the profile folder containing antigravity-acp) to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "ไม่บังคับ เลือกโฟลเดอร์ Gemini ของแต่ละโปรไฟล์ (ปกติคือ .gemini ส่วน T3 Code คือโฟลเดอร์โปรไฟล์ที่มี antigravity-acp) เพื่อรวมประวัติการใช้โทเค็นและค่าใช้จ่ายในเครื่อง โดยจะรวมไดเรกทอรีหลักเริ่มต้นไว้เสมอ การตั้งค่านี้ไม่เปลี่ยนการลงชื่อเข้าใช้หรือโควตา";
 
 /* Selected browser profile */
 "Browser profile" = "โปรไฟล์เบราว์เซอร์";
@@ -2667,6 +2683,11 @@
 "Tripo is rate limiting requests. Try again later." = "Tripo กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
 "Tripo request failed. Try refreshing later." = "คำขอ Tripo ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
 "Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
+"Meshy" = "Meshy";
+"Show Meshy usage" = "แสดงการใช้งาน Meshy";
+"Meshy is rate limiting requests. Try again later." = "Meshy กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
+"Meshy request failed. Try refreshing later." = "คำขอ Meshy ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
+"Meshy returned an unrecognized response. Update CodexBar and try again." = "Meshy ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
 
 /* Provider setup guidance. */
 "Authorize GitHub's device code to save a Copilot token account." = "อนุญาตรหัสอุปกรณ์ของ GitHub เพื่อบันทึกบัญชีโทเค็น Copilot";
@@ -2712,6 +2733,7 @@
 "TrustedRouter request failed. Try refreshing later." = "คำขอ TrustedRouter ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
 "TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
 "MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
+"International" = "ต่างประเทศ";
 "China mainland" = "จีนแผ่นดินใหญ่";
 "Singapore" = "สิงคโปร์";
 "MiMo is rate limiting requests. Try again later." = "MiMo กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
@@ -2745,6 +2767,16 @@
 "Morse is rate limiting requests. Try again later." = "Morse กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
 "Morse request failed. Try refreshing later." = "คำขอ Morse ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
 "Morse returned an unrecognized response. Update CodexBar and try again." = "Morse ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
+"Higgsfield" = "Higgsfield";
+"Show Higgsfield usage" = "แสดงการใช้งาน Higgsfield";
+"Run higgsfield auth login and select a workspace with higgsfield workspace set <id>." = "เรียกใช้ higgsfield auth login แล้วเลือกพื้นที่ทำงานด้วย higgsfield workspace set <id>";
+"Higgsfield is rate limiting requests. Try again later." = "Higgsfield กำลังจำกัดความถี่ของคำขอ ลองอีกครั้งในภายหลัง";
+"Higgsfield request failed. Try refreshing later." = "คำขอ Higgsfield ล้มเหลว ลองรีเฟรชอีกครั้งในภายหลัง";
+"Higgsfield returned an unrecognized response. Update CodexBar and try again." = "Higgsfield ส่งการตอบกลับที่ไม่รู้จัก โปรดอัปเดต CodexBar แล้วลองอีกครั้ง";
+"Google AI Ultra" = "Google AI Ultra";
+"Show Google AI Ultra usage" = "แสดงการใช้งาน Google AI Ultra";
+"Monthly allowance" = "โควตารายเดือน";
+"Google AI Ultra cost summary is not available." = "สรุปค่าใช้จ่ายของ Google AI Ultra ไม่พร้อมใช้งาน";
 "cache_savings_title" = "ยอดประหยัดจากแคชตามราคาปลีก API";
 "cache_savings_help" = "ค่าประมาณเมื่อคิดพรอมต์เดิมเป็นอินพุตปกติตามราคาปลีก API แยกจากค่าสมัครสมาชิก หากไม่ทราบระยะเวลาการเขียนแคช จะใช้อัตราหนึ่งชั่วโมง โดยไม่รวมคำขอที่ไม่มีราคาหรือไม่ได้คิดราคาตาม API";
 "cache_savings_ratio" = "ยอดประหยัด / ค่า API ของคำขอชุดเดียวกัน: %@ เท่า";
@@ -2759,6 +2791,8 @@
 "Weekly reset" = "รีเซ็ตรายสัปดาห์";
 "G W" = "G สัปดาห์";
 "C/G W" = "C/G สัปดาห์";
+"G 5h" = "G 5ชม.";
+"C/G 5h" = "C/G 5ชม.";
 "Gemini weekly" = "Gemini รายสัปดาห์";
 "Claude/GPT weekly" = "Claude/GPT รายสัปดาห์";
 "Gemini 5-hour" = "Gemini 5 ชั่วโมง";

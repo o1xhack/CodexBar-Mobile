@@ -17,6 +17,7 @@ This directory contains research documents for features being considered for Cod
 
 | # | Feature | Status | Blocker | File | Date |
 |---|---------|--------|---------|------|------|
+| 098 | v0.88.0–v0.88.1 上游同步 + iOS 3.8.0 (267) | `in-progress` | 待审查、合并与发布授权 | [098-v088-upstream-sync/01-scope-and-plan.md](098-v088-upstream-sync/01-scope-and-plan.md) | 2026-12-23 |
 | 097 | 订阅利用率：同步完整历史，按真实重置周期显示 | `in-progress` | 待 PR 审查、合并与发布授权；老历史需 Mac 0.87.0.2 | [097-utilization-history-sync/00-overview.md](097-utilization-history-sync/00-overview.md) | 2026-12-21 |
 | 095 | Memory Trail：Mac 可选生产力用量发布端 | `in-progress` | 专用容器、签名与端到端读取须独立验收 | [095-memory-trail-publisher.md](095-memory-trail-publisher.md) | 2026-12-01 |
 | 092 | v0.83 上游同步候选 | `done` | Mac draft/iOS Archive已备；PR/合并/发布以关联PR为准 | [092-v083-upstream-sync/00-overview.md](092-v083-upstream-sync/00-overview.md) | 2026-11-06 |

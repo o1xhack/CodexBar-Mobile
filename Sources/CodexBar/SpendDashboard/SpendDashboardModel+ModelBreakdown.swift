@@ -16,16 +16,9 @@ extension SpendDashboardModel {
 
     private struct ModelAccumulator {
         let providerName: String
-        var tokens: Int?
-        var cost: Double?
+        var totals = BreakdownTotals()
         var mix = CostUsageTokenMix()
         var incompleteRequestCount = 0
-        var sawTokens = false
-        var sawCost = false
-        var invalidTokens = false
-        var invalidCost = false
-        var overflowedTokens = false
-        var overflowedCost = false
     }
 
     struct ModelSummary {
@@ -48,9 +41,7 @@ extension SpendDashboardModel {
             let hasCompleteTokenHistory = summary.totalTokens != nil && summary.entries.allSatisfy {
                 Self.hasCompleteModelTokenCoverage($0.entry) || $0.entry.incompleteRequestCount > 0
             }
-            if summary.totalTokens == nil || !summary.entries.allSatisfy({
-                Self.hasCompleteModelTokenCoverage($0.entry)
-            }) {
+            if !hasCompleteTokenHistory || summary.entries.contains(where: { $0.entry.incompleteRequestCount > 0 }) {
                 tokenAttributionCompleteness = .incomplete
             }
             for windowEntry in summary.entries {
@@ -67,10 +58,7 @@ extension SpendDashboardModel {
                     let name = breakdown.modelName.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !name.isEmpty else { continue }
                     let key = ModelKey(provider: input.provider, modelName: name)
-                    var aggregate = aggregates[key] ?? ModelAccumulator(
-                        providerName: input.modelProviderName,
-                        tokens: 0,
-                        cost: 0)
+                    var aggregate = aggregates[key] ?? ModelAccumulator(providerName: input.modelProviderName)
                     aggregate.incompleteRequestCount = CostUsageIncompleteRequests.sum([
                         aggregate.incompleteRequestCount, breakdown.incompleteRequestCount ?? 0,
                     ])
@@ -80,23 +68,10 @@ extension SpendDashboardModel {
                         aggregates[key] = aggregate
                         continue
                     }
-                    if hasCompleteTokenHistory,
-                       let tokens = Self.nonnegative(breakdown.totalTokens)
-                    {
-                        aggregate.sawTokens = true
-                        aggregate.tokens = Self.add(
-                            tokens,
-                            to: aggregate.tokens,
-                            overflowed: &aggregate.overflowedTokens)
-                    } else {
-                        aggregate.invalidTokens = true
-                    }
-                    if let cost = Self.validCost(breakdown.costUSD).map({ $0 * summary.costMultiplier }) {
-                        aggregate.sawCost = true
-                        aggregate.cost = Self.add(cost, to: aggregate.cost, overflowed: &aggregate.overflowedCost)
-                    } else {
-                        aggregate.invalidCost = true
-                    }
+                    aggregate.totals.add(
+                        tokens: hasCompleteTokenHistory ? breakdown.totalTokens : nil,
+                        cost: breakdown.costUSD,
+                        multiplier: summary.costMultiplier)
                     aggregate.mix.merge(CostUsageTokenMix(
                         inputTokens: breakdown.inputTokens,
                         outputTokens: breakdown.outputTokens,
@@ -107,15 +82,10 @@ extension SpendDashboardModel {
                 }
             }
         }
-        if aggregates.values.contains(where: {
-            !$0.sawCost || $0.invalidCost || $0.overflowedCost || $0.cost == nil
-        }) {
+        if aggregates.values.contains(where: { $0.totals.cost == nil }) {
             completeness = .incomplete
         }
-
-        if aggregates.values.contains(where: {
-            !$0.sawTokens || $0.invalidTokens || $0.overflowedTokens || $0.tokens == nil
-        }) {
+        if aggregates.values.contains(where: { $0.totals.tokens == nil }) {
             tokenAttributionCompleteness = .incomplete
         }
 
@@ -125,8 +95,8 @@ extension SpendDashboardModel {
                 provider: key.provider,
                 providerName: value.providerName,
                 modelName: key.modelName,
-                totalTokens: value.sawTokens && !value.invalidTokens && !value.overflowedTokens ? value.tokens : nil,
-                totalCost: value.sawCost && !value.invalidCost && !value.overflowedCost ? value.cost : nil,
+                totalTokens: value.totals.tokens,
+                totalCost: value.totals.cost,
                 tokenMix: value.mix,
                 incompleteRequestCount: value.incompleteRequestCount)
         }
@@ -144,15 +114,9 @@ extension SpendDashboardModel {
         }
         .enumerated()
         .map { rank, row in
-            ModelRow(
-                rank: rank + 1,
-                provider: row.provider,
-                providerName: row.providerName,
-                modelName: row.modelName,
-                totalTokens: row.totalTokens,
-                totalCost: row.totalCost,
-                tokenMix: row.tokenMix,
-                incompleteRequestCount: row.incompleteRequestCount)
+            var ranked = row
+            ranked.rank = rank + 1
+            return ranked
         }
         return ModelSummary(
             rows: rows,
@@ -169,14 +133,10 @@ extension SpendDashboardModel {
         }
     }
 
-    /// Provider-specific by design: only Antigravity prices an entire local history through a
-    /// catalog that may not know some of its recorded routing variants; other list-price providers
-    /// keep their own retention rules so this cannot widen their breakdowns.
-    /// Antigravity can have a valid aggregate estimate while individual model aliases are
-    /// not present in the pricing catalog. Keep those named token rows visible instead of
-    /// dropping the entire provider breakdown.
+    /// Antigravity and Muse can report a priced subtotal alongside named models with token counts only.
     static func canRetainPartialEstimatedModelHistory(_ summary: InputSummary) -> Bool {
-        guard summary.input.provider == .antigravity,
+        // Provider-specific by design: these readers keep named unpriced token rows beside a priced subtotal.
+        guard summary.input.provider == .antigravity || summary.input.provider == .muse,
               summary.input.snapshot.costProvenance == .listPriceEstimate
         else { return false }
         return summary.entries.allSatisfy { windowEntry in
@@ -293,6 +253,27 @@ extension SpendDashboardModel {
         }
     }
 
+    /// A finished native Codex read whose only gap is a fork with a confirmed missing parent.
+    static func hasSettledCodexForkGap(_ input: ProviderInput) -> Bool {
+        input.provider == .codex && input.sourceKind == .native && input.snapshot.hasSettledMissingParentGap
+    }
+
+    /// A settled missing parent can contribute a coverage marker without any measured usage.
+    static func isUnmeteredCodexForkDay(_ entry: CostUsageDailyReport.Entry, input: ProviderInput) -> Bool {
+        guard input.provider == .codex, input.sourceKind == .native, input.snapshot.historyScanIsPartial,
+              (entry.unmeteredRequestCount ?? 0) > 0,
+              entry.totalTokens == nil, entry.costUSD == nil, entry.requestCount == nil,
+              entry.modelsUsed?.isEmpty != false, entry.modelBreakdowns?.isEmpty != false
+        else { return false }
+        return [
+            entry.inputTokens,
+            entry.outputTokens,
+            entry.cacheReadTokens,
+            entry.cacheCreationTokens,
+            entry.reasoningTokens,
+        ].allSatisfy { $0 == nil }
+    }
+
     private static func hasCompleteModelCostCoverage(_ entry: CostUsageDailyReport.Entry) -> Bool {
         guard entry.incompleteRequestCount == 0 else { return false }
         var totalCost = 0.0
@@ -346,5 +327,35 @@ extension SpendDashboardModel {
             return totalTokens <= entryTokens
         }
         return entryTokens == totalTokens
+    }
+}
+
+extension SpendDashboardModel.CurrencyGroup {
+    var incompleteRequestCount: Int {
+        CostUsageIncompleteRequests.sum(self.providers.map(\.incompleteRequestCount))
+    }
+
+    var pricedProviderCount: Int {
+        self.providers.count { $0.totalCost != nil }
+    }
+
+    var hasPartialCost: Bool {
+        if self.incompleteRequestCount > 0 { return true }
+        if self.providers.contains(where: \.costIsLowerBound) { return true }
+        let values = self.providers.map(\.totalCost)
+        return values.contains { $0 != nil } && values.contains { $0 == nil }
+    }
+
+    var hasPartialTokens: Bool {
+        if self.incompleteRequestCount > 0 { return true }
+        if self.providers.contains(where: \.tokensAreLowerBound) { return true }
+        let values = self.providers.map(\.totalTokens)
+        return values.contains { $0 != nil } && values.contains { $0 == nil }
+    }
+
+    /// Distinguishes "one subscription of several has no price" from "this subscription's own spend
+    /// is a floor", so the caption never reports `1 of 1 subscriptions have spend`.
+    var hasUnpricedProviders: Bool {
+        self.pricedProviderCount < self.providers.count
     }
 }

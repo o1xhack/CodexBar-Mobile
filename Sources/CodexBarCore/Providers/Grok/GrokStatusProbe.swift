@@ -3,14 +3,10 @@ import Foundation
 
 enum GrokProductUsageDetails {
     static func sections(for products: [GrokProductUsage]) -> [ProviderDetailSection] {
-        let rows = products.enumerated()
-            .filter { $0.element.usedPercent.isFinite && $0.element.usedPercent > 0 }
-            .sorted {
-                $0.element.usedPercent == $1.element.usedPercent
-                    ? $0.offset < $1.offset
-                    : $0.element.usedPercent > $1.element.usedPercent
-            }
-            .map { _, usage in
+        let rows = products
+            .filter { $0.usedPercent.isFinite && $0.usedPercent > 0 }
+            .sorted { $0.usedPercent > $1.usedPercent }
+            .map { usage in
                 let product = usage.product.trimmingCharacters(in: .whitespacesAndNewlines)
                 let label = switch product {
                 case "GrokBuild": "Grok Build"
@@ -281,8 +277,10 @@ public struct GrokStatusProbe: Sendable {
             label: "grok-usage")
         try Task.checkCancellation()
         guard let data = result?.stdout.data(using: .utf8),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              (json["status"] as? String) == "ok",
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return nil }
+        if json["status"] as? String == "modelEndpoint" { throw GrokRPCError.modelEndpoint }
+        guard json["status"] as? String == "ok",
               let partialFailure = json["partialFailure"], partialFailure is NSNull,
               let number = json["usedPercent"] as? NSNumber,
               CFGetTypeID(number) != CFBooleanGetTypeID(),

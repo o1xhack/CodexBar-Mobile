@@ -157,3 +157,7 @@ published `v0.79.0.1-mobile.3.1.0` → release `c6cbe728b9161cac0f816071e270669e
 ## 2026-11-06：v0.83.0.1-mobile.3.3.0 候选代码审计
 
 相对 published `v0.82.0.1-mobile.3.2.0`，Shared/iCloud、Scripts/cloudkit和SyncModels无diff，providerPayloadVersion仍1。QuotaProviderList只追加OpenDesign，复用既有QuotaTransition运行时zone/subscription；SyncCoordinator的OpenDesign来源隔离及原有optional JSON额度映射不引入CKRecord type/field/index/predicate。上游fleet重试仅改变写入确认/重试时序。结论 **NO_DEPLOY（代码审计）**。iOS本地Archive相关角色Production entitlement已验证，Mac最终签名包另见Research092证据。未执行Production export/deploy或业务数据库读写；16组合均为独立进程wire/merger替代验证，未声称真实CloudKit/APNs/多设备缓存收敛。
+
+## 2026-12-23：v0.88.1.1-mobile.3.7.1 候选代码审计（iOS 3.8.0）
+
+相对最新 published `v0.87.0.2-mobile.3.7.0`，`Shared/iCloud` 和 `Scripts/cloudkit` 无 diff，`providerPayloadVersion` 仍为 1。`SyncRateWindow.isBlockedByWeeklyLimit` 是既有 JSON payload 内的可选字段；Codex 无上限额度复用 `details`。QuotaProviderList 只追加 Google AI Ultra，复用既有 QuotaTransition 的运行时 zone/subscription。启动保护只改变上传和删除的时机。没有新增 record type、CloudKit 字段、索引或查询。结论 **NO_DEPLOY（代码审计）**。未执行 Production export/deploy。签名产物的 entitlement 和 16 组合替代验证见 Research 098。

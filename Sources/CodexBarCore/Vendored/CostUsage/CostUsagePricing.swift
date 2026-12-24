@@ -560,7 +560,8 @@ enum CostUsagePricing {
     /// Version 28: keep the release cache revision in step with the guarded productivity scanner fingerprint.
     /// Version 29: v0.87.0 Codex and Claude scan, pricing, and day-attribution changes.
     /// Version 30: restore v0.87's deferral of unreadable stale-revision Codex files lost in the fork merge.
-    static let parserLogicVersion = 30
+    /// Version 31: v0.88.0-v0.88.1 Codex scan order, missing-parent coverage, Claude and Pi scan changes.
+    static let parserLogicVersion = 31
 
     /// Stable string fingerprint of the pricing tables + parser logic.
     /// `CostUsageCacheIO.load` compares this against the value stored

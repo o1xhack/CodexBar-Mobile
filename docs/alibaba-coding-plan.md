@@ -15,6 +15,14 @@ Alibaba Coding Plan supports both browser-session and API-key paths, but the sup
 2) Manual cookie header from Settings.
 3) Environment variable `ALIBABA_CODING_PLAN_COOKIE`.
 
+On Linux, Auto and Web can use an explicit cookie without browser import. Manual uses the configured
+header, Automatic reads `ALIBABA_CODING_PLAN_COOKIE`, and Off disables both.
+
+Automatic browser sessions are cached separately for China mainland and International. The old shared
+cache lost cookie domains, so CodexBar rebuilds it from the browser on the next permitted import. If the
+session is missing after an upgrade, sign in to the selected console and refresh manually or paste its
+Cookie header. An International retry uses China mainland browser cookies only when available.
+
 Browser quota requests use form encoding that preserves reserved characters in the security token and JSON parameters, including cookie-derived anonymous IDs.
 
 When the RPC endpoint returns `ConsoleNeedLogin`, CodexBar treats that as a console-session requirement. In API mode it is surfaced as an explicit API-path limitation; in `auto` mode fallback remains observable through the fetch-attempt chain.
@@ -57,7 +65,8 @@ When the RPC endpoint returns `ConsoleNeedLogin`, CodexBar treats that as a cons
 
 ## Parsing + mapping
 - Plan name (best effort):
-  - `codingPlanInstanceInfos[].planName` / `instanceName` / `packageName`
+  - CodexBar reads `planName`, `instanceName`, or `packageName` from the same active instance as the quota.
+    If that instance has no name, an enclosing plan or package name can supply the label. An expired sibling cannot.
 - Quota windows (from `codingPlanQuotaInfo`):
   - `per5HourUsedQuota` + `per5HourTotalQuota` + `per5HourQuotaNextRefreshTime` -> primary (5-hour)
   - `perWeekUsedQuota` + `perWeekTotalQuota` + `perWeekQuotaNextRefreshTime` -> secondary (weekly)

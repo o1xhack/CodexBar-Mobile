@@ -65,7 +65,7 @@ struct CostUsageStoreReadWorkTests {
             #expect(work.scannerSnapshotReads == 1)
             #expect(work.tokenSnapshotRows == 0)
             #expect(work.integrityChecks == 1)
-            #expect(work.usageRowDecodeAttempts == fixture.rowCount * (retainedReport ? 1 : 2))
+            #expect(work.usageRowDecodeAttempts == fixture.rowCount)
         }
     }
 
@@ -389,6 +389,7 @@ struct CostUsageStoreReadWorkTests {
                 options: options)
             let work = recorder.snapshot()
             #expect(report.summary?.totalTokens == fixture.rowCount * 13)
+            #expect(work.reportBuilds == 1)
             #expect(work.scannerSnapshotReads == 1)
             #expect(work.tokenSnapshotRows == 0)
             #expect(work.usageRows == fixture.rowCount)
@@ -536,8 +537,10 @@ struct CostUsageStoreReadWorkTests {
                 #expect(incrementalChild.days == baselineChild.days)
                 #expect(incrementalChild.forkBaselineDependencyKey?.hasPrefix("file|cached-parent|") == true)
                 #expect(work.tokenSnapshotRows == 1)
-                #expect(work.usageRows == 2)
-                #expect(work.usageRowDecodeAttempts == 2)
+                // The prior scan's save retains the decoded scan baseline, so this refresh avoids
+                // re-reading cached usage rows unless the shared store registry evicted the handle.
+                #expect(work.usageRows <= 2)
+                #expect(work.usageRowDecodeAttempts <= 2)
             }
         }
     }

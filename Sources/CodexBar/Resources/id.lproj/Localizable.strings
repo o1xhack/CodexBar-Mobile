@@ -161,6 +161,11 @@
 "Gateway region" = "Wilayah gateway";
 "Gemini CLI not found" = "Gemini CLI tidak ditemukan";
 "General" = "Umum";
+
+"Network proxy" = "Proksi jaringan";
+"Proxy (optional)" = "Proksi (opsional)";
+"Leave empty to use the system proxy. Restart CodexBar to apply changes." = "Biarkan kosong untuk menggunakan proksi sistem. Mulai ulang CodexBar untuk menerapkan perubahan.";
+"HTTP, HTTPS or SOCKS5 host:port. No proxy authentication. Remote requests fail if the proxy is unavailable. Localhost, loopback, link-local and .local destinations connect directly." = "HTTP, HTTPS, atau SOCKS5 host:port. Tanpa autentikasi proksi. Permintaan jarak jauh gagal jika proksi tidak tersedia. Tujuan localhost, loopback, link-local, dan .local terhubung langsung.";
 "GitHub" = "GitHub";
 "GitHub Copilot Login" = "Login GitHub Copilot";
 "GitHub Login" = "Login GitHub";
@@ -278,6 +283,9 @@
 "Updates unavailable in this build." = "Pembaruan tidak tersedia di build ini.";
 "Usage" = "Penggunaan";
 "Usage breakdown" = "Rincian penggunaan";
+"Muse CLI" = "Muse CLI";
+"OAuth" = "OAuth";
+"To request direct access, choose OAuth and click Refresh." = "Untuk meminta akses langsung, pilih OAuth dan klik Segarkan.";
 "Usage source" = "Sumber penggunaan";
 "Use Account" = "Gunakan Akun";
 "Use international or China mainland console gateways for quota fetches." = "Gunakan gateway konsol internasional atau Tiongkok daratan untuk pengambilan kuota.";
@@ -364,6 +372,7 @@
 "cost_comparison_periods_title" = "Tampilkan periode perbandingan yang lebih singkat";
 "cost_comparison_periods_subtitle" = "Tambahkan total 7, 30, dan 90 hari jika termasuk dalam rentang riwayat yang dipilih. Total ini menggunakan kembali pemindaian lokal yang sama.";
 "cost_auto_refresh_info" = "Penyegaran otomatis: interval global (minimum 5 menit) · Batas waktu: 10 menit";
+"claude_cli_refresh_caption" = "Penyegaran di latar belakang dapat menggunakan kembali data CLI hingga 15 menit, meski intervalnya lebih singkat. Klik Segarkan untuk memeriksa sekarang.";
 "refresh_interval_title" = "Interval penyegaran";
 "manual_refresh_hint" = "Penyegaran otomatis nonaktif; gunakan perintah Segarkan di menu.";
 "refresh_on_open_title" = "Segarkan saat menu dibuka";
@@ -619,9 +628,11 @@
 "openai_cookies_caption" = "Log impor cookie + scrape WebKit dari percobaan cookie OpenAI terakhir.";
 "no_log_yet" = "Belum ada log. Perbarui cookie OpenAI di Penyedia → Codex untuk menjalankan impor.";
 "section_caches" = "Cache";
-"caches_caption" = "Hapus hasil pemindaian biaya yang di-cache atau cache cookie browser.";
+"caches_caption" = "Hapus riwayat biaya lokal atau cookie browser yang tersimpan dalam cache.";
 "clear_cookie_cache" = "Hapus cache cookie";
-"clear_cost_cache" = "Hapus cache biaya";
+"clear_cost_cache" = "Hapus riwayat biaya";
+"clear_cost_cache_confirmation" = "Hapus riwayat biaya untuk semua akun?";
+"clear_cost_cache_warning" = "Data biaya sesi Codex yang dikompresi tidak dapat dipulihkan.";
 "section_notifications" = "Notifikasi";
 "notifications_caption" = "Picu notifikasi uji untuk jendela sesi 5 jam (habis/pulih).";
 "post_depleted" = "Kirim habis";
@@ -717,7 +728,7 @@
 "Image Generation" = "Pembuatan Gambar";
 "No local data found" = "Tidak ada data lokal ditemukan";
 "Credits unavailable; keep Codex running to refresh." = "Kredit tidak tersedia; biarkan Codex berjalan untuk menyegarkan.";
-"No available fetch strategy for minimax." = "Tidak ada strategi pengambilan tersedia untuk minimax.";
+"Check the usage source and sign-in details for %@." = "Periksa sumber data penggunaan dan detail masuk untuk %@.";
 "No OpenCode session cookies found in browsers." = "Cookie sesi OpenCode tidak ditemukan di browser.";
 "Today" = "Hari ini";
 "Today tokens" = "Token hari ini";
@@ -942,6 +953,9 @@
 "Access key ID" = "Access key ID";
 "Add Account" = "Tambah Akun";
 "Adding Account…" = "Menambahkan Akun…";
+"Weekly limit reached" = "Batas mingguan tercapai";
+"antigravity_cli_install" = "Instal atau perbarui CLI Antigravity ke agy v1.5.22 atau yang lebih baru.";
+"antigravity_cli_run_command" = "Jalankan %@ di terminal, lalu segarkan CodexBar.";
 "Antigravity login failed" = "Login Antigravity gagal";
 "Antigravity login timed out" = "Login Antigravity kehabisan waktu";
 "Auth source" = "Sumber auth";
@@ -2072,6 +2086,7 @@
 "Current" = "Saat ini";
 "Refill" = "Isi ulang";
 "Monthly credits" = "Kredit bulanan";
+"No cap" = "Tanpa batas";
 "Nous Portal cost summary is not available." = "Ringkasan biaya Portal Nous tidak tersedia.";
 "Rolling" = "Bergulir";
 "Voices" = "Suara";
@@ -2119,6 +2134,7 @@
 "Five-hour quota" = "Kuota lima jam";
 "Weekly tokens" = "token mingguan";
 "Synthetic cost summary is not supported." = "Ringkasan biaya Synthetic tidak didukung.";
+"Unlimited" = "Tanpa batas";
 "Add-on credits" = "Tambahan Kredit";
 "Store multiple Replicate Cookie headers." = "Simpan beberapa header Replicate Cookie.";
 "Fuel Pack" = "Paket Bahan Bakar";
@@ -2243,7 +2259,7 @@
 
 "Add folder…" = "Tambahkan folder…";
 "Additional Gemini profile homes" = "Lokasi profil Gemini tambahan";
-"Optional. Select each profile's .gemini folder to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "Opsional. Pilih folder .gemini dari setiap profil untuk menggabungkan riwayat token dan biaya lokal. Lokasi utama selalu disertakan. Tidak mengubah proses masuk atau kuota.";
+"Optional. Select each profile's Gemini folder (usually .gemini; for T3 Code, the profile folder containing antigravity-acp) to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "Opsional. Pilih folder Gemini dari setiap profil (biasanya .gemini; di T3 Code, folder profil yang berisi antigravity-acp) untuk menggabungkan riwayat token dan biaya lokal. Lokasi utama selalu disertakan. Tidak mengubah proses masuk atau kuota.";
 
 /* Selected browser profile */
 "Browser profile" = "Profil browser";
@@ -2667,6 +2683,11 @@
 "Tripo is rate limiting requests. Try again later." = "Tripo membatasi frekuensi permintaan. Coba lagi nanti.";
 "Tripo request failed. Try refreshing later." = "Permintaan Tripo gagal. Coba segarkan lagi nanti.";
 "Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
+"Meshy" = "Meshy";
+"Show Meshy usage" = "Tampilkan penggunaan Meshy";
+"Meshy is rate limiting requests. Try again later." = "Meshy membatasi frekuensi permintaan. Coba lagi nanti.";
+"Meshy request failed. Try refreshing later." = "Permintaan Meshy gagal. Coba segarkan lagi nanti.";
+"Meshy returned an unrecognized response. Update CodexBar and try again." = "Meshy mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
 
 /* Provider setup guidance. */
 "Authorize GitHub's device code to save a Copilot token account." = "Otorisasi kode perangkat GitHub untuk menyimpan akun token Copilot.";
@@ -2712,6 +2733,7 @@
 "TrustedRouter request failed. Try refreshing later." = "Permintaan TrustedRouter gagal. Coba segarkan lagi nanti.";
 "TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
 "MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
+"International" = "Internasional";
 "China mainland" = "Tiongkok daratan";
 "Singapore" = "Singapura";
 "MiMo is rate limiting requests. Try again later." = "MiMo membatasi frekuensi permintaan. Coba lagi nanti.";
@@ -2745,6 +2767,16 @@
 "Morse is rate limiting requests. Try again later." = "Morse membatasi frekuensi permintaan. Coba lagi nanti.";
 "Morse request failed. Try refreshing later." = "Permintaan Morse gagal. Coba segarkan lagi nanti.";
 "Morse returned an unrecognized response. Update CodexBar and try again." = "Morse mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
+"Higgsfield" = "Higgsfield";
+"Show Higgsfield usage" = "Tampilkan penggunaan Higgsfield";
+"Run higgsfield auth login and select a workspace with higgsfield workspace set <id>." = "Jalankan higgsfield auth login dan pilih ruang kerja dengan higgsfield workspace set <id>.";
+"Higgsfield is rate limiting requests. Try again later." = "Higgsfield membatasi frekuensi permintaan. Coba lagi nanti.";
+"Higgsfield request failed. Try refreshing later." = "Permintaan Higgsfield gagal. Coba segarkan lagi nanti.";
+"Higgsfield returned an unrecognized response. Update CodexBar and try again." = "Higgsfield mengembalikan respons yang tidak dikenali. Perbarui CodexBar dan coba lagi.";
+"Google AI Ultra" = "Google AI Ultra";
+"Show Google AI Ultra usage" = "Tampilkan penggunaan Google AI Ultra";
+"Monthly allowance" = "Kuota bulanan";
+"Google AI Ultra cost summary is not available." = "Ringkasan biaya Google AI Ultra tidak tersedia.";
 "cache_savings_title" = "Penghematan cache dengan harga daftar API";
 "cache_savings_help" = "Perkiraan prompt yang sama ditagih sebagai input biasa dengan harga daftar API, terpisah dari biaya langganan. Durasi penulisan cache yang tidak diketahui memakai tarif satu jam. Permintaan tanpa harga atau tanpa harga API dikecualikan.";
 "cache_savings_ratio" = "Penghematan / biaya API permintaan yang sama: %@×.";
@@ -2759,6 +2791,8 @@
 "Weekly reset" = "Reset mingguan";
 "G W" = "G M";
 "C/G W" = "C/G M";
+"G 5h" = "G 5j";
+"C/G 5h" = "C/G 5j";
 "Gemini weekly" = "Gemini mingguan";
 "Claude/GPT weekly" = "Claude/GPT mingguan";
 "Gemini 5-hour" = "Gemini 5 jam";

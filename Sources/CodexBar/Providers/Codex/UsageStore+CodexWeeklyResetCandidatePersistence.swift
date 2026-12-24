@@ -28,7 +28,8 @@ extension UsageStore {
         // Runtime rows may be unavailable; keep persisted rows and their credits intact during admission.
         var records = self.codexAccountSnapshots
         let persisted = self.codexAccountUsageSnapshotStore?.load(for: visibleAccounts) ?? []
-        records += persisted.filter { row in !records.contains { $0.id == row.id } }
+        let recordedIDs = Set(records.map(\.id))
+        records += persisted.filter { !recordedIDs.contains($0.id) }
         if let index = records.firstIndex(where: { $0.id == account.id }) {
             let existing = records[index]
             guard Self.codexScopedRefreshGuardsMatchAccount(
@@ -39,23 +40,13 @@ extension UsageStore {
             guard existing.weeklyResetCandidate != nil || candidate != nil else {
                 return Self.recordCodexWeeklyResetPersistenceDecision(.noCandidateChange)
             }
-            records[index] = CodexAccountUsageSnapshot(
-                account: existing.account,
-                snapshot: existing.snapshot,
-                error: existing.error,
-                sourceLabel: existing.sourceLabel,
-                credits: existing.credits,
-                weeklyResetCandidate: candidate)
+            records[index].weeklyResetCandidate = candidate
         } else {
             guard let candidate, let previousSnapshot else {
                 return Self.recordCodexWeeklyResetPersistenceDecision(.missingCandidateOrBaseline)
             }
-            let identity = previousSnapshot.identity(for: .codex)
-            let relabeled = previousSnapshot.withIdentity(ProviderIdentitySnapshot(
-                providerID: .codex,
-                accountEmail: account.email,
-                accountOrganization: identity?.accountOrganization,
-                loginMethod: identity?.loginMethod ?? account.workspaceLabel))
+            let relabeled = Self.codexVisibleAccountSnapshotRelabeledForCurrentProjection(
+                previousSnapshot, account: account)
             records.append(CodexAccountUsageSnapshot(
                 account: account,
                 snapshot: relabeled,

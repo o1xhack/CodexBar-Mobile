@@ -201,6 +201,7 @@ extension UsageStore {
             } else {
                 self.weeklyLimitResetDetectorStates[key] = transition.state
             }
+            self.persistUserPluginResetStates(series)
             if transition.shouldPost {
                 self.emitQuotaResetHook(
                     provider: provider,
@@ -209,7 +210,6 @@ extension UsageStore {
                     accountLabel: displayName)
             }
         }
-        self.persistUserPluginResetStates()
     }
 
     func clearUserPluginHookState(_ provider: ProviderInstanceID) {
@@ -218,7 +218,8 @@ extension UsageStore {
         let prefix = provider.rawValue + ":"
         self.sessionLimitResetDetectorStates = self.sessionLimitResetDetectorStates.filter { !$0.key.hasPrefix(prefix) }
         self.weeklyLimitResetDetectorStates = self.weeklyLimitResetDetectorStates.filter { !$0.key.hasPrefix(prefix) }
-        self.persistUserPluginResetStates()
+        self.persistUserPluginResetStates(.session)
+        self.persistUserPluginResetStates(.weekly)
     }
 
     func pruneUserPluginHookState() {
@@ -235,15 +236,12 @@ extension UsageStore {
         }
     }
 
-    private func persistUserPluginResetStates() {
+    private func persistUserPluginResetStates(_ series: PlanUtilizationSeriesName) {
         self.persistPlanUtilizationStates(
-            self.sessionLimitResetDetectorStates,
-            defaultsKey: Self.sessionLimitResetDetectorDefaultsKey,
-            logName: "session")
-        self.persistPlanUtilizationStates(
-            self.weeklyLimitResetDetectorStates,
-            defaultsKey: Self.weeklyLimitResetDetectorDefaultsKey,
-            logName: "weekly")
+            series == .session ? self.sessionLimitResetDetectorStates : self.weeklyLimitResetDetectorStates,
+            defaultsKey: series == .session
+                ? Self.sessionLimitResetDetectorDefaultsKey : Self.weeklyLimitResetDetectorDefaultsKey,
+            logName: series.rawValue)
     }
 }
 

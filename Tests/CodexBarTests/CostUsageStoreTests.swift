@@ -956,6 +956,16 @@ extension CostUsageStoreTests {
 
 extension CostUsageStoreTests {
     private static let testedPredecessorParserHashes = [
+        "f9dd062c10e44110", // Published fork 0.87.0.1 and 0.87.0.2.
+        "d5968757e14c0c1c", // Reading new sessions first keeps existing requests, queues and reports.
+        "793ac719ff9f42b9", // Sharing the decoded price catalog leaves the ledger unchanged.
+        "0b6b97f655230b83", // Report projection changes preserve native rows and retained reports.
+        "7457803cf546683f", // Shared scanner accounting preserves native rows and retained reports.
+        "119fd7ab8773d0c9", // The main branch before ledger relocation used the same parsed rows.
+        "f3b3b3fcfc6a655f", // The original migration build differs only in scanner comments.
+        "fdcd97c9a8fb5f9d", // File identity and pricing path changes keep parsed rows and reports.
+        "75836f2d20628d25", // Missing-parent coverage preserves revision 16 native rows and retained reports.
+        "e64dded73fdd3d8f", // 0.87.0: proxy routing preserves parser output and retained report totals.
         "5bc21af702b528dc", // First dual-container candidate, before the scanner contract documentation.
         "9b800d1614842203", // Before the optional native productivity feed.
         "ed4b6a81a915b4f8", // Published fork 0.85.0.3.

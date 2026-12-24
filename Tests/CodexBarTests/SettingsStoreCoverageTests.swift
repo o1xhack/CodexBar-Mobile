@@ -6,6 +6,46 @@ import Testing
 @MainActor
 struct SettingsStoreCoverageTests {
     @Test
+    func `unchanged display reads share one enabled order until settings change`() throws {
+        let settings = testSettingsStore(suiteName: #function, config: testConfigWithAllProvidersDisabled())
+        let store = testUsageStore(settings: settings, fetcherEnvironment: [:], environmentBase: [:])
+        let metadata = ProviderRegistry.shared.metadata
+        let codex = try #require(metadata[.codex])
+        settings.setProviderEnabled(provider: .codex, metadata: codex, enabled: true)
+        try settings.setProviderEnabled(provider: .claude, metadata: #require(metadata[.claude]), enabled: true)
+        let first = store.enabledProvidersForDisplay()
+        #expect(Set(first) == [.codex, .claude])
+        first.withUnsafeBufferPointer { original in
+            let newBuffers = (0..<4).count { _ in
+                store.enabledProvidersForDisplay().withUnsafeBufferPointer { $0.baseAddress != original.baseAddress }
+            }
+            #expect(newBuffers == 0)
+        }
+
+        settings.setProviderOrder(Array(first.reversed()))
+        #expect(store.enabledProvidersForDisplay() == Array(first.reversed()))
+        settings.setProviderEnabled(provider: .codex, metadata: codex, enabled: false)
+        #expect(store.enabledProvidersForDisplay() == [.claude])
+    }
+
+    @Test(arguments: [false, true])
+    func `combined menu resets persist without changing the menu bar clock`(absolute: Bool) {
+        let defaults = InMemoryUserDefaults()
+        defaults.set(absolute, forKey: "resetTimesShowAbsolute")
+        let config = testConfigStore(suiteName: UUID().uuidString)
+        let settings = Self.makeSettingsStore(userDefaults: defaults, configStore: config)
+        #expect(settings.menuResetTimeDisplayStyle == (absolute ? .absolute : .countdown))
+        settings.menuResetTimeDisplayStyle = .combined
+
+        let reloaded = Self.makeSettingsStore(userDefaults: defaults, configStore: config)
+        #expect(reloaded.menuResetTimeDisplayStyle == .combined)
+        #expect(reloaded.resetTimeDisplayStyle == (absolute ? .absolute : .countdown))
+
+        reloaded.menuResetTimeDisplayStyle = absolute ? .countdown : .absolute
+        #expect(reloaded.menuResetTimeDisplayStyle == (absolute ? .countdown : .absolute))
+    }
+
+    @Test
     func `settings fixtures with the same label keep independent persisted values`() {
         let first = Self.makeSettingsStore(suiteName: #function)
         first.refreshFrequency = .fifteenMinutes
@@ -44,7 +84,7 @@ struct SettingsStoreCoverageTests {
 
         let configRevisionBeforeOrder = settings.configRevision
         let backgroundRevisionBeforeOrder = settings.backgroundWorkSettingsRevision
-        settings.moveProvider(fromOffsets: IndexSet(integer: 0), toOffset: 2)
+        settings.moveVisibleProviders(ordered, fromOffsets: IndexSet(integer: 0), toOffset: 2)
         #expect(settings.orderedProviders() != ordered)
         #expect(settings.configRevision == configRevisionBeforeOrder + 1)
         #expect(settings.backgroundWorkSettingsRevision == backgroundRevisionBeforeOrder)
@@ -54,7 +94,7 @@ struct SettingsStoreCoverageTests {
         try settings.setProviderEnabled(provider: .codex, metadata: #require(metadata[.codex]), enabled: true)
         #expect(settings.backgroundWorkSettingsRevision == backgroundRevisionBeforeEnablement + 1)
         try settings.setProviderEnabled(provider: .claude, metadata: #require(metadata[.claude]), enabled: false)
-        let enabled = settings.enabledProvidersOrdered(metadataByProvider: metadata)
+        let enabled = settings.enabledProviderOrder
         #expect(enabled.contains(.codex))
     }
 
@@ -70,7 +110,7 @@ struct SettingsStoreCoverageTests {
         try settings.setProviderEnabled(provider: .claude, metadata: #require(metadata[.claude]), enabled: false)
 
         #expect(settings.selectedMenuProvider == nil)
-        #expect(settings.enabledProvidersOrdered(metadataByProvider: metadata) == [.codex])
+        #expect(settings.enabledProviderOrder == [.codex])
     }
 
     @Test
@@ -205,7 +245,7 @@ struct SettingsStoreCoverageTests {
     }
 
     @Test
-    func `multi account menu layout persists and bridges legacy show all token accounts`() throws {
+    func `multi account menu layout persists`() throws {
         let suite = "SettingsStoreCoverageTests-multi-account-layout-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -216,11 +256,10 @@ struct SettingsStoreCoverageTests {
 
         initial.multiAccountMenuLayout = .stacked
         #expect(defaults.string(forKey: "multiAccountMenuLayout") == MultiAccountMenuLayout.stacked.rawValue)
-        #expect(initial.showAllTokenAccountsInMenu)
 
         let reloaded = Self.makeSettingsStore(userDefaults: defaults, configStore: configStore)
         #expect(reloaded.multiAccountMenuLayout == .stacked)
-        reloaded.showAllTokenAccountsInMenu = false
+        reloaded.multiAccountMenuLayout = .segmented
         #expect(reloaded.multiAccountMenuLayout == .segmented)
     }
 

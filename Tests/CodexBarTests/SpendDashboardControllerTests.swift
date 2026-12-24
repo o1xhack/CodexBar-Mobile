@@ -811,13 +811,7 @@ extension SpendDashboardControllerTests {
     func `hidden pi source still owns pi rows in the claude projection`() async throws {
         let settings = testSettingsStore(suiteName: "SpendDashboardControllerTests-pi-hidden-projection")
         settings.costUsageEnabled = true
-        for provider in UsageProvider.allCases {
-            guard let metadata = ProviderRegistry.shared.metadata[provider] else { continue }
-            settings.setProviderEnabled(
-                provider: provider,
-                metadata: metadata,
-                enabled: provider == .claude || provider == .pi)
-        }
+        enableTestProviders([.claude, .pi], settings: settings)
         settings.spendDashboardHiddenSourceIDs = [UsageProvider.pi.rawValue]
         let store = SpendDashboardTestStore.make(settings: settings)
         let inclusive = Self.input(provider: .claude, cost: 9).snapshot
@@ -891,6 +885,26 @@ struct SpendDashboardRequestTimeTests {
 
 @MainActor
 struct SpendDashboardControllerRevisionTests {
+    #if DEBUG
+    @Test
+    func `independent history is hashed once per publication across configuration reads`() {
+        let (settings, store) = Self.revisionStore(suiteName: "SpendDashboardControllerTests-hash-count")
+        let counter = CostUsageTestCounter()
+        SpendDashboardSource.$observeSnapshotRevision.withValue(counter.increment) {
+            let initial = Self.configuration(snapshot: Self.completenessSnapshot(), settings: settings, store: store)
+            for _ in 0..<3 {
+                #expect(SpendDashboardSource.configuration(settings: settings, store: store) == initial)
+            }
+            #expect(counter.value == 1)
+
+            let replacement = Self.configuration(
+                snapshot: Self.completenessSnapshot(entryRequestCount: 2), settings: settings, store: store)
+            #expect(replacement.sourceRevisions != initial.sourceRevisions)
+            #expect(counter.value == 2)
+        }
+    }
+    #endif
+
     private struct CompletenessReloadCase {
         let name: String
         let snapshot: CostUsageTokenSnapshot

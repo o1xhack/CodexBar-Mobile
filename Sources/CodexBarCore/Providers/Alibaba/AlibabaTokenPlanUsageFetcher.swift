@@ -70,7 +70,13 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
         let now: Date
     }
 
-    static let usageSession = URLSession(configuration: .default)
+    static let usageSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.httpShouldSetCookies = false
+        return URLSession(configuration: configuration)
+    }()
 
     private static let log = CodexBarLog.logger("alibaba-token-plan")
     private static let bssServiceCode = "BssOpenAPI-V3"
@@ -101,17 +107,8 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
         region: AlibabaTokenPlanAPIRegion,
         environment: [String: String] = ProcessInfo.processInfo.environment) -> URL
     {
-        if let host = AlibabaTokenPlanSettingsReader.hostOverride(environment: environment),
-           let base = ProviderEndpointOverrideValidator.normalizedHTTPSURL(from: host),
-           var components = URLComponents(url: base, resolvingAgainstBaseURL: false),
-           let dashboardComponents = URLComponents(url: region.dashboardURL, resolvingAgainstBaseURL: false)
-        {
-            components.path = dashboardComponents.path
-            components.percentEncodedQuery = dashboardComponents.percentEncodedQuery
-            components.fragment = dashboardComponents.fragment
-            return components.url ?? region.dashboardURL
-        }
-        return region.dashboardURL
+        AlibabaConsoleURL.replacingHost(
+            of: region.dashboardURL, with: AlibabaTokenPlanSettingsReader.hostOverride(environment: environment))
     }
 
     static func personalDashboardURL(
@@ -173,45 +170,13 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
         let dashboardRedirectDiagnostics = RedirectDiagnostics(cookieHeader: normalizedDashboardHeader)
         let session = overrideSession ?? Self.usageSession
         let apiSession = ProviderHTTPTransportHandler { request in
-            try await session.data(for: request, delegate: apiRedirectDiagnostics)
+            try await session.proxyData(for: request, delegate: apiRedirectDiagnostics)
         }
         let rateLimitSession = ProviderHTTPTransportHandler { request in
-            try await session.data(for: request, delegate: rateLimitRedirectDiagnostics)
+            try await session.proxyData(for: request, delegate: rateLimitRedirectDiagnostics)
         }
         let dashboardSession = ProviderHTTPTransportHandler { request in
-            try await session.data(for: request, delegate: dashboardRedirectDiagnostics)
-        }
-        defer {
-            Self.logRedirects(
-                dashboardRedirectDiagnostics.snapshot(),
-                message: "Alibaba Token Plan dashboard redirects")
-            Self.logRedirects(
-                apiRedirectDiagnostics.snapshot(),
-                message: "Alibaba Token Plan subscription-summary redirects")
-            Self.logRedirects(
-                rateLimitRedirectDiagnostics.snapshot(),
-                message: "Alibaba Token Plan rate-limit redirects")
-        }
-
-        if region.usesPersonalTokenPlanAPI {
-            // The Personal gateway accepts cookie-only requests for some accounts,
-            // but others reject them with `BailianGateway.Workspace.NotAuthorised`
-            // unless the browser's `sec_token` is present. Resolve it best-effort
-            // (mirroring the browser) and continue without it when unavailable.
-            let personalSECToken = await self.resolveSECToken(
-                dashboardCookieHeader: normalizedDashboardHeader,
-                apiCookieHeader: normalizedAPIHeader,
-                region: region,
-                environment: environment,
-                session: dashboardSession)
-            let context = PersonalAPIContext(
-                apiCookieHeader: normalizedAPIHeader,
-                secToken: personalSECToken,
-                region: region,
-                environment: environment,
-                now: now,
-                session: apiSession)
-            return try await self.fetchPersonalUsage(context: context)
+            try await session.proxyData(for: request, delegate: dashboardRedirectDiagnostics)
         }
 
         let secToken = await self.resolveSECToken(
@@ -220,6 +185,17 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
             region: region,
             environment: environment,
             session: dashboardSession)
+        if region.usesPersonalTokenPlanAPI {
+            // Some Personal accounts require a dashboard token for workspace access. Others allow cookies alone.
+            let context = PersonalAPIContext(
+                apiCookieHeader: normalizedAPIHeader,
+                secToken: secToken,
+                region: region,
+                environment: environment,
+                now: now,
+                session: apiSession)
+            return try await self.fetchPersonalUsage(context: context)
+        }
         let rateLimitTask: Task<AlibabaTokenPlanUsageSnapshot, Error>? = if let secToken,
                                                                             let normalizedRateLimitHeader
         {
@@ -247,7 +223,7 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
                 "apiCookieNames": self.cookieNamesDescription(from: normalizedAPIHeader),
                 "rateLimitCookieNames": self.cookieNamesDescription(from: normalizedRateLimitHeader ?? ""),
                 "dashboardCookieNames": self.cookieNamesDescription(from: normalizedDashboardHeader),
-                "hasCSRF": self.hasCSRF(in: normalizedAPIHeader) ? "1" : "0",
+                "hasCSRF": self.csrfToken(in: normalizedAPIHeader) != nil ? "1" : "0",
                 "secTokenSource": secToken == nil ? "missing" : "resolved",
             ])
 
@@ -324,27 +300,13 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
         context: SubscriptionSummaryContext,
         session: any ProviderHTTPTransport) async throws -> AlibabaTokenPlanUsageSnapshot
     {
-        var request = URLRequest(url: context.url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 20
-        request.httpBody = self.subscriptionSummaryRequestBody(
+        var request = self.quotaRequest(
+            url: context.url,
+            cookie: context.cookieHeader,
             region: context.region,
-            secToken: context.secToken)
-        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.setValue("*/*", forHTTPHeaderField: "Accept")
-        request.setValue(context.cookieHeader, forHTTPHeaderField: "Cookie")
-        if let csrf = self.extractCookieValue(name: "login_aliyunid_csrf", from: context.cookieHeader) ??
-            self.extractCookieValue(name: "csrf", from: context.cookieHeader)
-        {
-            request.setValue(csrf, forHTTPHeaderField: "x-xsrf-token")
-            request.setValue(csrf, forHTTPHeaderField: "x-csrf-token")
-        }
-        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
-        request.setValue(Self.browserLikeUserAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue(context.region.dashboardOriginURLString, forHTTPHeaderField: "Origin")
-        request.setValue(
-            Self.dashboardURL(region: context.region, environment: context.environment).absoluteString,
-            forHTTPHeaderField: "Referer")
+            environment: context.environment,
+            accept: "*/*")
+        request.httpBody = self.subscriptionSummaryRequestBody(region: context.region, secToken: context.secToken)
 
         let data: Data
         let response: URLResponse
@@ -359,6 +321,7 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
                 ])
             throw AlibabaTokenPlanUsageError.networkError(error.localizedDescription)
         }
+
         guard let httpResponse = response as? HTTPURLResponse else {
             Self.log.error("Alibaba Token Plan response was not HTTP")
             throw AlibabaTokenPlanUsageError.networkError("Invalid response")
@@ -371,7 +334,7 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
                 "contentType": httpResponse.value(forHTTPHeaderField: "Content-Type") ?? "none",
             ])
         guard httpResponse.statusCode == 200 else {
-            if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
+            if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 || httpResponse.isAlibabaLoginRedirect {
                 throw AlibabaTokenPlanUsageError.loginRequired
             }
             Self.log.error("Alibaba Token Plan returned HTTP \(httpResponse.statusCode)")
@@ -540,16 +503,9 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
         if let override = AlibabaTokenPlanSettingsReader.quotaURL(environment: environment) {
             return override
         }
-        if let host = AlibabaTokenPlanSettingsReader.hostOverride(environment: environment),
-           let hostURL = self.quotaURL(from: host, region: region)
-        {
-            return hostURL
-        }
-        return self.defaultQuotaURL(region: region)
-    }
-
-    static var defaultQuotaURL: URL {
-        self.defaultQuotaURL(region: .international)
+        return AlibabaConsoleURL.replacingHost(
+            of: self.defaultQuotaURL(region: region), with: AlibabaTokenPlanSettingsReader.hostOverride(
+                environment: environment))
     }
 
     static func defaultQuotaURL(region: AlibabaTokenPlanAPIRegion) -> URL {
@@ -572,7 +528,7 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
         return components.url!
     }
 
-    static func parseUsageSnapshot(from data: Data, now: Date = Date()) throws -> AlibabaTokenPlanUsageSnapshot {
+    static func validatedPayload(from data: Data) throws -> [String: Any] {
         guard !data.isEmpty else {
             throw AlibabaTokenPlanUsageError.parseFailed("Empty response body")
         }
@@ -592,6 +548,11 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
         }
 
         try self.throwIfErrorPayload(dictionary)
+        return dictionary
+    }
+
+    static func parseUsageSnapshot(from data: Data, now: Date = Date()) throws -> AlibabaTokenPlanUsageSnapshot {
+        let dictionary = try self.validatedPayload(from: data)
 
         let summary = self.findSubscriptionSummary(in: dictionary) ?? dictionary
         let total = self.anyDouble(for: Self.totalQuotaKeys, in: summary)
@@ -600,7 +561,9 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
             total.flatMap { total in remaining.map { max(0, total - $0) } }
         let resetsAt = self.findResetDate(in: summary) ?? self.findResetDate(in: dictionary)
         let totalCount = self.anyDouble(for: Self.subscriptionCountKeys, in: summary)
-        let planName = self.findPlanName(in: summary) ?? ((totalCount ?? 0) > 0 || total != nil ? "TOKEN PLAN" : nil)
+        let planName = self
+            .findFirstString(forKeys: self.planNameKeys, in: summary) ??
+            ((totalCount ?? 0) > 0 || total != nil ? "TOKEN PLAN" : nil)
 
         if planName == nil, total == nil, used == nil, remaining == nil, totalCount == nil {
             let diagnostics = self.payloadDiagnostics(payload: dictionary)
@@ -645,7 +608,7 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
             "per5HourResetTime",
             "per1WeekResetTime",
         ]
-        guard let usage = self.findFirstDictionary(matchingAnyKey: rateKeys, in: dictionary) else {
+        guard let usage = OneConsoleJSON.findObject(containingAnyOf: Set(rateKeys), in: dictionary) else {
             throw AlibabaTokenPlanUsageError.parseFailed("Missing rate-limit usage")
         }
         let fiveHour = self.normalizedUsedPercent(self.parseDouble(usage["per5HourPercentage"]))
@@ -685,7 +648,7 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
                     environment: context.environment).host ?? "unknown",
                 "region": context.region.rawValue,
                 "apiCookieNames": self.cookieNamesDescription(from: context.apiCookieHeader),
-                "hasCSRF": self.hasCSRF(in: context.apiCookieHeader) ? "1" : "0",
+                "hasCSRF": self.csrfToken(in: context.apiCookieHeader) != nil ? "1" : "0",
                 "secTokenSource": context.secToken == nil ? "missing" : "resolved",
             ])
 
@@ -750,28 +713,13 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
         context: PersonalAPIContext) async throws -> Data
     {
         let url = self.personalAPIURL(api: api, region: context.region, environment: context.environment)
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 20
-        request.httpBody = try self.personalAPIRequestBody(
-            api: api,
-            dataParameters: dataParameters,
-            context: context)
-        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
-        request.setValue(context.apiCookieHeader, forHTTPHeaderField: "Cookie")
-        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
-        request.setValue(Self.browserLikeUserAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue(context.region.dashboardOriginURLString, forHTTPHeaderField: "Origin")
-        request.setValue(
-            self.dashboardURL(region: context.region, environment: context.environment).absoluteString,
-            forHTTPHeaderField: "Referer")
-        if let csrf = self.extractCookieValue(name: "login_aliyunid_csrf", from: context.apiCookieHeader) ??
-            self.extractCookieValue(name: "csrf", from: context.apiCookieHeader)
-        {
-            request.setValue(csrf, forHTTPHeaderField: "x-xsrf-token")
-            request.setValue(csrf, forHTTPHeaderField: "x-csrf-token")
-        }
+        var request = self.quotaRequest(
+            url: url,
+            cookie: context.apiCookieHeader,
+            region: context.region,
+            environment: context.environment,
+            accept: "application/json, text/plain, */*")
+        request.httpBody = try self.personalAPIRequestBody(api: api, dataParameters: dataParameters, context: context)
 
         let data: Data
         let response: URLResponse
@@ -792,12 +740,37 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
                 "contentType": httpResponse.value(forHTTPHeaderField: "Content-Type") ?? "none",
             ])
         guard httpResponse.statusCode == 200 else {
-            if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
+            if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 || httpResponse.isAlibabaLoginRedirect {
                 throw AlibabaTokenPlanUsageError.loginRequired
             }
             throw AlibabaTokenPlanUsageError.apiError("HTTP \(httpResponse.statusCode)")
         }
         return data
+    }
+
+    private static func quotaRequest(
+        url: URL,
+        cookie: String,
+        region: AlibabaTokenPlanAPIRegion,
+        environment: [String: String],
+        accept: String) -> URLRequest
+    {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 20
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.setValue(accept, forHTTPHeaderField: "Accept")
+        request.setValue(cookie, forHTTPHeaderField: "Cookie")
+        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        request.setValue(Self.browserLikeUserAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(region.dashboardOriginURLString, forHTTPHeaderField: "Origin")
+        request.setValue(
+            self.dashboardURL(region: region, environment: environment).absoluteString, forHTTPHeaderField: "Referer")
+        if let csrf = self.csrfToken(in: cookie) {
+            request.setValue(csrf, forHTTPHeaderField: "x-xsrf-token")
+            request.setValue(csrf, forHTTPHeaderField: "x-csrf-token")
+        }
+        return request
     }
 
     private static func personalAPIURL(
@@ -1008,23 +981,8 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
         return components.url ?? URL(string: region.dashboardOriginURLString)!
     }
 
-    private static func quotaURL(from rawHost: String, region: AlibabaTokenPlanAPIRegion) -> URL? {
-        let cleaned = SettingsValue.cleaned(rawHost)
-        guard let cleaned else { return nil }
-        guard let base = ProviderEndpointOverrideValidator.normalizedHTTPSURL(from: cleaned) else { return nil }
-        var components = URLComponents(url: base, resolvingAgainstBaseURL: false)
-        let defaultComponents = URLComponents(
-            url: Self.defaultQuotaURL(region: region),
-            resolvingAgainstBaseURL: false)
-        components?.path = "/data/api.json"
-        components?.queryItems = defaultComponents?.queryItems
-        return components?.url
-    }
-
-    private final class RedirectDiagnostics: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private final class RedirectDiagnostics: NSObject, URLSessionTaskDelegate {
         private let cookieHeader: String
-        private let lock = NSLock()
-        private var redirects: [String] = []
 
         init(cookieHeader: String) {
             self.cookieHeader = cookieHeader
@@ -1032,71 +990,35 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
 
         func urlSession(
             _: URLSession,
-            task _: URLSessionTask,
+            task: URLSessionTask,
             willPerformHTTPRedirection response: HTTPURLResponse,
             newRequest request: URLRequest,
-            completionHandler: @escaping (URLRequest?) -> Void)
+            completionHandler: @escaping @Sendable (URLRequest?) -> Void)
         {
-            let from = AlibabaTokenPlanUsageFetcher.redactedURLDescription(response.url)
-            let to = AlibabaTokenPlanUsageFetcher.redactedURLDescription(request.url)
-            self.lock.withLock {
-                self.redirects.append("\(response.statusCode) \(from) -> \(to)")
-            }
-
-            completionHandler(AlibabaTokenPlanUsageFetcher.redirectedRequest(
-                response: response,
-                request: request,
-                cookieHeader: self.cookieHeader))
-        }
-
-        func snapshot() -> [String] {
-            self.lock.withLock { self.redirects }
-        }
-    }
-
-    private static func logRedirects(_ redirects: [String], message: String) {
-        guard !redirects.isEmpty else { return }
-        self.log.info(
-            "\(message)",
-            metadata: [
-                "count": "\(redirects.count)",
-                "items": redirects.joined(separator: " | "),
+            guard let original = task.originalRequest else { return completionHandler(nil) }
+            AlibabaTokenPlanUsageFetcher.log.info("Alibaba Token Plan redirect", metadata: [
+                "status": "\(response.statusCode)",
+                "from": response.url?.host ?? "unknown",
+                "to": request.url?.host ?? "unknown",
             ])
-    }
-
-    private static func redactedURLDescription(_ url: URL?) -> String {
-        guard let url else { return "unknown" }
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.query = nil
-        components?.fragment = nil
-        return components?.string ?? "\(url.scheme ?? "unknown")://\(url.host ?? "unknown")"
+            completionHandler(AlibabaTokenPlanUsageFetcher.redirectedRequest(
+                original: original, response: response, request: request, cookieHeader: self.cookieHeader))
+        }
     }
 
     static func redirectedRequest(
+        original: URLRequest,
         response: HTTPURLResponse,
         request: URLRequest,
         cookieHeader: String) -> URLRequest?
     {
-        guard request.url?.scheme?.lowercased() == "https" else {
-            return nil
-        }
-
-        var updated = request
-        if self.shouldForwardRedirectCookies(from: response.url, to: request.url) {
-            updated.setValue(cookieHeader, forHTTPHeaderField: "Cookie")
-        } else {
-            updated.setValue(nil, forHTTPHeaderField: "Cookie")
-        }
-        return updated
-    }
-
-    private static func shouldForwardRedirectCookies(from sourceURL: URL?, to targetURL: URL?) -> Bool {
-        guard let sourceHost = sourceURL?.host?.lowercased(),
-              let targetHost = targetURL?.host?.lowercased()
-        else {
-            return false
-        }
-        return sourceHost == targetHost
+        guard let origin = original.url, !response.isAlibabaLoginRedirect,
+              ProviderNetworkProxy.allowsRedirect(from: response.url, to: request.url)
+        else { return nil }
+        // Each task carries just one header. Pin it to the original origin across the entire redirect chain.
+        let routing = OneConsoleCookieRouting(
+            apiURL: origin, dashboardURL: origin, apiCookieHeader: cookieHeader, dashboardCookieHeader: cookieHeader)
+        return routing.redirectedRequest(forRedirectFrom: original, response: response, to: request)
     }
 
     static func throwIfErrorPayload(_ dictionary: [String: Any]) throws {
@@ -1112,34 +1034,21 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
                 in: dictionary) ??
                 code ??
                 "request was not successful"
-            if self.isLoginOrTokenError(code: code, message: message) {
-                throw AlibabaTokenPlanUsageError.loginRequired
-            }
-            if self.isAuthorizationError(code: code, message: message) {
-                throw AlibabaTokenPlanUsageError.invalidCredentials
-            }
+            try self.checkAuthentication(code: code, message: message)
             throw AlibabaTokenPlanUsageError.apiError(message)
         }
 
-        if self.findBoolValues(forKeys: ["Success", "success"], in: dictionary).contains(false) {
-            // The OneConsole gateway can return an outer success envelope
-            // (`"code": "200"`, `"successResponse": true`) while the nested
-            // `data` frame carries `success: false` with the real `errorCode`.
-            // Read the failure details from that frame first so users see the
-            // actual gateway error instead of the misleading outer `200`.
-            let frame = self.failingSuccessFrame(in: dictionary) ?? dictionary
+        // An outer 200 can mask a gateway error. Read the details from the first failing frame.
+        if let frame = OneConsoleJSON.firstMatch(in: dictionary, transform: { dict in
+            self.parseBool(dict["success"]) == false || self.parseBool(dict["Success"]) == false ? dict : nil
+        }) {
             let code = self.findFirstString(forKeys: ["errorCode", "Code", "code"], in: frame) ??
                 self.findFirstString(forKeys: ["errorCode", "Code", "code"], in: dictionary)
             let message = self.findFirstString(forKeys: ["errorMsg", "Message", "message", "msg"], in: frame) ??
                 self.findFirstString(
                     forKeys: ["errorMsg", "Message", "message", "msg", "Code", "code"],
                     in: dictionary) ?? "request was not successful"
-            if self.isLoginOrTokenError(code: code, message: message) {
-                throw AlibabaTokenPlanUsageError.loginRequired
-            }
-            if self.isAuthorizationError(code: code, message: message) {
-                throw AlibabaTokenPlanUsageError.invalidCredentials
-            }
+            try self.checkAuthentication(code: code, message: message)
             throw AlibabaTokenPlanUsageError.apiError(message)
         }
 
@@ -1157,79 +1066,33 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
             throw AlibabaTokenPlanUsageError.apiError(message)
         }
 
-        let codeText = self.findFirstString(
-            forKeys: ["errorCode", "code", "status", "statusCode"],
-            in: dictionary)?.lowercased()
-        let messageText = self.findFirstString(
-            forKeys: ["errorMsg", "message", "msg", "statusMessage"],
-            in: dictionary)?
-            .lowercased()
-        if self.isLoginOrTokenError(code: codeText, message: messageText) {
+        try self.checkAuthentication(
+            code: self.findFirstString(forKeys: ["errorCode", "code", "status", "statusCode"], in: dictionary),
+            message: self.findFirstString(forKeys: ["errorMsg", "message", "msg", "statusMessage"], in: dictionary))
+    }
+
+    private static func checkAuthentication(code: String?, message: String?) throws {
+        let combined = [code, message]
+            .compactMap { $0?.lowercased() }
+            .joined(separator: " ")
+        if ["login", "tokenerror", "request has expired", "refresh page", "请求已经过期"].contains(where: combined.contains) {
             throw AlibabaTokenPlanUsageError.loginRequired
         }
-        if self.isAuthorizationError(code: codeText, message: messageText) {
-            throw AlibabaTokenPlanUsageError.invalidCredentials
-        }
-    }
-
-    private static func isLoginOrTokenError(code: String?, message: String?) -> Bool {
-        let combined = [code, message]
-            .compactMap { $0?.lowercased() }
-            .joined(separator: " ")
-        return combined.contains("needlogin") ||
-            combined.contains("login") ||
-            combined.contains("postonlyortokenerror") ||
-            combined.contains("tokenerror") ||
-            combined.contains("request has expired") ||
-            combined.contains("refresh page") ||
-            combined.contains("请求已经过期")
-    }
-
-    private static func isAuthorizationError(code: String?, message: String?) -> Bool {
-        let combined = [code, message]
-            .compactMap { $0?.lowercased() }
-            .joined(separator: " ")
         // Workspace permission failures are not credential failures. Treating
         // them as such would evict a valid browser session and repeat the same
         // failure after re-importing it.
         if combined.contains("workspace.notauthorised") ||
             combined.contains("workspace.notauthorized")
         {
-            return false
+            return
         }
-        return combined.contains("notauthorised") ||
-            combined.contains("notauthorized") ||
-            combined.contains("not authorised") ||
-            combined.contains("not authorized") ||
-            combined.contains("unauthorised") ||
-            combined.contains("unauthorized") ||
-            combined.contains("access denied") ||
-            combined.contains("forbidden")
-    }
-
-    /// Finds the first dictionary anywhere in the payload whose own
-    /// `success`/`Success` flag is `false`, so error details can be read from
-    /// the same frame that reported the failure.
-    private static func failingSuccessFrame(in value: Any) -> [String: Any]? {
-        if let dict = value as? [String: Any] {
-            if self.parseBool(dict["success"]) == false || self.parseBool(dict["Success"]) == false {
-                return dict
-            }
-            for nestedValue in dict.values {
-                if let nested = self.failingSuccessFrame(in: nestedValue) {
-                    return nested
-                }
-            }
-            return nil
+        let denied = [
+            "notauthorised", "notauthorized", "not authorised", "not authorized",
+            "unauthorised", "unauthorized", "access denied", "forbidden",
+        ]
+        if denied.contains(where: combined.contains) {
+            throw AlibabaTokenPlanUsageError.invalidCredentials
         }
-        if let array = value as? [Any] {
-            for item in array {
-                if let nested = self.failingSuccessFrame(in: item) {
-                    return nested
-                }
-            }
-        }
-        return nil
     }
 
     private static let planNameKeys = [
@@ -1324,37 +1187,16 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
     ]
 
     private static func findSubscriptionSummary(in payload: [String: Any]) -> [String: Any]? {
-        let quotaKeys = Self.usedQuotaKeys + Self.totalQuotaKeys + Self.remainingQuotaKeys
+        let quotaKeys = Set(Self.usedQuotaKeys + Self.totalQuotaKeys + Self.remainingQuotaKeys)
+        let summaryKeys = quotaKeys.union(Self.subscriptionCountKeys)
         if let data = self.findFirstDictionary(
-            forKeys: ["Data", "data", "successResponse", "success_response"],
-            in: payload),
-            self.containsSubscriptionSummaryFields(data)
+            forKeys: ["Data", "data", "successResponse", "success_response"], in: payload),
+            !summaryKeys.isDisjoint(with: data.keys)
         {
-            // Some consoles (e.g. Qwen Cloud) wrap the quota values inside a nested
-            // `EquityList` entry while the outer dictionary only carries `TotalCount`.
-            // Prefer a nested dictionary that actually contains quota numbers so the
-            // used/total/remaining fields are read from the right level.
-            if quotaKeys.contains(where: { data[$0] != nil }) {
-                return data
-            }
-            if let nested = self.findFirstDictionary(matchingAnyKey: quotaKeys, in: data) {
-                return nested
-            }
-            return data
+            // A count-only envelope can wrap the actual quota in EquityList.
+            return OneConsoleJSON.findObject(containingAnyOf: quotaKeys, in: data) ?? data
         }
-        return self.findFirstDictionary(
-            matchingAnyKey: quotaKeys + Self.subscriptionCountKeys,
-            in: payload)
-    }
-
-    private static func containsSubscriptionSummaryFields(_ payload: [String: Any]) -> Bool {
-        let keys = self.usedQuotaKeys + self.totalQuotaKeys + self.remainingQuotaKeys + self.subscriptionCountKeys
-        return keys.contains { payload[$0] != nil }
-    }
-
-    private static func findPlanName(in payload: [String: Any]) -> String? {
-        self.anyString(for: self.planNameKeys, in: payload) ??
-            self.findFirstString(forKeys: self.planNameKeys, in: payload)
+        return OneConsoleJSON.findObject(containingAnyOf: summaryKeys, in: payload)
     }
 
     private static func findResetDate(in payload: [String: Any]) -> Date? {
@@ -1381,24 +1223,8 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
         OneConsoleJSON.findFirstValue(forExactKeys: keys, in: value, transform: { $0 as? [String: Any] })
     }
 
-    private static func findFirstDictionary(matchingAnyKey keys: [String], in value: Any) -> [String: Any]? {
-        OneConsoleJSON.findObject(containingAnyOf: Set(keys), in: value)
-    }
-
     private static func findFirstString(forKeys keys: [String], in value: Any) -> String? {
         OneConsoleJSON.findFirstValue(forExactKeys: keys, in: value, transform: OneConsoleJSON.string)
-    }
-
-    private static func findBoolValues(forKeys keys: [String], in value: Any) -> [Bool] {
-        if let dict = value as? [String: Any] {
-            let directValues = keys.compactMap { self.parseBool(dict[$0]) }
-            let nestedValues = dict.values.flatMap { self.findBoolValues(forKeys: keys, in: $0) }
-            return directValues + nestedValues
-        }
-        if let array = value as? [Any] {
-            return array.flatMap { self.findBoolValues(forKeys: keys, in: $0) }
-        }
-        return []
     }
 
     private static func findFirstInt(forKeys keys: [String], in value: Any) -> Int? {
@@ -1407,10 +1233,6 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
 
     private static func findFirstDate(forKeys keys: [String], in value: Any) -> Date? {
         OneConsoleJSON.findFirstValue(forExactKeys: keys, in: value, transform: self.parseDate)
-    }
-
-    private static func anyString(for keys: [String], in dict: [String: Any]) -> String? {
-        OneConsoleJSON.firstValue(forKeys: keys, in: dict, transform: OneConsoleJSON.string)
     }
 
     private static func anyDouble(for keys: [String], in dict: [String: Any]) -> Double? {
@@ -1422,18 +1244,7 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
     }
 
     private static func parseDouble(_ raw: Any?) -> Double? {
-        if let value = raw as? Double {
-            return value
-        }
-        if let value = raw as? Int {
-            return Double(value)
-        }
-        if let value = raw as? Int64 {
-            return Double(value)
-        }
-        if let value = raw as? NSNumber {
-            return value.doubleValue
-        }
+        if let value = raw as? NSNumber { return value.doubleValue }
         if let value = OneConsoleJSON.string(raw) {
             let cleaned = value.replacingOccurrences(of: ",", with: "")
             return Double(cleaned)
@@ -1499,20 +1310,16 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
             .1
     }
 
-    private static func hasCSRF(in cookieHeader: String) -> Bool {
-        self.extractCookieValue(name: "login_aliyunid_csrf", from: cookieHeader) != nil ||
-            self.extractCookieValue(name: "csrf", from: cookieHeader) != nil
+    private static func csrfToken(in cookieHeader: String) -> String? {
+        self.extractCookieValue(name: "login_aliyunid_csrf", from: cookieHeader) ??
+            self.extractCookieValue(name: "csrf", from: cookieHeader)
     }
 
-    static func cookieNames(from cookieHeader: String) -> [String] {
-        CookieHeaderNormalizer.pairs(from: cookieHeader)
+    private static func cookieNamesDescription(from cookieHeader: String) -> String {
+        let names = CookieHeaderNormalizer.pairs(from: cookieHeader)
             .map(\.name)
             .filter { !$0.isEmpty }
             .uniquedSorted()
-    }
-
-    static func cookieNamesDescription(from cookieHeader: String) -> String {
-        let names = self.cookieNames(from: cookieHeader)
         return names.isEmpty ? "none" : names.joined(separator: ",")
     }
 

@@ -6,7 +6,7 @@ import Testing
 @testable import CodexBarCore
 
 #if os(macOS)
-import SweetCookieKit
+@testable import SweetCookieKit
 
 @Suite(.serialized)
 struct AlibabaCodingPlanCookieImporterTests {
@@ -189,6 +189,11 @@ struct AlibabaCodingPlanCookieImporterTests {
 
     @Test
     func `domain matching requires exact or label bounded suffix`() {
+        let query = AliyunOneConsoleCookieImporter.cookieQuery(domains: ["aliyun.com", "alibabacloud.com"])
+        for domain in ["evilaliyun.com", "notalibabacloud.com", "aliyun.com.example"] {
+            #expect(!BrowserCookieDomainMatcher.matches(
+                domain: domain, patterns: query.domains, match: query.domainMatch))
+        }
         #expect(AlibabaCodingPlanCookieImporter.matchesCookieDomain("console.aliyun.com"))
         #expect(AlibabaCodingPlanCookieImporter.matchesCookieDomain(".modelstudio.console.alibabacloud.com"))
         #expect(AlibabaCodingPlanCookieImporter.matchesCookieDomain("foo.aliyun.com"))
@@ -223,9 +228,7 @@ struct AlibabaCodingPlanCookieImporterTests {
             })
         let importOrder: BrowserCookieImportOrder = [.firefox, .safari, .chrome]
 
-        let candidates = AlibabaCodingPlanCookieImporter.cookieImportCandidates(
-            browserDetection: detection,
-            importOrder: importOrder)
+        let candidates = importOrder.cookieImportCandidates(using: detection)
 
         let expected: [Browser] = [.firefox, .safari]
         #expect(candidates == expected)
@@ -253,7 +256,7 @@ struct AlibabaCodingPlanCookieImporterTests {
             contents: Data())
 
         let detection = BrowserDetection(homeDirectory: temp.path, cacheTTL: 0)
-        let candidates = AlibabaCodingPlanCookieImporter.cookieImportCandidates(browserDetection: detection)
+        let candidates = AlibabaCodingPlanCookieImporter.importOrder.cookieImportCandidates(using: detection)
 
         #expect(candidates.first == .safari)
         #expect(candidates.contains(.chrome) == false)

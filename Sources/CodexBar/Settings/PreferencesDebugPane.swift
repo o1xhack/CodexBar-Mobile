@@ -16,6 +16,7 @@ struct DebugPane: View {
     @State private var currentFetchProvider: UsageProvider = .codex
     @State private var isLoadingLog = false
     @State private var logText: String = ""
+    @State private var isConfirmingClearCostCache = false
     @State private var isClearingCostCache = false
     @State private var costCacheStatus: String?
     @State private var unknownModelEntries: [UnknownModelDiagnostics.Entry] = []
@@ -38,7 +39,7 @@ struct DebugPane: View {
                 SettingsSection(title: L("section_logging")) {
                     PreferenceToggleRow(
                         title: L("enable_file_logging"),
-                        subtitle: String(format: L("enable_file_logging_subtitle"), self.fileLogPath),
+                        subtitle: String(format: L("enable_file_logging_subtitle"), CodexBarLog.fileLogURL.path),
                         binding: self.$debugFileLoggingEnabled)
                         .onChange(of: self.debugFileLoggingEnabled) { _, newValue in
                             if self.settings.debugFileLoggingEnabled != newValue {
@@ -86,7 +87,7 @@ struct DebugPane: View {
                         .disabled(self.isRunningICloudDiagnostic)
 
                         Button {
-                            self.copyToPasteboard(self.iCloudDiagnosticText ?? "")
+                            copySettingsText(self.iCloudDiagnosticText ?? "")
                         } label: {
                             Label(L("copy"), systemImage: "doc.on.doc")
                         }
@@ -120,7 +121,7 @@ struct DebugPane: View {
                     title: L("section_loading_animations"),
                     caption: L("loading_animations_caption"))
                 {
-                    Picker(L("Animation pattern"), selection: self.animationPatternBinding) {
+                    Picker(L("Animation pattern"), selection: self.$settings.debugLoadingPattern) {
                         Text(L("animation_random_default")).tag(nil as LoadingPattern?)
                         ForEach(LoadingPattern.allCases) { pattern in
                             Text(pattern.displayName).tag(Optional(pattern))
@@ -145,14 +146,9 @@ struct DebugPane: View {
                     title: L("section_probe_logs"),
                     caption: L("probe_logs_caption"))
                 {
-                    Picker(L("Provider"), selection: self.$currentLogProvider) {
-                        ForEach(Self.probeLogProviders, id: \.self) { provider in
-                            Text(ProviderDescriptorRegistry.descriptor(for: provider).metadata.displayName)
-                                .tag(provider)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 460)
+                    self.providerPicker(Self.probeLogProviders, selection: self.$currentLogProvider)
+                        .pickerStyle(.segmented)
+                        .frame(width: 460)
 
                     HStack(spacing: 12) {
                         Button { self.loadLog(self.currentLogProvider) } label: {
@@ -160,7 +156,7 @@ struct DebugPane: View {
                         }
                         .disabled(self.isLoadingLog)
 
-                        Button { self.copyToPasteboard(self.logText) } label: {
+                        Button { copySettingsText(self.logText) } label: {
                             Label(L("copy"), systemImage: "doc.on.doc")
                         }
                         .disabled(self.logText.isEmpty)
@@ -180,7 +176,7 @@ struct DebugPane: View {
                     }
 
                     Button {
-                        self.settings.rerunProviderDetection()
+                        self.settings.runInitialProviderDetectionIfNeeded(force: true)
                         self.loadLog(self.currentLogProvider)
                     } label: {
                         Label(L("rerun_provider_autodetect"), systemImage: "dot.radiowaves.left.and.right")
@@ -188,16 +184,7 @@ struct DebugPane: View {
                     .controlSize(.small)
 
                     ZStack(alignment: .topLeading) {
-                        ScrollView {
-                            Text(self.displayedLog)
-                                .font(.system(.footnote, design: .monospaced))
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(8)
-                        }
-                        .frame(minHeight: 160, maxHeight: 220)
-                        .background(Color(NSColor.textBackgroundColor))
-                        .cornerRadius(6)
+                        self.logPanel(self.displayedLog, minHeight: 160, maxHeight: 220)
 
                         if self.isLoadingLog {
                             ProgressView()
@@ -212,25 +199,14 @@ struct DebugPane: View {
                     title: L("section_fetch_strategy"),
                     caption: L("fetch_strategy_caption"))
                 {
-                    Picker(L("Provider"), selection: self.$currentFetchProvider) {
-                        ForEach(Self.fetchStrategyProviders, id: \.self) { provider in
-                            Text(ProviderDescriptorRegistry.descriptor(for: provider).metadata.displayName)
-                                .tag(provider)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .frame(width: 240)
+                    self.providerPicker(Self.fetchStrategyProviders, selection: self.$currentFetchProvider)
+                        .pickerStyle(.menu)
+                        .frame(width: 240)
 
-                    ScrollView {
-                        Text(self.fetchAttemptsText(for: self.currentFetchProvider))
-                            .font(.system(.footnote, design: .monospaced))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(8)
-                    }
-                    .frame(minHeight: 120, maxHeight: 220)
-                    .background(Color(NSColor.textBackgroundColor))
-                    .cornerRadius(6)
+                    self.logPanel(
+                        self.fetchAttemptsText(for: self.currentFetchProvider),
+                        minHeight: 120,
+                        maxHeight: 220)
                 }
 
                 if !self.settings.debugDisableKeychainAccess {
@@ -240,26 +216,15 @@ struct DebugPane: View {
                     {
                         HStack(spacing: 12) {
                             Button {
-                                self.copyToPasteboard(self.store.openAIDashboardCookieImportDebugLog ?? "")
+                                copySettingsText(self.store.openAIDashboardCookieImportDebugLog ?? "")
                             } label: {
                                 Label(L("copy"), systemImage: "doc.on.doc")
                             }
                             .disabled((self.store.openAIDashboardCookieImportDebugLog ?? "").isEmpty)
                         }
 
-                        ScrollView {
-                            Text(
-                                self.store.openAIDashboardCookieImportDebugLog?.isEmpty == false
-                                    ? (self.store.openAIDashboardCookieImportDebugLog ?? "")
-                                    : L("no_log_yet"))
-                                .font(.system(.footnote, design: .monospaced))
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(8)
-                        }
-                        .frame(minHeight: 120, maxHeight: 180)
-                        .background(Color(NSColor.textBackgroundColor))
-                        .cornerRadius(6)
+                        let log = self.store.openAIDashboardCookieImportDebugLog ?? ""
+                        self.logPanel(log.isEmpty ? L("no_log_yet") : log, minHeight: 120, maxHeight: 180)
                     }
                 }
 
@@ -267,17 +232,22 @@ struct DebugPane: View {
                     title: L("section_caches"),
                     caption: L("caches_caption"))
                 {
-                    // Provider-specific by design: cache activity currently tracks the Codex/Claude scanners.
-                    let isTokenRefreshActive = self.store.isTokenRefreshInFlight(for: .codex)
-                        || self.store.isTokenRefreshInFlight(for: .claude)
-
                     HStack(spacing: 12) {
                         Button {
-                            Task { await self.clearCostCache() }
+                            self.isConfirmingClearCostCache = true
                         } label: {
                             Label(L("clear_cost_cache"), systemImage: "trash")
                         }
-                        .disabled(self.isClearingCostCache || isTokenRefreshActive)
+                        .disabled(!self.canClearCostCache)
+                        .alert(L("clear_cost_cache_confirmation"), isPresented: self.$isConfirmingClearCostCache) {
+                            Button(L("clear_cost_cache"), role: .destructive) {
+                                Task { await self.clearCostCache() }
+                            }
+                            .disabled(!self.canClearCostCache)
+                            Button(L("cancel"), role: .cancel) {}
+                        } message: {
+                            Text(L("clear_cost_cache_warning"))
+                        }
 
                         if let status = self.costCacheStatus {
                             Text(status)
@@ -305,14 +275,9 @@ struct DebugPane: View {
                     title: L("section_notifications"),
                     caption: L("notifications_caption"))
                 {
-                    Picker(L("Provider"), selection: self.$currentLogProvider) {
-                        ForEach(Self.notificationSimulationProviders, id: \.self) { provider in
-                            Text(ProviderDescriptorRegistry.descriptor(for: provider).metadata.displayName)
-                                .tag(provider)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 240)
+                    self.providerPicker(Self.notificationSimulationProviders, selection: self.$currentLogProvider)
+                        .pickerStyle(.segmented)
+                        .frame(width: 240)
 
                     HStack(spacing: 12) {
                         Button {
@@ -355,14 +320,9 @@ struct DebugPane: View {
                     title: L("section_error_simulation"),
                     caption: L("error_simulation_caption"))
                 {
-                    Picker(L("Provider"), selection: self.$currentErrorProvider) {
-                        ForEach(Self.errorSimulationProviders, id: \.self) { provider in
-                            Text(ProviderDescriptorRegistry.descriptor(for: provider).metadata.displayName)
-                                .tag(provider)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 360)
+                    self.providerPicker(Self.errorSimulationProviders, selection: self.$currentErrorProvider)
+                        .pickerStyle(.segmented)
+                        .frame(width: 360)
 
                     TextField(L("Simulated error text"), text: self.$simulatedErrorText, axis: .vertical)
                         .lineLimit(4)
@@ -417,39 +377,10 @@ struct DebugPane: View {
                     self.binaryRow(title: L("codex_binary"), value: self.store.pathDebugInfo.codexBinary)
                     self.binaryRow(title: L("claude_binary"), value: self.store.pathDebugInfo.claudeBinary)
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L("effective_path"))
-                            .font(.callout.weight(.semibold))
-                        ScrollView {
-                            Text(
-                                self.store.pathDebugInfo.effectivePATH.isEmpty
-                                    ? L("unavailable")
-                                    : self.store.pathDebugInfo.effectivePATH)
-                                .font(.system(.footnote, design: .monospaced))
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(6)
-                        }
-                        .frame(minHeight: 60, maxHeight: 110)
-                        .background(Color(NSColor.textBackgroundColor))
-                        .cornerRadius(6)
-                    }
-
+                    let path = self.store.pathDebugInfo.effectivePATH
+                    self.pathRow(title: L("effective_path"), value: path.isEmpty ? L("unavailable") : path)
                     if let loginPATH = self.store.pathDebugInfo.loginShellPATH {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(L("login_shell_path"))
-                                .font(.callout.weight(.semibold))
-                            ScrollView {
-                                Text(loginPATH)
-                                    .font(.system(.footnote, design: .monospaced))
-                                    .textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(6)
-                            }
-                            .frame(minHeight: 60, maxHeight: 110)
-                            .background(Color(NSColor.textBackgroundColor))
-                            .cornerRadius(6)
-                        }
+                        self.pathRow(title: L("login_shell_path"), value: loginPATH)
                     }
                 }
 
@@ -509,8 +440,34 @@ struct DebugPane: View {
         }
     }
 
-    private var fileLogPath: String {
-        CodexBarLog.fileLogURL.path
+    private func providerPicker(_ providers: [UsageProvider], selection: Binding<UsageProvider>) -> some View {
+        Picker(L("Provider"), selection: selection) {
+            ForEach(providers, id: \.self) { provider in
+                Text(ProviderDescriptorRegistry.descriptor(for: provider).metadata.displayName)
+                    .tag(provider)
+            }
+        }
+    }
+
+    private func pathRow(title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.callout.weight(.semibold))
+            self.logPanel(value, minHeight: 60, maxHeight: 110, padding: 6)
+        }
+    }
+
+    private func logPanel(_ text: String, minHeight: CGFloat, maxHeight: CGFloat, padding: CGFloat = 8) -> some View {
+        ScrollView {
+            Text(text)
+                .font(.system(.footnote, design: .monospaced))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(padding)
+        }
+        .frame(minHeight: minHeight, maxHeight: maxHeight)
+        .background(Color(NSColor.textBackgroundColor))
+        .cornerRadius(6)
     }
 
     static let fetchStrategyProviders = Self.sortedByDisplayName(UsageProvider.allCases)
@@ -537,21 +494,11 @@ struct DebugPane: View {
         }
     }
 
-    private var animationPatternBinding: Binding<LoadingPattern?> {
-        Binding(
-            get: { self.settings.debugLoadingPattern },
-            set: { self.settings.debugLoadingPattern = $0 })
-    }
-
     private func replaySelectedAnimation() {
-        var userInfo: [AnyHashable: Any] = [:]
-        if let pattern = self.settings.debugLoadingPattern {
-            userInfo["pattern"] = pattern.rawValue
-        }
         NotificationCenter.default.post(
             name: .codexbarDebugReplayAllAnimations,
             object: nil,
-            userInfo: userInfo.isEmpty ? nil : userInfo)
+            userInfo: self.settings.debugLoadingPattern.map { ["pattern": $0.rawValue] })
         self.store.replayLoadingAnimation(duration: 4)
     }
 
@@ -564,30 +511,23 @@ struct DebugPane: View {
 
     private func loadLog(_ provider: UsageProvider) {
         self.isLoadingLog = true
-        Task {
-            let text = await ProviderInteractionContext.$current.withValue(.userInitiated) {
-                await ProviderRefreshContext.$current.withValue(.regular) {
-                    await self.store.debugLog(for: provider)
-                }
-            }
-            await MainActor.run {
-                self.logText = text
-                self.isLoadingLog = false
+        Task { await self.fetchLog(provider) }
+    }
+
+    private func fetchLog(_ provider: UsageProvider) async {
+        self.logText = await ProviderInteractionContext.$current.withValue(.userInitiated) {
+            await ProviderRefreshContext.$current.withValue(.regular) {
+                await self.store.debugLog(for: provider)
             }
         }
+        self.isLoadingLog = false
     }
 
     private func saveLog(_ provider: UsageProvider) {
         Task {
             if self.logText.isEmpty {
                 self.isLoadingLog = true
-                let text = await ProviderInteractionContext.$current.withValue(.userInitiated) {
-                    await ProviderRefreshContext.$current.withValue(.regular) {
-                        await self.store.debugLog(for: provider)
-                    }
-                }
-                await MainActor.run { self.logText = text }
-                self.isLoadingLog = false
+                await self.fetchLog(provider)
             }
             _ = await ProviderInteractionContext.$current.withValue(.userInitiated) {
                 await ProviderRefreshContext.$current.withValue(.regular) {
@@ -595,12 +535,6 @@ struct DebugPane: View {
                 }
             }
         }
-    }
-
-    private func copyToPasteboard(_ text: String) {
-        let pb = NSPasteboard.general
-        pb.clearContents()
-        pb.setString(text, forType: .string)
     }
 
     private func binaryRow(title: String, value: String?) -> some View {
@@ -616,11 +550,8 @@ struct DebugPane: View {
     private func loadClaudeDump() {
         self.isLoadingLog = true
         Task {
-            let text = await self.store.debugClaudeDump()
-            await MainActor.run {
-                self.logText = text
-                self.isLoadingLog = false
-            }
+            self.logText = await self.store.debugClaudeDump()
+            self.isLoadingLog = false
         }
     }
 
@@ -628,8 +559,16 @@ struct DebugPane: View {
         SessionQuotaNotifier().post(transition: transition, provider: provider, badge: 1)
     }
 
+    private var canClearCostCache: Bool {
+        !self.isClearingCostCache
+            && self.store.tokenRefreshInFlight.isEmpty
+            && self.store.spendDashboardTokenRefreshInFlight.isEmpty
+            && self.store.codexCostCatchUpActivity?.phase != .indexing
+            && self.store.spendDashboardCodexCostCatchUpActivity?.phase != .indexing
+    }
+
     private func clearCostCache() async {
-        guard !self.isClearingCostCache else { return }
+        guard self.canClearCostCache else { return }
         self.isClearingCostCache = true
         self.costCacheStatus = nil
         defer { self.isClearingCostCache = false }

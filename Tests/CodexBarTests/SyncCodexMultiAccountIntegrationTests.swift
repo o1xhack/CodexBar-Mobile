@@ -241,6 +241,7 @@ struct SyncCodexMultiAccountIntegrationTests {
         let (settings, store, mock, coordinator) = try self.setupCoordinator(
             suite: "R5A3-Removal",
             managedAccounts: [alice, bob])
+        store.hasCompletedInitialRefresh = true
 
         // Cycle 1: Alice active. Cache empty → 1 emit.
         settings.codexActiveSource = .managedAccount(id: alice.id)

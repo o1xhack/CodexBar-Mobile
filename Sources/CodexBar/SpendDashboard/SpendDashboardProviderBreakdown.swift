@@ -13,7 +13,9 @@ struct SpendProviderBreakdown: Identifiable, Equatable {
     let hasPartialTokens: Bool
     let hasPartialCost: Bool
     let hasPartialModelHistory: Bool
-    let modelCount: Int
+    var modelCount: Int {
+        self.models.count
+    }
 
     var id: String {
         self.provider.rawValue
@@ -33,14 +35,15 @@ private let spendProviderModelDisplayLimit = 6
 func spendDashboardProviderBreakdowns(
     _ group: SpendDashboardModel.CurrencyGroup) -> [SpendProviderBreakdown]
 {
-    let providerIDs = Set(group.providers.map(\.provider)).union(group.models.map(\.provider))
-    return providerIDs.map { provider in
-        let subscriptions = group.providers.filter { $0.provider == provider }
-        let models = group.models.filter { $0.provider == provider }
+    let accounts = Dictionary(grouping: group.providers, by: \.provider)
+    let modelRows = Dictionary(grouping: group.models, by: \.provider)
+    return Set(accounts.keys).union(modelRows.keys).map { provider in
+        let subscriptions = accounts[provider] ?? []
+        let models = modelRows[provider] ?? []
         let costs = subscriptions.compactMap(\.totalCost)
         let tokens = subscriptions.compactMap(\.totalTokens)
         let totalCost = SpendDashboardModel.safeCostSum(costs)
-        let totalTokens = tokens.isEmpty ? nil : CheckedSum.integers(tokens)
+        let totalTokens = SpendDashboardModel.safeIntSum(tokens)
         let incompleteRequestCount = CostUsageIncompleteRequests.sum(subscriptions.map(\.incompleteRequestCount))
         return SpendProviderBreakdown(
             provider: provider,
@@ -56,8 +59,7 @@ func spendDashboardProviderBreakdowns(
                 (totalTokens == nil && !tokens.isEmpty) || subscriptions.contains(where: \.tokensAreLowerBound),
             hasPartialCost: incompleteRequestCount > 0 || costs.count < subscriptions.count ||
                 (totalCost == nil && !costs.isEmpty) || subscriptions.contains(where: \.costIsLowerBound),
-            hasPartialModelHistory: group.incompleteModelProviders.contains(provider),
-            modelCount: models.count)
+            hasPartialModelHistory: group.incompleteModelProviders.contains(provider))
     }
     .sorted { lhs, rhs in
         switch (lhs.totalCost, rhs.totalCost) {
@@ -75,38 +77,14 @@ func spendDashboardProviderBreakdowns(
     }
 }
 
-func spendDashboardBreakdownMetricText(
-    cost: Double?,
-    tokens: Int?,
-    currencyCode: String,
-    hasPartialCost: Bool = false,
-    hasPartialTokens: Bool = false,
-    incompleteRequestCount: Int = 0,
-    costIsLowerBound: Bool = false,
-    tokensAreLowerBound: Bool = false) -> String
-{
-    let costText = cost.map {
-        let formatted = UsageFormatter.currencyString($0, currencyCode: currencyCode)
-        if costIsLowerBound { return spendDashboardLowerBoundText(formatted, isLowerBound: true) }
-        return hasPartialCost ? "~\(formatted)" : formatted
-    }
-    let tokenText = tokens.map {
-        let formatted = L("%@ tokens", UsageFormatter.tokenCountString($0))
-        if tokensAreLowerBound { return spendDashboardLowerBoundText(formatted, isLowerBound: true) }
-        return hasPartialTokens ? "~\(formatted)" : formatted
-    }
-    let components = [costText, tokenText].compactMap(\.self)
-    return (components.isEmpty ? "—" : components.joined(separator: " · "))
-        + UsageFormatter.incompleteUsageSuffix(incompleteRequestCount)
-}
-
 struct SpendProviderBreakdownRows: View {
     let group: SpendDashboardModel.CurrencyGroup
     @State private var expandedProviders: Set<ProviderInstanceID> = []
 
     var body: some View {
+        let breakdowns = spendDashboardProviderBreakdowns(self.group)
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(self.breakdowns.enumerated()), id: \.element.id) { index, breakdown in
+            ForEach(Array(breakdowns.enumerated()), id: \.element.id) { index, breakdown in
                 if index > 0 {
                     Divider()
                         .padding(.vertical, 6)
@@ -116,19 +94,11 @@ struct SpendProviderBreakdownRows: View {
         }
     }
 
-    private var breakdowns: [SpendProviderBreakdown] {
-        spendDashboardProviderBreakdowns(self.group)
-    }
-
-    private func showsSubscriptionChildren(_ breakdown: SpendProviderBreakdown) -> Bool {
-        breakdown.subscriptions.count > 1
-            || breakdown.subscriptions.contains {
-                $0.displayName != breakdown.displayName || $0.sourceKind != .native
-            }
-    }
-
     private func providerGroup(_ breakdown: SpendProviderBreakdown) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let showsChildren = breakdown.subscriptions.count > 1 || breakdown.subscriptions.contains {
+            $0.displayName != breakdown.displayName || $0.sourceKind != .native
+        }
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 SpendProviderIcon(provider: breakdown.provider)
                 Text(breakdown.displayName)
@@ -136,7 +106,7 @@ struct SpendProviderBreakdownRows: View {
                     .lineLimit(1)
                     .help(breakdown.displayName)
                 Spacer()
-                Text(spendDashboardBreakdownMetricText(
+                Text(spendDashboardMetricText(
                     cost: breakdown.totalCost,
                     tokens: breakdown.totalTokens,
                     currencyCode: self.group.currencyCode,
@@ -152,7 +122,7 @@ struct SpendProviderBreakdownRows: View {
             }
             .padding(.vertical, 5)
 
-            if self.showsSubscriptionChildren(breakdown) {
+            if showsChildren {
                 self.subsectionLabel(breakdown.subscriptions.contains { $0.sourceKind != .native }
                     ? L("Sources") : L("Accounts"))
                 ForEach(Array(breakdown.subscriptions.enumerated()), id: \.element.id) { index, row in
@@ -187,13 +157,13 @@ struct SpendProviderBreakdownRows: View {
             }
 
             if !breakdown.models.isEmpty {
-                if breakdown.models.count > 1 || self.showsSubscriptionChildren(breakdown)
+                if breakdown.models.count > 1 || showsChildren
                     || breakdown.hasPartialModelHistory
                 {
                     self.subsectionLabel(L("Models"), showsPartialWarning: breakdown.hasPartialModelHistory)
                 }
-                let models = self.expandedProviders.contains(breakdown.provider)
-                    ? breakdown.models : Array(breakdown.models.prefix(spendProviderModelDisplayLimit))
+                let isExpanded = self.expandedProviders.contains(breakdown.provider)
+                let models = breakdown.models.prefix(isExpanded ? breakdown.modelCount : spendProviderModelDisplayLimit)
                 ForEach(Array(models.enumerated()), id: \.element.id) { index, row in
                     if index > 0 {
                         self.childDivider
@@ -223,7 +193,6 @@ struct SpendProviderBreakdownRows: View {
                     .accessibilityElement(children: .combine)
                 }
                 if breakdown.modelCount > spendProviderModelDisplayLimit {
-                    let isExpanded = self.expandedProviders.contains(breakdown.provider)
                     Button {
                         if isExpanded {
                             self.expandedProviders.remove(breakdown.provider)

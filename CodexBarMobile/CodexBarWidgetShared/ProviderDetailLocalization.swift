@@ -25,6 +25,8 @@ enum ProviderDetailLocalization {
         "claudeplatform", "fal", "flora", "parallel", "futureagi", "munito",
         "soniox", "traecn", "abliteration", "chatbox", "kimi", "opendesign",
         "siliconflow", "tripo", "googledeveloper", "trustedrouter", "morse",
+        // Upstream v0.88.0 credit providers.
+        "meshy", "higgsfield",
     ]
 
     /// Stable semantic labels currently emitted by bundled provider detail
@@ -95,6 +97,9 @@ enum ProviderDetailLocalization {
         "This month organization limit", "This month account limit", "This month stopped until",
         "Local cost history", "Account-specific history",
         "Personal budget", "No personal budget configured",
+        // Upstream v0.88: Claude Duet, uncapped Codex accounts, Vercel Token Pass and Ollama activity.
+        "Claude Duet credit", "Monthly credits", "Remaining credit", "5-hour window",
+        "Models (last 24 hours)", "Models (last 30 days)", "Daily requests (UTC)", "requests",
     ]
 
     /// These sections deliberately use provider-returned account, team, model,
@@ -112,6 +117,7 @@ enum ProviderDetailLocalization {
         "llmproxy": ["Providers"],
         "llmman": ["Loaded models"],
         "minimax": ["Quota services"],
+        "ollama": ["Models (last 24 hours)", "Models (last 30 days)"],
     ]
 
     static func localized(
@@ -165,6 +171,8 @@ enum ProviderDetailLocalization {
         {
             return .semantic
         }
+        // Ollama model IDs never contain spaces, so this label is always the Mac's remainder row.
+        if providerID == "ollama", row.label == "Other models" { return .semantic }
         return .rowLabel(sectionTitle: section.title)
     }
 
@@ -232,6 +240,23 @@ enum ProviderDetailLocalization {
             return value
         }
         switch providerID {
+        case "codex":
+            return self.localizedCodexUncappedCredits(value, rowLabel: rowLabel, locale: locale) ?? value
+        case "ollama":
+            guard sectionTitle?.hasPrefix("Models (last ") == true else { return value }
+            return self.localizedOllamaActivity(value, locale: locale)
+        case "vercel":
+            guard sectionTitle == "Token Pass" else { return value }
+            if rowLabel == "Monthly reset" { return self.localizedMonthDay(value, locale: locale) ?? value }
+            guard value == "Unavailable" else { return value }
+            return MobileLocalizedString.value(value, defaultValue: value, locale: locale)
+        case "sakana":
+            // The API key source reports its billing mode as the plan.
+            guard rowLabel == nil, sectionTitle == nil,
+                  ["Subscription", "Subscription, then pay-as-you-go", "Pay-as-you-go", "Postpaid invoice"]
+                      .contains(value)
+            else { return value }
+            return MobileLocalizedString.value(value, defaultValue: value, locale: locale)
         case "googledeveloper":
             if sectionTitle == "Cloud credits", rowLabel == "Status",
                self.googleDeveloperUnappliedStates.contains(value)
@@ -431,6 +456,32 @@ enum ProviderDetailLocalization {
         return formatter.string(from: date)
     }
 
+    /// The Mac sends "<amount> used · No cap" for Codex accounts without a monthly limit.
+    private static func localizedCodexUncappedCredits(
+        _ value: String,
+        rowLabel: String?,
+        locale: Locale) -> String?
+    {
+        let suffix = " used · No cap"
+        guard rowLabel == "Monthly credits", value.hasSuffix(suffix) else { return nil }
+        let used = self.localizedFormat("%@ used", argument: String(value.dropLast(suffix.count)), locale: locale)
+        return "\(used) · \(MobileLocalizedString.value("No cap", defaultValue: "No cap", locale: locale))"
+    }
+
+    /// Ollama activity joins request counts, cost and token classes with " · ". Amounts keep the Mac's formatting.
+    private static func localizedOllamaActivity(_ value: String, locale: Locale) -> String {
+        value.components(separatedBy: " · ").map { fragment in
+            if fragment == "1 request" {
+                return MobileLocalizedString.value(fragment, defaultValue: fragment, locale: locale)
+            }
+            for suffix in [" requests", " in", " cached", " out"] where fragment.hasSuffix(suffix) {
+                return self.localizedFormat(
+                    "%@" + suffix, argument: String(fragment.dropLast(suffix.count)), locale: locale)
+            }
+            return fragment
+        }.joined(separator: " · ")
+    }
+
     /// Notion personal allowances send remaining credits and a separate used / total string.
     /// Keep the producer's formatted numbers and translate the unit and usage phrase.
     private static func localizedNotionAllowanceValue(_ value: String, locale: Locale) -> String? {
@@ -525,13 +576,19 @@ enum ProviderDetailLocalization {
         let suffix = " (UTC)"
         guard value.hasPrefix(prefix), value.hasSuffix(suffix) else { return nil }
         let dayText = String(value.dropFirst(prefix.count).dropLast(suffix.count))
-        guard let day = self.claudePlatformUTCDay(dayText) else { return nil }
+        guard let day = self.localizedMonthDay(dayText, locale: locale) else { return nil }
+        return self.localizedFormat("Expires %@ (UTC)", argument: day, locale: locale)
+    }
+
+    /// The Mac's `MMM d[, yyyy]` calendar day in the reader's format. The day itself never shifts.
+    private static func localizedMonthDay(_ text: String, locale: Locale) -> String? {
+        guard let day = self.claudePlatformUTCDay(text) else { return nil }
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = locale
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.setLocalizedDateFormatFromTemplate(day.includesYear ? "yMMMd" : "MMMd")
-        return self.localizedFormat("Expires %@ (UTC)", argument: formatter.string(from: day.date), locale: locale)
+        return formatter.string(from: day.date)
     }
 
     /// Parses the Mac's `MMM d` / `MMM d, yyyy` expiry (en-US month names, Gregorian, UTC). A date

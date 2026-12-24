@@ -463,11 +463,24 @@ enum PreviewData {
         lastUpdated: Date().addingTimeInterval(-45),
         details: [.init(title: "Credits", rows: [.init(label: "Balance", value: "−$2.75")])])
 
+    static let higgsfieldProvider = ProviderUsageSnapshot(
+        providerID: "higgsfield",
+        providerName: "Higgsfield",
+        primary: nil,
+        secondary: nil,
+        accountEmail: nil,
+        loginMethod: "Plus",
+        statusMessage: nil,
+        isError: false,
+        lastUpdated: Date().addingTimeInterval(-45),
+        details: [.init(title: "Credits", rows: [.init(label: "Balance", value: "1,240.5")])])
+
     static let sampleSnapshot = SyncedUsageSnapshot(
         providers: [
             claudeProvider, cursorProvider, openRouterProvider, chatGPTProvider, grokProvider,
             kiroProvider, bedrockProvider, moonshotProvider, zaiProvider,
             openAIDashboardProvider, antigravityMultiAccountProvider, morseProvider,
+            higgsfieldProvider,
         ],
         syncTimestamp: Date().addingTimeInterval(-45),
         deviceName: "MacBook Pro",

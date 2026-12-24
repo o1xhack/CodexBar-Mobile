@@ -12,6 +12,8 @@ extension CostUsageScanner {
         var cacheEncodes = 0
         var fragmentEncodes = 0
         var repricedRows = 0
+        var largestQuotaEncodingBatch = 0
+        var groupedRowCopies = 0
         var normalizationCacheMisses = 0
         var identifierTrims = 0
         var vertexMetadataWalks = 0
@@ -25,12 +27,18 @@ extension CostUsageScanner {
     final class ClaudeScanWorkRecorder: @unchecked Sendable {
         private let lock = NSLock()
         private var metrics = ClaudeScanWorkMetrics()
+        private var inventoryURLs = 0
+        var inventoryURLCount: Int {
+            self.lock.withLock { self.inventoryURLs }
+        }
+
         private var artifactIO = (reads: 0, writes: 0)
 
         func record(_ work: ClaudeScanWork) {
             self.lock.lock()
             defer { self.lock.unlock() }
             switch work {
+            case .inventoryURL: self.inventoryURLs += 1
             case .cacheDecode: self.metrics.cacheDecodes += 1
             case let .transcriptParse(startOffset):
                 self.metrics.transcriptParses += 1
@@ -43,6 +51,9 @@ extension CostUsageScanner {
             case .artifactRead: self.artifactIO.reads += 1
             case .artifactWrite: self.artifactIO.writes += 1
             case .reprice: self.metrics.repricedRows += 1
+            case let .quotaEncodingBatch(count):
+                self.metrics.largestQuotaEncodingBatch = max(count, self.metrics.largestQuotaEncodingBatch)
+            case let .groupedRowCopies(count): self.metrics.groupedRowCopies += count
             case .normalizationCacheMiss: self.metrics.normalizationCacheMisses += 1
             case .identifierTrim: self.metrics.identifierTrims += 1
             case .vertexMetadataWalk: self.metrics.vertexMetadataWalks += 1

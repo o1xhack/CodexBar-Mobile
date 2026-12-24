@@ -6,7 +6,7 @@ import XCTest
 
 @MainActor
 final class MenuLayoutScreenshotRenderTests: XCTestCase {
-    private static let width: CGFloat = 320
+    static let width: CGFloat = 320
     private static let now = Date(timeIntervalSince1970: 1_782_000_000)
     static func accessibilityText(_ element: Any, depth: Int = 0) -> String {
         guard depth < 30, let accessible = element as? NSObject else { return "" }
@@ -96,7 +96,7 @@ final class MenuLayoutScreenshotRenderTests: XCTestCase {
         return self.pngData(hosting: hosting)
     }
 
-    private static func pngData(hosting: NSHostingView<AnyView>) -> Data? {
+    static func pngData(hosting: NSHostingView<AnyView>) -> Data? {
         let size = hosting.fittingSize
         guard size.width > 0, size.height > 0 else { return nil }
         hosting.frame = CGRect(origin: .zero, size: size)
@@ -119,6 +119,69 @@ final class MenuLayoutScreenshotRenderTests: XCTestCase {
         guard let context = NSGraphicsContext(bitmapImageRep: representation) else { return nil }
         hosting.displayIgnoringOpacity(hosting.bounds, in: context)
         return representation.representation(using: .png, properties: [:])
+    }
+
+    func test_uncappedCodexMonthlyCredits() throws {
+        let usage = UsageSnapshot(primary: nil, secondary: nil, updatedAt: Self.now)
+        let credits = CreditsSnapshot(
+            remaining: 0,
+            events: [],
+            updatedAt: Self.now,
+            codexMonthlyCreditsUsed: 1234.5,
+            balanceReadSucceeded: false)
+        func card(
+            _ reading: CreditsSnapshot?,
+            visible: Bool = true,
+            attached: ProviderCostSnapshot? = nil) -> UsageMenuCardView.Model
+        {
+            UsageMenuCardView.Model.make(.init(
+                provider: .codex,
+                metadata: CodexProviderDescriptor.descriptor.metadata,
+                snapshot: usage.with(providerCost: attached),
+                credits: reading,
+                creditsError: nil,
+                dashboardError: nil,
+                tokenSnapshot: nil,
+                tokenError: nil,
+                account: AccountInfo(email: nil, plan: "enterprise"),
+                isRefreshing: false,
+                lastError: nil,
+                usageBarsShowUsed: false,
+                resetTimeDisplayStyle: .countdown,
+                tokenCostUsageEnabled: false,
+                showOptionalCreditsAndExtraUsage: visible,
+                hidePersonalInfo: true,
+                usesLiveSubtitle: false,
+                now: Self.now))
+        }
+
+        let after = card(credits)
+        XCTAssertEqual(after.metrics.map(\.title), ["Monthly credits"])
+        let amount = UsageFormatter.creditsNumberString(from: 1234.5)
+        XCTAssertEqual(after.metrics.first?.statusText, "\(amount) used · No cap")
+        XCTAssertNil(after.metrics.first?.dailyTargetText)
+        XCTAssertNil(after.creditsProgressPercent)
+        XCTAssertNil(after.creditsText)
+        XCTAssertNil(after.providerCost)
+        XCTAssertNil(after.placeholder)
+        XCTAssertTrue(card(credits, visible: false).metrics.isEmpty)
+        let newCap = ProviderCostSnapshot(
+            used: 5,
+            limit: 10,
+            currencyCode: CodexExtraUsageCost.currencyCode,
+            updatedAt: Self.now.addingTimeInterval(1))
+        let capped = card(credits, attached: newCap)
+        XCTAssertTrue(capped.metrics.isEmpty)
+        XCTAssertEqual(capped.providerCost?.percentUsed, 50)
+
+        guard let path = ProcessInfo.processInfo.environment["CODEXBAR_LAYOUT_OVERRIDE_SCREENSHOT_DIR"] else { return }
+        for (stage, model) in [("before", card(nil)), ("after", after)] {
+            let view = AnyView(UsageMenuCardView(model: model, width: Self.width)
+                .environment(\.colorScheme, .dark)
+                .background(Color(nsColor: .windowBackgroundColor)))
+            let png = try XCTUnwrap(Self.pngData(for: view))
+            try png.write(to: URL(fileURLWithPath: path).appendingPathComponent("codex-monthly-\(stage).png"))
+        }
     }
 
     func test_ampTierPaceMatchesSharedPresentation() throws {
@@ -321,53 +384,5 @@ extension MenuLayoutScreenshotRenderTests {
             }
         }
         XCTAssertEqual(settings.explicitQuotaWarningThresholds(provider: .claude, window: .session), [70, 30])
-    }
-}
-
-extension MenuLayoutScreenshotRenderTests {
-    func test_renderMergedGridProof() throws {
-        guard let path = ProcessInfo.processInfo.environment["CODEXBAR_GRID_SCREENSHOT_DIR"] else {
-            throw XCTSkip("Set CODEXBAR_GRID_SCREENSHOT_DIR to render merged icons.")
-        }
-        let directory = URL(fileURLWithPath: path, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let fixture = MenuBarLayoutRendererTests()
-        let renderer = MenuBarLayoutRenderer()
-        let providers: [UsageProvider] = [.codex, .claude, .gemini, .cursor]
-        let percentages = [18.0, 67.0, 42.0, 100.0]
-        for colored in [false, true] {
-            let cells = zip(providers, percentages).map { provider, percent in
-                (name: provider.rawValue, row: renderer.render(
-                    layout: MenuBarLayout(lines: [[.icon, .percent(window: .automatic)]]),
-                    data: fixture.data(automaticUsedPercent: percent, provider: provider, accountLabel: nil),
-                    icon: ProviderBrandIcon.image(for: provider),
-                    options: fixture.options(colorByProvider: colored, forceStackedStyle: true)))
-            }
-            let before = MenuBarLayoutRenderer.composeStackedProviderRows(
-                top: cells[0].row,
-                bottom: cells[1].row,
-                topProviderName: cells[0].name,
-                bottomProviderName: cells[1].name)
-            for (name, rendered) in [
-                ("stacked-before", before),
-                ("grid-three-after", MenuBarLayoutRenderer.composeProviderGrid(Array(cells.prefix(3)), gap: .regular)),
-                ("grid-four-after", MenuBarLayoutRenderer.composeProviderGrid(cells, gap: .regular)),
-            ] {
-                let button = NSButton()
-                _ = StatusItemController.applyMenuBarLayoutContent(rendered, for: button, gap: .regular)
-                let image = try XCTUnwrap(button.image)
-                XCTAssertEqual(image.size.height, 22)
-                let view = AnyView(Image(nsImage: image)
-                    .foregroundStyle(.primary)
-                    .frame(width: 180, height: 24)
-                    .padding(12)
-                    .environment(\.colorScheme, .light)
-                    .background(Color.white))
-                let hosting = NSHostingView(rootView: view)
-                hosting.appearance = NSAppearance(named: .aqua)
-                let png = try XCTUnwrap(Self.pngData(hosting: hosting))
-                try png.write(to: directory.appendingPathComponent("\(name)-\(colored ? "color" : "mono").png"))
-            }
-        }
     }
 }

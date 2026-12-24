@@ -248,6 +248,7 @@ enum MockProviderInjector {
         "fal", "flora", "parallel", "claudeplatform", "futureagi", "munito",
         "soniox", "traecn", "abliteration", "chatbox", "opendesign",
         "siliconflow", "tripo", "googledeveloper", "trustedrouter", "morse",
+        "meshy", "higgsfield", "googleaiultra",
     ]
 
     /// Synthetic providerIDs unique to mocks. Always prefixed `_mock_`.
@@ -340,7 +341,7 @@ enum MockProviderInjector {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         formatter.timeZone = TimeZone(identifier: "UTC")
-        /// 60/40 standard/priority split — synthetic but representative.
+        // 60/40 standard/priority split — synthetic but representative.
         func breakdown(_ label: String, _ cost: Double) -> SyncCostBreakdown {
             SyncCostBreakdown(
                 label: label,
@@ -2074,6 +2075,25 @@ enum MockProviderInjector {
             primaryUsage: nil, primaryLabel: "Credits",
             primaryWindowMinutes: 0, primaryResetsInSeconds: 0,
             primaryResetDescription: "", secondary: nil, thirtyDayCostUSD: nil, sessionCostUSD: nil),
+        // Provider-specific by design: fixtures for the v0.88 bundled providers.
+        .init(
+            providerID: "meshy", providerName: "Meshy",
+            accountLocal: "fixture", loginMethod: "API key",
+            primaryUsage: nil, primaryLabel: "Credits",
+            primaryWindowMinutes: 0, primaryResetsInSeconds: 0,
+            primaryResetDescription: "", secondary: nil, thirtyDayCostUSD: nil, sessionCostUSD: nil),
+        .init(
+            providerID: "higgsfield", providerName: "Higgsfield",
+            accountLocal: "fixture", loginMethod: "Plus",
+            primaryUsage: nil, primaryLabel: "Credits",
+            primaryWindowMinutes: 0, primaryResetsInSeconds: 0,
+            primaryResetDescription: "", secondary: nil, thirtyDayCostUSD: nil, sessionCostUSD: nil),
+        .init(
+            providerID: "googleaiultra", providerName: "Google AI Ultra",
+            accountLocal: "fixture", loginMethod: "Hermes CLI",
+            primaryUsage: 35, primaryLabel: "Monthly allowance",
+            primaryWindowMinutes: 43200, primaryResetsInSeconds: 604_800,
+            primaryResetDescription: "", secondary: nil, thirtyDayCostUSD: nil, sessionCostUSD: nil),
         // Phase G — multi-account second-tab mocks. Each entry below
         // produces a SECOND ProviderUsageSnapshot for an already-
         // present providerID (same provider, different accountLocal
@@ -2355,6 +2375,10 @@ enum MockProviderInjector {
         case "morse":
             return V026MockExtras(details: [.init(title: "Credits", rows: [
                 .init(label: "Balance", value: "−$2.75"),
+            ])])
+        case "meshy", "higgsfield":
+            return V026MockExtras(details: [.init(title: "Credits", rows: [
+                .init(label: "Balance", value: "1,240.5"),
             ])])
         case "zoommate":
             return V026MockExtras(zoomMateCredits: SyncZoomMateCredits(

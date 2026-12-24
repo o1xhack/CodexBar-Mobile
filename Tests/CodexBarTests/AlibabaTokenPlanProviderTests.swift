@@ -4,6 +4,7 @@ import Testing
 @testable import CodexBarCore
 
 // Keep this fixture-driven provider suite together so its regional and account-mode contracts stay reviewable.
+// swiftlint:disable file_length
 
 private func alibabaTokenPlanFixture(_ name: String) throws -> Data {
     try Data(
@@ -64,7 +65,7 @@ struct AlibabaTokenPlanSettingsReaderTests {
 
     @Test
     func `default quota URL targets subscription summary API`() {
-        let url = AlibabaTokenPlanUsageFetcher.defaultQuotaURL
+        let url = AlibabaTokenPlanUsageFetcher.defaultQuotaURL(region: .international)
         #expect(url.host == "modelstudio.console.alibabacloud.com")
         #expect(url.absoluteString.contains("GetSubscriptionSummary"))
         #expect(url.absoluteString.contains("BssOpenAPI-V3"))
@@ -356,6 +357,7 @@ struct AlibabaTokenPlanUsageSnapshotTests {
 }
 
 @Suite(.serialized)
+// swiftlint:disable:next type_body_length
 struct AlibabaTokenPlanUsageParsingTests {
     @Test
     func `parses token plan rate windows with millisecond resets`() throws {
@@ -609,6 +611,181 @@ struct AlibabaTokenPlanUsageParsingTests {
         }
     }
 
+    private static func stubSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [AlibabaTokenPlanStubURLProtocol.self]
+        return URLSession(configuration: configuration)
+    }
+
+    @Test(arguments: ["", "+&=%2B /東京"])
+    func `mainland Personal fetch resolves SEC token and omits hardcoded workspace agent`(suffix: String) async throws {
+        let secToken = "personal-sec-token" + suffix
+        let anonymousID = "fixture-anon" + (suffix.isEmpty ? "" : "+%2B")
+        let apiCookieHeader = "quota_only=quota; cna=\(anonymousID)"
+        defer {
+            AlibabaTokenPlanStubURLProtocol.handler = nil
+        }
+        let usageBody = try #require(String(data: alibabaTokenPlanFixture("personal_usage"), encoding: .utf8))
+        let subscriptionBody = try #require(
+            String(data: alibabaTokenPlanFixture("personal_subscription"), encoding: .utf8))
+        let quotaBody = try #require(
+            String(data: alibabaTokenPlanFixture("personal_quota_config"), encoding: .utf8))
+
+        AlibabaTokenPlanStubURLProtocol.handler = { request in
+            guard let url = request.url else { throw URLError(.badURL) }
+
+            if url.host == "bailian.console.aliyun.com", request.httpMethod == "GET" {
+                #expect(request.value(forHTTPHeaderField: "Cookie") == "dashboard_only=dashboard")
+                if url.path == "/tool/user/info.json" {
+                    let json = """
+                    {
+                      "code": "200",
+                      "data": {
+                        "secToken": "\(secToken)"
+                      },
+                      "successResponse": true
+                    }
+                    """
+                    return Self.makeResponse(url: url, body: json, statusCode: 200)
+                }
+                return Self.makeResponse(url: url, body: "<html></html>", statusCode: 200)
+            }
+
+            #expect(url.host == "bailian-cs.console.aliyun.com")
+            #expect(request.httpMethod == "POST")
+            #expect(request.value(forHTTPHeaderField: "Cookie") == apiCookieHeader)
+            #expect(request.value(forHTTPHeaderField: "Origin") == "https://bailian.console.aliyun.com")
+            let body = Self.requestBodyString(from: request)
+            let fields = try FormBodyTestSupport.decode(Data(body.utf8))
+            #expect(Set(fields.keys) == ["product", "action", "region", "language", "params", "sec_token"])
+            #expect(fields["sec_token"] == secToken)
+            let paramsData = try #require(fields["params"]?.data(using: .utf8))
+            let params = try #require(JSONSerialization.jsonObject(with: paramsData) as? [String: Any])
+            let data = try #require(params["Data"] as? [String: Any])
+            let cornerstone = try #require(data["cornerstoneParam"] as? [String: Any])
+            #expect(cornerstone["X-Anonymous-Id"] as? String == anonymousID)
+            #expect(!body.contains("switchAgent"))
+            #expect(body.removingPercentEncoding?.contains("cornerstoneParam") == true)
+
+            let api = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?
+                .first(where: { $0.name == "api" })?
+                .value
+            switch api {
+            case "zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/usage":
+                return Self.makeResponse(url: url, body: usageBody, statusCode: 200)
+            case "zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/subscription":
+                #expect(body.removingPercentEncoding?.contains("sfm_tokenplansolo_public_cn") == true)
+                return Self.makeResponse(url: url, body: subscriptionBody, statusCode: 200)
+            case "zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/quota-config":
+                return Self.makeResponse(url: url, body: quotaBody, statusCode: 200)
+            default:
+                throw URLError(.unsupportedURL)
+            }
+        }
+
+        let session = Self.stubSession()
+        let snapshot = try await AlibabaTokenPlanUsageFetcher.fetchUsage(
+            apiCookieHeader: apiCookieHeader,
+            dashboardCookieHeader: "dashboard_only=dashboard",
+            rateLimitCookieHeader: nil,
+            region: .chinaMainlandPersonal,
+            environment: [:],
+            session: session)
+
+        #expect(snapshot.planName == "Pro")
+        #expect(snapshot.toUsageSnapshot().primary != nil)
+        #expect(snapshot.toUsageSnapshot().secondary != nil)
+    }
+
+    @Test
+    func `Personal fetch continues without SEC token when preflight cannot resolve one`() async throws {
+        defer {
+            AlibabaTokenPlanStubURLProtocol.handler = nil
+        }
+        let usageBody = try #require(String(data: alibabaTokenPlanFixture("personal_usage"), encoding: .utf8))
+
+        AlibabaTokenPlanStubURLProtocol.handler = { request in
+            guard let url = request.url else { throw URLError(.badURL) }
+
+            if url.host == "bailian.console.aliyun.com", request.httpMethod == "GET" {
+                return Self.makeResponse(url: url, body: "<html></html>", statusCode: 200)
+            }
+
+            #expect(url.host == "bailian-cs.console.aliyun.com")
+            let body = Self.requestBodyString(from: request)
+            #expect(!body.contains("sec_token"))
+            let api = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?
+                .first(where: { $0.name == "api" })?
+                .value
+            switch api {
+            case "zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/usage":
+                return Self.makeResponse(url: url, body: usageBody, statusCode: 200)
+            default:
+                return Self.makeResponse(
+                    url: url,
+                    body: "{\"code\":\"200\",\"successResponse\":true}",
+                    statusCode: 200)
+            }
+        }
+
+        let session = Self.stubSession()
+        let snapshot = try await AlibabaTokenPlanUsageFetcher.fetchUsage(
+            apiCookieHeader: "quota_only=quota",
+            dashboardCookieHeader: "dashboard_only=dashboard",
+            rateLimitCookieHeader: nil,
+            region: .chinaMainlandPersonal,
+            environment: [:],
+            session: session)
+
+        #expect(snapshot.fiveHourUsedPercent != nil)
+        #expect(snapshot.weeklyUsedPercent != nil)
+    }
+
+    @Test
+    func `nested workspace authorization failure remains a provider error instead of API error 200`() {
+        // Live envelope observed for Personal/Solo requests missing valid
+        // workspace state (issue #2500): the outer envelope claims success
+        // while the nested frame carries the real gateway error.
+        let payload: [String: Any] = [
+            "code": "200",
+            "data": [
+                "success": false,
+                "httpStatus": 200,
+                "errorCode": "BailianGateway.Workspace.NotAuthorised",
+                "api": "zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/usage",
+                "errorMsg": "BailianGateway.Workspace.NotAuthorised",
+            ],
+            "httpStatusCode": "200",
+            "requestId": "676df096-861c-4d38-974c-b93f2f16083e",
+            "successResponse": true,
+        ]
+
+        #expect(throws: AlibabaTokenPlanUsageError.apiError("BailianGateway.Workspace.NotAuthorised")) {
+            try AlibabaTokenPlanUsageFetcher.throwIfErrorPayload(payload)
+        }
+    }
+
+    @Test
+    func `nested gateway failure surfaces the real error message`() {
+        let payload: [String: Any] = [
+            "code": "200",
+            "data": [
+                "success": false,
+                "httpStatus": 200,
+                "errorCode": "BailianGateway.Quota.ServiceUnavailable",
+                "errorMsg": "quota service unavailable",
+            ],
+            "httpStatusCode": "200",
+            "successResponse": true,
+        ]
+
+        #expect(throws: AlibabaTokenPlanUsageError.apiError("quota service unavailable")) {
+            try AlibabaTokenPlanUsageFetcher.throwIfErrorPayload(payload)
+        }
+    }
+
     @Test
     func `SEC token preflight falls back to user info`() async throws {
         defer {
@@ -689,9 +866,7 @@ struct AlibabaTokenPlanUsageParsingTests {
             throw URLError(.unsupportedURL)
         }
 
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [AlibabaTokenPlanStubURLProtocol.self]
-        let session = URLSession(configuration: configuration)
+        let session = Self.stubSession()
         let snapshot = try await AlibabaTokenPlanUsageFetcher.fetchUsage(
             apiCookieHeader: "login_aliyunid_ticket=ticket; raw_only=keep",
             dashboardCookieHeader: "login_aliyunid_ticket=ticket; raw_only=keep",
@@ -1119,9 +1294,7 @@ struct AlibabaTokenPlanUsageParsingTests {
             AlibabaTokenPlanStubURLProtocol.handler = nil
         }
 
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [AlibabaTokenPlanStubURLProtocol.self]
-        let session = URLSession(configuration: configuration)
+        let session = Self.stubSession()
         let snapshot = try await AlibabaTokenPlanUsageFetcher.fetchUsage(
             apiCookieHeader: "login_aliyunid_ticket=ticket",
             dashboardCookieHeader: "login_aliyunid_ticket=ticket",
@@ -1147,6 +1320,7 @@ struct AlibabaTokenPlanUsageParsingTests {
         var sameHostRequest = URLRequest(url: sameHostURL)
         sameHostRequest.setValue("old=value", forHTTPHeaderField: "Cookie")
         let sameHostRedirect = try #require(AlibabaTokenPlanUsageFetcher.redirectedRequest(
+            original: URLRequest(url: sourceURL),
             response: response,
             request: sameHostRequest,
             cookieHeader: "login_aliyunid_ticket=ticket"))
@@ -1155,12 +1329,14 @@ struct AlibabaTokenPlanUsageParsingTests {
         var crossHostRequest = URLRequest(url: crossHostURL)
         crossHostRequest.setValue("old=value", forHTTPHeaderField: "Cookie")
         let crossHostRedirect = try #require(AlibabaTokenPlanUsageFetcher.redirectedRequest(
+            original: URLRequest(url: sourceURL),
             response: response,
             request: crossHostRequest,
             cookieHeader: "login_aliyunid_ticket=ticket"))
         #expect(crossHostRedirect.value(forHTTPHeaderField: "Cookie") == nil)
 
         let insecureRedirect = AlibabaTokenPlanUsageFetcher.redirectedRequest(
+            original: URLRequest(url: sourceURL),
             response: response,
             request: URLRequest(url: insecureURL),
             cookieHeader: "login_aliyunid_ticket=ticket")
@@ -1180,6 +1356,7 @@ struct AlibabaTokenPlanUsageParsingTests {
         request.setValue("api_only=wrong", forHTTPHeaderField: "Cookie")
 
         let redirected = try #require(AlibabaTokenPlanUsageFetcher.redirectedRequest(
+            original: URLRequest(url: sourceURL),
             response: response,
             request: request,
             cookieHeader: "dashboard_only=keep"))
@@ -1353,14 +1530,6 @@ struct AlibabaTokenPlanCLIUsageTests {
     @Test
     func `descriptor offers Auto CLI and Web sources`() {
         #expect(AlibabaTokenPlanProviderDescriptor.descriptor.fetchPlan.sourceModes == [.auto, .cli, .web])
-        #expect(AlibabaTokenPlanProviderDescriptor.descriptor.cli.isBrowserSupportExempt(
-            sourceMode: .auto,
-            environment: nil,
-            settings: nil))
-        #expect(AlibabaTokenPlanProviderDescriptor.descriptor.cli.isBrowserSupportExempt(
-            sourceMode: .cli,
-            environment: nil,
-            settings: nil))
     }
 }
 
@@ -1397,6 +1566,65 @@ struct AlibabaTokenPlanPersonalUsageRetryTests {
                 return AlibabaTokenPlanUsageParsingTests.makeResponse(url: url, body: quota, statusCode: 200)
             default:
                 throw URLError(.unsupportedURL)
+            }
+        }
+    }
+
+    @Test
+    func `a POST rewritten to a GET does not follow a login redirect`() throws {
+        let url = try #require(URL(string: "https://bailian.console.aliyun.com/data/api.json"))
+        let login = try #require(URL(string: "https://account.aliyun.com/login"))
+        var original = URLRequest(url: url)
+        original.httpMethod = "POST"
+        let response = try #require(HTTPURLResponse(
+            url: url, statusCode: 302, httpVersion: nil, headerFields: ["Location": login.absoluteString]))
+        let redirect = AlibabaTokenPlanUsageFetcher.redirectedRequest(
+            original: original, response: response, request: URLRequest(url: login), cookieHeader: "session=fixture")
+        #expect(redirect == nil)
+    }
+
+    @Test(arguments: [AlibabaTokenPlanAPIRegion.chinaMainland, .chinaMainlandPersonal])
+    func `login redirects reject Team and Personal sessions`(region: AlibabaTokenPlanAPIRegion) async throws {
+        defer { AlibabaTokenPlanPersonalStubURLProtocol.handler = nil }
+        AlibabaTokenPlanPersonalStubURLProtocol.handler = { request in
+            let url = try #require(request.url)
+            let response = try #require(HTTPURLResponse(
+                url: url, statusCode: 302, httpVersion: nil, headerFields: ["Location": "https://signin.aliyun.com/"]))
+            return (response, Data())
+        }
+        let strategy = AlibabaTokenPlanWebFetchStrategy { headers, target, environment in
+            try await AlibabaTokenPlanUsageFetcher.fetchUsage(
+                apiCookieHeader: headers.apiCookieHeader,
+                dashboardCookieHeader: headers.dashboardCookieHeader,
+                rateLimitCookieHeader: headers.rateLimitCookieHeader,
+                region: target,
+                environment: environment,
+                session: Self.stubSession())
+        }
+        let settings = ProviderSettingsSnapshot.make(alibabaTokenPlan: .init(
+            cookieSource: .auto, manualCookieHeader: nil, apiRegion: region))
+        let context = ProviderFetchTestFixture.make(runtime: .cli, sourceMode: .web, env: [:], settings: settings)
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: base) }
+        try await CookieHeaderCache.withLegacyBaseURLOverrideForTesting(base) {
+            try await KeychainCacheStore.withServiceOverrideForTesting("redirect-\(UUID())") {
+                try await KeychainCacheStore.withImplicitTestStoreForTesting {
+                    let headers = AlibabaTokenPlanCookieHeaders(
+                        apiCookieHeader: "a=b", dashboardCookieHeader: "c=d", rateLimitCookieHeader: nil)
+                    CookieHeaderCache.store(
+                        provider: .alibabatokenplan,
+                        scope: region.cookieCacheScope,
+                        cookieHeader: headers.cacheCookieHeader,
+                        sourceLabel: "Fixture")
+                    try await AlibabaCodingPlanCookieImporter.withImportSessionOverrideForTesting { _, _ in
+                        throw AlibabaCodingPlanSettingsError.missingCookie(details: "Fixture")
+                    } operation: {
+                        _ = await #expect(throws: AlibabaTokenPlanSettingsError.self) {
+                            try await strategy.fetch(context)
+                        }
+                    }
+                    #expect(CookieHeaderCache.load(provider: .alibabatokenplan, scope: region.cookieCacheScope) == nil)
+                }
             }
         }
     }

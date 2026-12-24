@@ -181,6 +181,11 @@
 "Gateway region" = "网关区域";
 "Gemini CLI not found" = "未找到 Gemini CLI";
 "General" = "通用";
+
+"Network proxy" = "网络代理";
+"Proxy (optional)" = "代理（可选）";
+"Leave empty to use the system proxy. Restart CodexBar to apply changes." = "留空以使用系统代理。重新启动 CodexBar 以应用更改。";
+"HTTP, HTTPS or SOCKS5 host:port. No proxy authentication. Remote requests fail if the proxy is unavailable. Localhost, loopback, link-local and .local destinations connect directly." = "HTTP、HTTPS 或 SOCKS5 host:port。不支持代理身份验证。代理不可用时，远程请求将失败。localhost、回环地址、链路本地地址和 .local 目标直接连接。";
 "GitHub" = "GitHub";
 "GitHub Copilot Login" = "GitHub Copilot 登录";
 "GitHub Login" = "GitHub 登录";
@@ -307,6 +312,9 @@
 "Updates unavailable in this build." = "此构建中更新不可用。";
 "Usage" = "用量";
 "Usage breakdown" = "用量明细";
+"Muse CLI" = "Muse CLI";
+"OAuth" = "OAuth";
+"To request direct access, choose OAuth and click Refresh." = "如需直接访问钥匙串，请选择 OAuth，再点按“刷新”。";
 "Usage source" = "用量来源";
 "Use international or China mainland console gateways for quota fetches." = "使用国际或中国大陆控制台网关获取配额。";
 "Version" = "版本";
@@ -386,6 +394,7 @@
 "cost_auto_refresh_info" = "自动刷新：全局间隔（最短 5 分钟）· 超时：10 分钟";
 "cost_comparison_periods_title" = "显示更短的对比周期";
 "cost_comparison_periods_subtitle" = "当 7 天、30 天和 90 天处于所选历史窗口内时，添加相应汇总。这些汇总复用同一次本地扫描。";
+"claude_cli_refresh_caption" = "即使设置了更短的刷新间隔，后台刷新也可能在 15 分钟内重复使用 CLI 的读数。点按“刷新”可立即查看最新用量。";
 "refresh_interval_title" = "刷新间隔";
 "manual_refresh_hint" = "自动刷新已关闭；请使用菜单中的“刷新”命令。";
 "refresh_on_open_title" = "打开菜单时刷新";
@@ -576,9 +585,11 @@
 "openai_cookies_caption" = "上次 OpenAI Cookie 尝试中的 Cookie 导入和 WebKit 抓取日志。";
 "no_log_yet" = "尚无日志。请在“提供商”→“Codex”中更新 OpenAI Cookie 以运行导入。";
 "section_caches" = "缓存";
-"caches_caption" = "清除缓存的费用扫描结果或浏览器 Cookie 缓存。";
+"caches_caption" = "清除本地费用历史或缓存的浏览器 Cookie。";
 "clear_cookie_cache" = "清除 Cookie 缓存";
-"clear_cost_cache" = "清除费用缓存";
+"clear_cost_cache" = "清除费用历史";
+"clear_cost_cache_confirmation" = "清除所有账号的费用历史？";
+"clear_cost_cache_warning" = "清除后，无法恢复已压缩 Codex 会话的费用记录。";
 "section_notifications" = "通知";
 "notifications_caption" = "触发 5 小时会话窗口的测试通知（耗尽/恢复）。";
 "post_depleted" = "发布耗尽通知";
@@ -670,7 +681,7 @@
 "Image Generation" = "图像生成";
 "No local data found" = "未找到本地数据";
 "Credits unavailable; keep Codex running to refresh." = "额度暂不可用；请保持 Codex 运行后再刷新。";
-"No available fetch strategy for minimax." = "没有可用的 MiniMax 抓取策略。";
+"Check the usage source and sign-in details for %@." = "请检查 %@ 的用量数据来源和登录信息。";
 "No OpenCode session cookies found in browsers." = "在浏览器中未找到 OpenCode 会话 Cookie。";
 "Today" = "今日";
 "Today tokens" = "今日 token 用量";
@@ -905,6 +916,9 @@
 "Access key ID" = "访问密钥 ID";
 "Add Account" = "添加账号";
 "Adding Account…" = "正在添加账号…";
+"Weekly limit reached" = "已达到每周限额";
+"antigravity_cli_install" = "请安装 Antigravity CLI 或将其更新至 agy v1.5.22 或更高版本。";
+"antigravity_cli_run_command" = "在终端中运行 %@，然后刷新 CodexBar。";
 "Antigravity login failed" = "Antigravity 登录失败";
 "Antigravity login timed out" = "Antigravity 登录超时";
 "Auth source" = "认证来源";
@@ -2063,6 +2077,7 @@
 "Current" = "当前";
 "Refill" = "补充额度";
 "Monthly credits" = "每月 额度";
+"No cap" = "无上限";
 "Nous Portal cost summary is not available." = "Nous 门户成本摘要不可用。";
 "Rolling" = "滚动";
 "Voices" = "语音";
@@ -2110,6 +2125,7 @@
 "Five-hour quota" = "5 小时额度";
 "Weekly tokens" = "每周 token";
 "Synthetic cost summary is not supported." = "暂不支持 Synthetic 费用汇总。";
+"Unlimited" = "无限制";
 "Add-on credits" = "额外购买的额度";
 "Store multiple Replicate Cookie headers." = "保存多个 Replicate Cookie 请求头。";
 "Fuel Pack" = "燃料包";
@@ -2232,7 +2248,7 @@
 
 "Add folder…" = "添加文件夹…";
 "Additional Gemini profile homes" = "额外的 Gemini 配置主目录";
-"Optional. Select each profile's .gemini folder to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "可选。选择各配置的 .gemini 文件夹，合并本地 Token 用量和费用历史。默认主目录始终包含在内，不影响登录或配额。";
+"Optional. Select each profile's Gemini folder (usually .gemini; for T3 Code, the profile folder containing antigravity-acp) to combine local token and cost history. The primary home is always included. Does not change sign-in or quotas." = "可选。选择各配置的 Gemini 文件夹（通常为 .gemini；T3 Code 则选择包含 antigravity-acp 的配置目录），合并本地 Token 用量和费用历史。默认主目录始终包含在内，不影响登录或配额。";
 
 /* Selected browser profile */
 "Browser profile" = "浏览器配置文件";
@@ -2657,6 +2673,11 @@
 "Tripo is rate limiting requests. Try again later." = "Tripo 正在限制请求频率。请稍后重试。";
 "Tripo request failed. Try refreshing later." = "Tripo 请求失败。请稍后尝试刷新。";
 "Tripo returned an unrecognized response. Update CodexBar and try again." = "Tripo 返回了无法识别的响应。请更新 CodexBar 后重试。";
+"Meshy" = "Meshy";
+"Show Meshy usage" = "显示 Meshy 用量";
+"Meshy is rate limiting requests. Try again later." = "Meshy 正在限制请求频率。请稍后重试。";
+"Meshy request failed. Try refreshing later." = "Meshy 请求失败。请稍后尝试刷新。";
+"Meshy returned an unrecognized response. Update CodexBar and try again." = "Meshy 返回了无法识别的响应。请更新 CodexBar 后重试。";
 
 /* Provider setup guidance. */
 "Authorize GitHub's device code to save a Copilot token account." = "授权 GitHub 设备代码以保存 Copilot 令牌账户。";
@@ -2702,6 +2723,7 @@
 "TrustedRouter request failed. Try refreshing later." = "TrustedRouter 请求失败。请稍后尝试刷新。";
 "TrustedRouter returned an unrecognized response. Update CodexBar and try again." = "TrustedRouter 返回了无法识别的响应。请更新 CodexBar 后重试。";
 "MiMo returned an unrecognized response. Update CodexBar and try again." = "MiMo 返回了无法识别的响应。请更新 CodexBar 后重试。";
+"International" = "国际版";
 "China mainland" = "中国大陆";
 "Singapore" = "新加坡";
 "MiMo is rate limiting requests. Try again later." = "MiMo 正在限制请求频率。请稍后重试。";
@@ -2735,6 +2757,16 @@
 "Morse is rate limiting requests. Try again later." = "Morse 正在限制请求频率。请稍后重试。";
 "Morse request failed. Try refreshing later." = "Morse 请求失败。请稍后尝试刷新。";
 "Morse returned an unrecognized response. Update CodexBar and try again." = "Morse 返回了无法识别的响应。请更新 CodexBar 后重试。";
+"Higgsfield" = "Higgsfield";
+"Show Higgsfield usage" = "显示 Higgsfield 用量";
+"Run higgsfield auth login and select a workspace with higgsfield workspace set <id>." = "运行 higgsfield auth login，然后用 higgsfield workspace set <id> 选择工作区。";
+"Higgsfield is rate limiting requests. Try again later." = "Higgsfield 正在限制请求频率。请稍后重试。";
+"Higgsfield request failed. Try refreshing later." = "Higgsfield 请求失败。请稍后尝试刷新。";
+"Higgsfield returned an unrecognized response. Update CodexBar and try again." = "Higgsfield 返回了无法识别的响应。请更新 CodexBar 后重试。";
+"Google AI Ultra" = "Google AI Ultra";
+"Show Google AI Ultra usage" = "显示 Google AI Ultra 用量";
+"Monthly allowance" = "每月额度";
+"Google AI Ultra cost summary is not available." = "Google AI Ultra 成本摘要不可用。";
 "cache_savings_title" = "按 API 标价估算的缓存节省";
 "cache_savings_help" = "估算相同提示词作为普通输入按 API 标价计费的差额，与订阅费用分开。缓存写入时长未知时使用一小时费率。未定价或不适用 API 价格的请求不计入。";
 "cache_savings_ratio" = "节省额 / 同批请求的 API 估算费用：%@ 倍。";
@@ -2749,6 +2781,8 @@
 "Weekly reset" = "每周重置";
 "G W" = "G 周";
 "C/G W" = "C/G 周";
+"G 5h" = "G 5 小时";
+"C/G 5h" = "C/G 5 小时";
 "Gemini weekly" = "Gemini 每周";
 "Claude/GPT weekly" = "Claude/GPT 每周";
 "Gemini 5-hour" = "Gemini 5 小时";

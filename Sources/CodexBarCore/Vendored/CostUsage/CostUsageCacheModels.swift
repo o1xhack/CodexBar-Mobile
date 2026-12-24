@@ -30,6 +30,16 @@ struct CostUsageCache: Codable, Equatable, @unchecked Sendable {
     var roots: [String: Int64]?
 }
 
+struct CostUsageCodexLiveDiscovery: Codable, Equatable, Sendable {
+    struct Directory: Codable, Equatable, Sendable {
+        let path: String
+        let modifiedSince: Int64
+    }
+
+    var directories: [Directory] = []
+    var offset: Int64 = 0
+}
+
 struct CostUsageCodexActiveLookbackState: Codable, Equatable {
     var scanSinceKey: String
     var rootPaths: [String]
@@ -44,6 +54,8 @@ struct CostUsageCodexActiveLookbackState: Codable, Equatable {
     var currentWindowFlatDirectoryOffsetByRoot: [String: Int64]?
     var completedCurrentWindowFlatRootPaths: [String]?
     var cacheWideMigrationQueueActive: Bool?
+    var nextLiveFileIndex: Int?
+    var liveDiscovery: CostUsageCodexLiveDiscovery?
 }
 
 struct CostUsageCodexSessionDiscovery: Codable, Equatable {
@@ -287,14 +299,24 @@ struct CostUsageCodexPreviousReport: Codable, Equatable {
     var scanUntilKey: String?
     var timeZoneIdentifier: String?
     var roots: [String: Int64]?
+    /// The day span, clamped to the captured window, touched by forks whose parent is confirmed
+    /// missing. Reuse over an overlapping range is a lower bound. Optional so reports persisted
+    /// before these fields decode as `nil` (no gap).
+    var missingParentGapSinceKey: String?
+    var missingParentGapUntilKey: String?
+    /// A measured subtotal can advance before the inventory proves coverage.
+    var isPartial: Bool?
 
     init?(
         report: CostUsageDailyReport,
         cache: CostUsageCache,
         reportSinceKey: String,
-        reportUntilKey: String)
+        reportUntilKey: String,
+        calendar: Calendar? = nil)
     {
-        guard !report.data.isEmpty else { return nil }
+        let span = Self.missingParentGapSpan(
+            cache: cache, sinceKey: reportSinceKey, untilKey: reportUntilKey, calendar: calendar)
+        guard !report.data.isEmpty || span != nil else { return nil }
         self.data = report.data.map(Entry.init)
         self.summary = report.summary.map(Summary.init)
         self.hourly = report.hourly.isEmpty ? nil : report.hourly.map(HourlyEntry.init)
@@ -304,6 +326,61 @@ struct CostUsageCodexPreviousReport: Codable, Equatable {
         self.scanUntilKey = reportUntilKey
         self.timeZoneIdentifier = cache.timeZoneIdentifier
         self.roots = cache.roots
+        self.missingParentGapSinceKey = span?.sinceKey
+        self.missingParentGapUntilKey = span?.untilKey
+    }
+
+    /// Whether reusing this report over `sinceKey...untilKey` overlaps a missing-parent gap.
+    func hasMissingParentGap(sinceKey: String, untilKey: String) -> Bool {
+        guard let gapSince = self.missingParentGapSinceKey, let gapUntil = self.missingParentGapUntilKey
+        else { return false }
+        return gapSince <= untilKey && gapUntil >= sinceKey
+    }
+
+    private static func missingParentGapSpan(
+        cache: CostUsageCache,
+        sinceKey: String,
+        untilKey: String,
+        calendar: Calendar?) -> (sinceKey: String, untilKey: String)?
+    {
+        let dayCalendar = calendar ?? {
+            var fallback = CostUsageScanner.CostUsageDayRange.localGregorianCalendar()
+            if let identifier = cache.timeZoneIdentifier, let timeZone = TimeZone(identifier: identifier) {
+                fallback.timeZone = timeZone
+            }
+            return fallback
+        }()
+        func dayKey(_ unixMs: Int64) -> String {
+            CostUsageScanner.CostUsageDayRange.dayKey(
+                from: Date(timeIntervalSince1970: TimeInterval(unixMs) / 1000),
+                calendar: dayCalendar)
+        }
+        var span: (sinceKey: String, untilKey: String)?
+        // Match `historyCoverage`: only forks whose parent is confirmed missing, not still pending.
+        for usage in cache.files.values
+            where CostUsageScanner.isUnresolvedMissingParentFork(usage)
+            && usage.forkBaselineDependencyKey != nil
+            && usage.touchesCodexScanWindow(sinceKey: sinceKey, untilKey: untilKey, calendar: dayCalendar)
+        {
+            // Mirror `touchesCodexScanWindow`: billed days plus the observed event span; an unknown
+            // span covers the whole window.
+            var keys = usage.days.keys.filter {
+                CostUsageScanner.CostUsageDayRange.isInRange(dayKey: $0, since: sinceKey, until: untilKey)
+            }
+            if let first = usage.codexSession?.startedAtUnixMs, let last = usage.codexSession?.latestActivityUnixMs {
+                let firstKey = dayKey(first)
+                let lastKey = dayKey(last)
+                if firstKey <= untilKey, lastKey >= sinceKey {
+                    keys.append(max(firstKey, sinceKey))
+                    keys.append(min(lastKey, untilKey))
+                }
+            } else {
+                keys.append(contentsOf: [sinceKey, untilKey])
+            }
+            guard let lower = keys.min(), let upper = keys.max() else { continue }
+            span = (min(span?.sinceKey ?? lower, lower), max(span?.untilKey ?? upper, upper))
+        }
+        return span
     }
 
     var report: CostUsageDailyReport {
@@ -331,6 +408,37 @@ struct CostUsageCodexPreviousReport: Codable, Equatable {
               let cachedUntil = self.scanUntilKey
         else { return false }
         return scanSinceKey >= cachedSince && scanUntilKey <= cachedUntil
+    }
+}
+
+extension CostUsageTokenSnapshot {
+    package func retainsCodexHistory(over next: Self) -> Bool {
+        guard !next.historyCoverageIsEstablished, !next.hasSettledMissingParentGap else { return false }
+        if self.historyCoverageIsEstablished || self.hasSettledMissingParentGap || self.historyScanIsPartial {
+            return !next.historyScanIsPartial || !next.advancesCodexSubtotal(from: self)
+        }
+        return false
+    }
+
+    package func advancesCodexSubtotal(from previous: Self) -> Bool {
+        guard self.updatedAt >= previous.updatedAt else { return false }
+        let calendar = self.bucketCalendar ?? .current
+        // A retained report may keep its write timestamp when the reporting day rolls over.
+        let end = self.historyEndDate ?? self.updatedAt
+        let order = calendar.compare(end, to: previous.historyEndDate ?? previous.updatedAt, toGranularity: .day)
+        guard order != .orderedAscending else { return false }
+        let rolled = order == .orderedDescending
+        let prior = rolled ? CostReportingPeriod.rolling(days: self.historyDays).entries(
+            previous.daily, now: end, calendar: calendar) : previous.daily
+        let byDay = Dictionary(self.daily.map { ($0.date, $0) }, uniquingKeysWith: { first, _ in first })
+        var advanced = rolled || self.daily.count > prior.count
+        for old in prior {
+            guard let new = byDay[old.date],
+                  (new.totalTokens ?? 0) >= (old.totalTokens ?? 0),
+                  (new.costUSD ?? 0) >= (old.costUSD ?? 0) else { return false }
+            if (new.totalTokens ?? 0) > (old.totalTokens ?? 0) { advanced = true }
+        }
+        return advanced
     }
 }
 

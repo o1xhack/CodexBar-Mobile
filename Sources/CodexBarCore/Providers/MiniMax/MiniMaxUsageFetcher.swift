@@ -41,64 +41,43 @@ public struct MiniMaxUsageFetcher: Sendable {
             region: region,
             environment: environment,
             transport: transport)
+        let quota = try await self.fetchWebQuota(context: context, groupID: groupID, now: now)
+        let snapshot = try await self.attachingSubscriptionMetadataIfAvailable(
+            to: quota, context: context, groupID: groupID)
+        guard includeBillingHistory else { return snapshot }
+        return try await self.attachingBillingIfAvailable(to: snapshot, context: context, now: now)
+    }
+
+    private static func fetchWebQuota(
+        context: WebFetchContext,
+        groupID: String?,
+        now: Date) async throws -> MiniMaxUsageSnapshot
+    {
+        let page: MiniMaxUsageSnapshot
         do {
-            let htmlSnapshot = try await self.fetchCodingPlanHTML(context: context, now: now)
-            if htmlSnapshot.services?.isEmpty != false {
-                do {
-                    Self.log.debug("MiniMax coding plan HTML lacks service quota data, trying remains API")
-                    let remainsSnapshot = try await self.fetchCodingPlanRemains(
-                        context: context,
-                        groupID: groupID,
-                        now: now)
-                        .withPlanNameIfMissing(htmlSnapshot.planName)
-                    let snapshot = try await self.attachingSubscriptionMetadataIfAvailable(
-                        to: remainsSnapshot,
-                        context: context,
-                        groupID: groupID)
-                    return try await self.attachingBillingIfAvailable(
-                        to: snapshot,
-                        context: context,
-                        includeBillingHistory: includeBillingHistory,
-                        now: now)
-                } catch {
-                    if self.shouldRethrowAfterHTMLFallback(error) {
-                        throw error
-                    }
-                    Self.log.debug(
-                        "MiniMax remains API enrichment failed after HTML fallback: \(error.localizedDescription)")
-                }
-            }
-            let snapshot = try await self.attachingSubscriptionMetadataIfAvailable(
-                to: htmlSnapshot,
-                context: context,
-                groupID: groupID)
-            return try await self.attachingBillingIfAvailable(
-                to: snapshot,
-                context: context,
-                includeBillingHistory: includeBillingHistory,
-                now: now)
+            page = try await self.fetchCodingPlanHTML(context: context, now: now)
         } catch let error as MiniMaxUsageError {
             switch error {
-            case .parseFailed:
-                break
-            case let .apiError(message) where ["HTTP 302", "HTTP 404", "HTTP 405"].contains(where: message.contains):
-                break
-            default:
-                throw error
+            case .parseFailed: break
+            case let .apiError(message) where self.isUnavailableEndpoint(message): break
+            default: throw error
             }
             Self.log.debug("MiniMax coding plan page unavailable, trying remains API")
-            let snapshot = try await self.attachingSubscriptionMetadataIfAvailable(
-                to: self.fetchCodingPlanRemains(
-                    context: context,
-                    groupID: groupID,
-                    now: now),
-                context: context,
-                groupID: groupID)
-            return try await self.attachingBillingIfAvailable(
-                to: snapshot,
-                context: context,
-                includeBillingHistory: includeBillingHistory,
-                now: now)
+            return try await self.fetchCodingPlanRemains(context: context, groupID: groupID, now: now)
+        }
+        guard page.services?.isEmpty != false else { return page }
+        Self.log.debug("MiniMax coding plan HTML lacks service quota data, trying remains API")
+        do {
+            return try await self.fetchCodingPlanRemains(context: context, groupID: groupID, now: now)
+                .withPlanNameIfMissing(page.planName)
+        } catch {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled ||
+                error as? MiniMaxUsageError == .invalidCredentials || error is ProviderEndpointOverrideError
+            {
+                throw error
+            }
+            Self.log.debug("MiniMax remains API enrichment failed after HTML fallback: \(error.localizedDescription)")
+            return page
         }
     }
 
@@ -116,18 +95,9 @@ public struct MiniMaxUsageFetcher: Sendable {
         // Historically, MiniMax API token fetching used a China endpoint by default in some configurations. If the
         // user has no persisted region and we default to `.global`, retry the China endpoint when the global host
         // rejects the token so upgrades don't regress existing setups.
-        if region != .global {
-            return try await self.fetchUsageOnce(apiToken: cleaned, region: region, now: now, transport: transport)
-        }
-
         do {
-            return try await self.fetchUsageOnce(
-                apiToken: cleaned,
-                region: .global,
-                now: now,
-                transport: transport)
-        } catch let error as MiniMaxUsageError {
-            guard case .invalidCredentials = error else { throw error }
+            return try await self.fetchUsageOnce(apiToken: cleaned, region: region, now: now, transport: transport)
+        } catch MiniMaxUsageError.invalidCredentials where region == .global {
             Self.log.debug("MiniMax API token rejected for global host, retrying China mainland host")
             do {
                 return try await self.fetchUsageOnce(
@@ -149,34 +119,27 @@ public struct MiniMaxUsageFetcher: Sendable {
         now: Date,
         transport: any ProviderHTTPTransport) async throws -> MiniMaxUsageSnapshot
     {
-        var lastError: Error?
-        var tokenPlanCredentialFailure = false
-        for remainsURL in [region.tokenPlanRemainsURL, region.apiRemainsURL] {
+        do {
+            return try await self.fetchAPIUsageOnce(
+                apiToken: apiToken, remainsURL: region.tokenPlanRemainsURL, now: now, transport: transport)
+        } catch let firstError {
+            guard self.shouldTryNextEndpoint(after: firstError, retryRejectedCredentials: true) else {
+                throw firstError
+            }
+            Self.log.debug("MiniMax token-plan API failed, trying legacy coding-plan endpoint")
             do {
                 return try await self.fetchAPIUsageOnce(
-                    apiToken: apiToken,
-                    remainsURL: remainsURL,
-                    now: now,
-                    transport: transport)
+                    apiToken: apiToken, remainsURL: region.apiRemainsURL, now: now, transport: transport)
             } catch {
-                guard error is MiniMaxUsageError || self.shouldTryNextEndpoint(after: error) else { throw error }
-                lastError = error
-                guard remainsURL == region.tokenPlanRemainsURL,
-                      self.shouldTryNextEndpoint(after: error, retryRejectedCredentials: true)
-                else {
-                    if tokenPlanCredentialFailure {
-                        throw MiniMaxUsageError.invalidCredentials
-                    }
-                    throw error
+                // Keep the official rejection for web fallback, but never mask cancellation or unknown errors.
+                if firstError as? MiniMaxUsageError == .invalidCredentials,
+                   error is MiniMaxUsageError || self.shouldTryNextEndpoint(after: error)
+                {
+                    throw firstError
                 }
-                if case .invalidCredentials? = error as? MiniMaxUsageError {
-                    tokenPlanCredentialFailure = true
-                }
-                Self.log.debug("MiniMax token-plan API failed, trying legacy coding-plan endpoint")
+                throw error
             }
         }
-        if let lastError { throw lastError }
-        throw MiniMaxUsageError.parseFailed("Missing MiniMax API remains URL.")
     }
 
     private static func fetchAPIUsageOnce(
@@ -194,11 +157,7 @@ public struct MiniMaxUsageFetcher: Sendable {
 
         let response = try await self.fetchResponse(for: request, transport: transport)
 
-        do {
-            return try self.parseRemainsResponse(response.data, now: now)
-        } catch let error as MiniMaxUsageError {
-            throw self.normalizedAPITokenError(error)
-        }
+        return try self.parseRemainsResponse(response.data, now: now)
     }
 
     private static func fetchResponse(
@@ -213,11 +172,19 @@ public struct MiniMaxUsageFetcher: Sendable {
         }
 
         guard response.statusCode == 200 else {
-            let body = String(data: response.data, encoding: .utf8) ?? ""
-            Self.log.error("MiniMax returned \(response.statusCode): \(body)")
             if response.statusCode == 401 || response.statusCode == 403 {
                 throw MiniMaxUsageError.invalidCredentials
             }
+            if request.value(forHTTPHeaderField: "Cookie") != nil,
+               response.response.isLoginRedirect(to: [
+                   "account.minimax.io",
+                   "account.minimax.cn",
+                   "account.minimaxi.com",
+               ])
+            {
+                throw MiniMaxUsageError.invalidCredentials
+            }
+            Self.log.error("MiniMax returned HTTP \(response.statusCode)")
             throw MiniMaxUsageError.apiError("HTTP \(response.statusCode)")
         }
 
@@ -239,10 +206,8 @@ public struct MiniMaxUsageFetcher: Sendable {
         return snapshot
     }
 
-    private static func normalizedAPITokenError(_ error: MiniMaxUsageError) -> MiniMaxUsageError {
-        guard case let .apiError(message) = error else { return error }
-        let normalizedMessage = message.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return normalizedMessage == "invalid api key" ? .invalidCredentials : error
+    private static func isUnavailableEndpoint(_ message: String) -> Bool {
+        ["HTTP 302", "HTTP 404", "HTTP 405"].contains(where: message.contains)
     }
 
     private static func shouldTryNextEndpoint(after error: Error, retryRejectedCredentials: Bool = false) -> Bool {
@@ -254,7 +219,7 @@ public struct MiniMaxUsageFetcher: Sendable {
         case .invalidCredentials:
             retryRejectedCredentials
         case let .apiError(message):
-            message.contains("HTTP 302") || message.contains("HTTP 404") || message.contains("HTTP 405")
+            self.isUnavailableEndpoint(message)
         case .networkError, .parseFailed:
             true
         }
@@ -295,6 +260,12 @@ public struct MiniMaxUsageFetcher: Sendable {
             url: url,
             context: context,
             accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+        return try await self.fetchWebResponse(request, context: context, now: now)
+    }
+
+    private static func fetchWebResponse(
+        _ request: URLRequest, context: WebFetchContext, now: Date) async throws -> MiniMaxUsageSnapshot
+    {
         let response = try await self.fetchResponse(for: request, transport: context.transport)
 
         if let contentType = response.response.value(forHTTPHeaderField: "Content-Type"),
@@ -356,19 +327,7 @@ public struct MiniMaxUsageFetcher: Sendable {
                 request.setValue(groupID, forHTTPHeaderField: "X-Group-Id")
             }
         }
-        let response = try await self.fetchResponse(for: request, transport: context.transport)
-
-        if let contentType = response.response.value(forHTTPHeaderField: "Content-Type"),
-           contentType.lowercased().contains("application/json")
-        {
-            return try self.parseRemainsResponse(response.data, now: now)
-        }
-
-        let html = String(data: response.data, encoding: .utf8) ?? ""
-        if self.looksSignedOut(html: html) {
-            throw MiniMaxUsageError.invalidCredentials
-        }
-        return try MiniMaxUsageParser.parse(html: html, now: now)
+        return try await self.fetchWebResponse(request, context: context, now: now)
     }
 
     private static func normalizedTransportError(_ error: Error) -> Error {
@@ -382,23 +341,11 @@ public struct MiniMaxUsageFetcher: Sendable {
         return NSError(domain: original.domain, code: original.code, userInfo: userInfo)
     }
 
-    private static func shouldRethrowAfterHTMLFallback(_ error: Error) -> Bool {
-        if error is CancellationError { return true }
-        if let urlError = error as? URLError, urlError.code == .cancelled { return true }
-        if let minimaxError = error as? MiniMaxUsageError {
-            if case .invalidCredentials = minimaxError { return true }
-        }
-        if error is ProviderEndpointOverrideError { return true }
-        return false
-    }
-
     private static func attachingBillingIfAvailable(
         to snapshot: MiniMaxUsageSnapshot,
         context: WebFetchContext,
-        includeBillingHistory: Bool,
         now: Date) async throws -> MiniMaxUsageSnapshot
     {
-        guard includeBillingHistory else { return snapshot }
         do {
             let billing = try await self.fetchBillingSummary(context: context, now: now)
             return snapshot.withBillingSummary(billing)
@@ -406,12 +353,8 @@ public struct MiniMaxUsageFetcher: Sendable {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {
             throw error
-        } catch let error as MiniMaxUsageError {
-            if case .invalidCredentials = error, context.authorizationToken != nil {
-                throw error
-            }
-            Self.log.debug("MiniMax billing history unavailable: \(error.localizedDescription)")
-            return snapshot
+        } catch MiniMaxUsageError.invalidCredentials where context.authorizationToken != nil {
+            throw MiniMaxUsageError.invalidCredentials
         } catch {
             Self.log.debug("MiniMax billing history unavailable: \(error.localizedDescription)")
             return snapshot
@@ -433,8 +376,7 @@ public struct MiniMaxUsageFetcher: Sendable {
             let url = self.resolveBillingHistoryURL(
                 region: context.region,
                 environment: context.environment,
-                page: page,
-                limit: Self.billingHistoryLimit)
+                page: page)
             let response = try await self.billingHistoryResponse(url: url, context: context)
             guard response.statusCode == 200 else {
                 let body = String(data: response.data, encoding: .utf8) ?? ""
@@ -500,8 +442,6 @@ public struct MiniMaxUsageFetcher: Sendable {
             return try await context.transport.response(for: request)
         } catch let error as URLError where error.code == .badServerResponse {
             throw MiniMaxUsageError.networkError("Invalid response")
-        } catch {
-            throw error
         }
     }
 
@@ -753,16 +693,9 @@ struct MiniMaxServiceItem: Decodable {
         self.timeRange = try container.decodeIfPresent(String.self, forKey: .timeRange)
         self.usage = MiniMaxDecoding.decodeInt(container, forKey: .usage)
         self.limit = MiniMaxDecoding.decodeInt(container, forKey: .limit)
-        // Handle both Double and String for percent (flexible parsing)
-        if let percentDouble = try? container.decodeIfPresent(Double.self, forKey: .percent) {
-            self.percent = percentDouble
-        } else if let percentString = try? container.decodeIfPresent(String.self, forKey: .percent),
-                  let percentValue = Double(percentString)
-        {
-            self.percent = percentValue
-        } else {
-            self.percent = nil
-        }
+        // Unlike balance fields, service percentages reject padded strings.
+        self.percent = (try? container.decode(Double.self, forKey: .percent)) ??
+            (try? container.decode(String.self, forKey: .percent)).flatMap(Double.init)
     }
 }
 
@@ -833,7 +766,7 @@ enum MiniMaxUsageParser {
             throw MiniMaxUsageError.apiError(message)
         }
 
-        guard !payload.data.modelRemains.isEmpty else {
+        guard let first = payload.data.modelRemains.first else {
             throw MiniMaxUsageError.parseFailed("Missing coding plan data.")
         }
 
@@ -883,24 +816,24 @@ enum MiniMaxUsageParser {
         }
 
         // Use first service for backward compatibility fields
-        let first = payload.data.modelRemains.first
-        let hasPercentQuota = first?.currentIntervalRemainingPercent != nil
-        let total = hasPercentQuota && first?.currentIntervalTotalCount == 0 ? nil : first?.currentIntervalTotalCount
-        let remaining = hasPercentQuota && first?.currentIntervalUsageCount == 0
+        let hasPercentQuota = first.currentIntervalRemainingPercent != nil
+        let total = hasPercentQuota && first.currentIntervalTotalCount == 0 ? nil : first.currentIntervalTotalCount
+        let remaining = hasPercentQuota && first.currentIntervalUsageCount == 0
             ? nil
-            : first?.currentIntervalUsageCount
+            : first.currentIntervalUsageCount
         let usedPercent = self.usedPercent(
             total: total,
             remaining: remaining,
-            remainingPercent: first?.currentIntervalRemainingPercent)
+            remainingPercent: first.currentIntervalRemainingPercent)
 
+        let end = self.dateFromEpoch(first.endTime)
         let windowMinutes = self.windowMinutes(
-            start: self.dateFromEpoch(first?.startTime),
-            end: self.dateFromEpoch(first?.endTime))
+            start: self.dateFromEpoch(first.startTime),
+            end: end)
 
         let resetsAt = self.resetsAt(
-            end: self.dateFromEpoch(first?.endTime),
-            remains: first?.remainsTime,
+            end: end,
+            remains: first.remainsTime,
             now: now)
 
         let planName = self.parsePlanName(data: payload.data)
@@ -1179,7 +1112,6 @@ enum MiniMaxUsageParser {
         if lower.hasPrefix("d") { return Int(exactly: (value * 24 * 60).rounded()) }
         if lower.hasPrefix("h") { return Int(exactly: (value * 60).rounded()) }
         if lower.hasPrefix("m") { return Int(exactly: value.rounded()) }
-        if lower.hasPrefix("s"), let minutes = Int(exactly: (value / 60).rounded()) { return max(1, minutes) }
         return nil
     }
 
@@ -1190,23 +1122,10 @@ enum MiniMaxUsageParser {
         }
 
         let pattern = #"(?i)^(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
-              let signRange = Range(match.range(at: 1), in: trimmed),
-              let hourRange = Range(match.range(at: 2), in: trimmed)
-        else {
-            return nil
-        }
-
-        let sign = trimmed[signRange] == "-" ? -1 : 1
-        let hours = Int(trimmed[hourRange]) ?? 0
-        let minutes = if match.range(at: 3).location != NSNotFound,
-                         let minuteRange = Range(match.range(at: 3), in: trimmed)
-        {
-            Int(trimmed[minuteRange]) ?? 0
-        } else {
-            0
-        }
+        guard let parts = self.extractMatch(pattern: pattern, text: trimmed), parts.count >= 2 else { return nil }
+        let sign = parts[0] == "-" ? -1 : 1
+        let hours = Int(parts[1]) ?? 0
+        let minutes = parts.count > 2 ? Int(parts[2]) ?? 0 : 0
         return TimeZone(secondsFromGMT: sign * ((hours * 3600) + (minutes * 60)))
     }
 
@@ -1334,7 +1253,7 @@ enum MiniMaxUsageParser {
             return formatter.date(from: endTimeStr)
         }
 
-        if lowerWindow.contains("hour") || lowerWindow.contains("h") {
+        if lowerWindow.contains("h") {
             let timeComponents = timeRange.split(separator: "-")
             guard timeComponents.count >= 2 else { return nil }
 
@@ -1432,7 +1351,8 @@ enum MiniMaxUsageParser {
     }
 
     private static func makeServiceUsage(_ input: ServiceUsageInput, now: Date) -> MiniMaxServiceUsage? {
-        guard !self.isUnavailableQuotaPlaceholder(input) else { return nil }
+        let isUnlimited = self.isUnlimitedQuotaWindow(input)
+        guard isUnlimited || !self.isUnavailableQuotaPlaceholder(input) else { return nil }
 
         let startTime = self.dateFromEpoch(input.start)
         let endTime = self.dateFromEpoch(input.end)
@@ -1444,7 +1364,6 @@ enum MiniMaxUsageParser {
             timeRange = weeklyRange
         }
 
-        let isUnlimited = self.isUnlimitedQuotaWindow(input, windowType: windowType)
         let resetsAt = isUnlimited ? nil : self.resetsAt(end: endTime, remains: input.remainsTime, now: now)
         let resetDescription = if isUnlimited {
             "Unlimited"
@@ -1493,26 +1412,18 @@ enum MiniMaxUsageParser {
     }
 
     private static func isUnavailableQuotaPlaceholder(_ input: ServiceUsageInput) -> Bool {
-        // Status 3 with an empty quota marks a lane excluded from the subscription, except unlimited weekly text.
-        if let windowType = input.windowTypeOverride, self.isUnlimitedQuotaWindow(input, windowType: windowType) {
-            return false
-        }
-        return input.status == 3 &&
+        input.status == 3 &&
             (input.total ?? 0) == 0 &&
             (input.remaining ?? 0) == 0 &&
             (input.remainingPercent.map { $0 >= 100 } ?? false)
     }
 
-    private static func isUnlimitedQuotaWindow(_ input: ServiceUsageInput, windowType: String) -> Bool {
-        let normalizedService = input.serviceType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let normalizedWindow = windowType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let unlimitedServices = ["text generation", "general"]
-        if input.isWebPercentSchema, input.status == 3, unlimitedServices.contains(normalizedService) {
-            return true
-        }
-        return input.status == 3 &&
-            unlimitedServices.contains(normalizedService) &&
-            normalizedWindow == "weekly" &&
-            (input.remainingPercent.map { $0 >= 100 } ?? false)
+    private static func isUnlimitedQuotaWindow(_ input: ServiceUsageInput) -> Bool {
+        guard input.status == 3 else { return false }
+        let service = input.serviceType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard service == "text generation" || service == "general" else { return false }
+        // Web status applies even when the interval label still needs to be inferred from timestamps.
+        return input.isWebPercentSchema ||
+            (input.windowTypeOverride == "Weekly" && (input.remainingPercent ?? 0) >= 100)
     }
 }

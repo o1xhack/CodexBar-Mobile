@@ -67,64 +67,58 @@ extension UsageStore {
         } else {
             nil
         }
-        let primaryWindow: RateWindow?
-        let secondaryWindow: RateWindow?
-        if provider == .antigravity {
-            primaryWindow = Self.antigravityWindow(snapshot: snapshot, windowMinutes: 5 * 60)
-            secondaryWindow = Self.antigravityWindow(snapshot: snapshot, windowMinutes: 7 * 24 * 60)
-        } else if provider == .cursor, let weekly = CursorProviderDescriptor.sharedWeeklyPool(snapshot: snapshot) {
-            primaryWindow = nil
-            secondaryWindow = weekly
-        } else {
-            let suppressWindows = provider == .mimo || provider == .qoder
-            primaryWindow = suppressWindows ? nil : snapshot.primary
-            secondaryWindow = suppressWindows ? nil : snapshot.secondary
-        }
-        let primaryWindowDisplayLabel: String? = switch provider {
-        case .amp: AmpProviderDescriptor.primaryLabel(snapshot: snapshot)
-        case .aixy: primaryWindow?.label
-        default: nil
-        }
-        let secondaryWindowDisplayLabel: String? = switch provider {
-        case .amp: AmpProviderDescriptor.secondaryLabel(snapshot: snapshot)
-        case .aixy: secondaryWindow?.label
-        default: nil
-        }
         let extraWindows = (snapshot.extraRateWindows ?? []).filter { named in
             (provider == .claude && Self.isClaudeNotifiableExtraWindow(named)) ||
                 (provider == .aixy && named.usageKnown)
         }
-        let usesFamilyWindows = source == .antigravityQuotaSummary
-        let familyWindows = usesFamilyWindows
-            ? (snapshot.extraRateWindows ?? []).filter {
-                $0.id.hasPrefix("antigravity-quota-summary-") && $0.usageKnown
-            }
-            : []
-        // Every model family owns its own threshold history; do not also warn on the aggregate minimum.
-        let windows: [(QuotaWarningWindow, RateWindow?, String?, String?)] = usesFamilyWindows
-            ? familyWindows.compactMap { named in
+        let windows: [WarningLane]
+        if source == .antigravityQuotaSummary {
+            // Every model family owns its own threshold history; do not also warn on the aggregate minimum.
+            windows = (snapshot.extraRateWindows ?? []).compactMap { named in
+                guard named.usageKnown, named.id.hasPrefix("antigravity-quota-summary-") else { return nil }
                 let lane: QuotaWarningWindow
                 switch named.window.windowMinutes {
-                case 300: lane = .session
-                case 10080: lane = .weekly
+                case Self.sessionWindowMinutes: lane = .session
+                case Self.weeklyWindowMinutes: lane = .weekly
                 default: return nil
                 }
                 return (lane, named.window, named.id, named.title)
             }
-            : [
+        } else {
+            let primary: RateWindow?
+            let secondary: RateWindow?
+            if source == .antigravityLegacy {
+                primary = Self.antigravityWindow(snapshot: snapshot, windowMinutes: Self.sessionWindowMinutes)
+                secondary = Self.antigravityWindow(snapshot: snapshot, windowMinutes: Self.weeklyWindowMinutes)
+            } else if provider == .cursor, let weekly = CursorProviderDescriptor.sharedWeeklyPool(snapshot: snapshot) {
+                primary = nil
+                secondary = weekly
+            } else {
+                let suppressWindows = provider == .mimo || provider == .qoder
+                primary = suppressWindows ? nil : snapshot.primary
+                secondary = suppressWindows ? nil : snapshot.secondary
+            }
+            let primaryLabel: String? = switch provider {
+            case .amp: AmpProviderDescriptor.primaryLabel(snapshot: snapshot)
+            case .aixy: primary?.label
+            default: nil
+            }
+            let secondaryLabel: String? = switch provider {
+            case .amp: AmpProviderDescriptor.secondaryLabel(snapshot: snapshot)
+            case .aixy: secondary?.label
+            default: nil
+            }
+            windows = [
+                (Self.quotaWarningLane(for: primary?.period, fallback: .session), primary, primary?.id, primaryLabel),
                 (
-                    Self.quotaWarningLane(for: primaryWindow?.period, fallback: .session),
-                    primaryWindow,
-                    primaryWindow?.id,
-                    primaryWindowDisplayLabel),
-                (
-                    Self.quotaWarningLane(for: secondaryWindow?.period, fallback: .weekly),
-                    secondaryWindow,
-                    secondaryWindow?.id,
-                    secondaryWindowDisplayLabel),
+                    Self.quotaWarningLane(for: secondary?.period, fallback: .weekly),
+                    secondary,
+                    secondary?.id,
+                    secondaryLabel),
             ] + extraWindows.map {
                 (Self.quotaWarningLane(for: $0.window.period, fallback: .weekly), $0.window, $0.id, $0.title)
             }
+        }
         let activeWindowIDs = Set(windows.compactMap(\.2))
         // Family and aggregate lanes use different keys but share the source-transition baseline.
         if source != nil {
@@ -137,15 +131,12 @@ extension UsageStore {
             accountContext.changedAntigravitySource = priorSource.map { $0.source != source } == true
         }
         if notificationsEnabled {
-            for (window, rateWindow, windowID, label) in windows {
+            for lane in windows {
                 self.handleQuotaWarningTransition(
                     provider: provider,
-                    window: window,
-                    rateWindow: rateWindow,
+                    lane: lane,
                     source: source,
-                    accountContext: accountContext,
-                    windowID: windowID,
-                    windowDisplayLabel: label)
+                    accountContext: accountContext)
             }
             // A missing extras payload is not authoritative. When the producer
             // does send that field, keep IDs for promoted windows as well as
@@ -185,6 +176,8 @@ extension UsageStore {
         return named.id.hasPrefix("claude-weekly-scoped-") || named.id == "claude-routines"
     }
 
+    private typealias WarningLane = (QuotaWarningWindow, RateWindow?, String?, String?)
+
     /// The settings surface has two threshold lanes. Calendar-day windows use
     /// the short-cycle session controls; weekly and longer budgets use the
     /// weekly controls. Windows without period metadata keep their historical
@@ -202,13 +195,11 @@ extension UsageStore {
 
     private func handleQuotaWarningTransition(
         provider: UsageProvider,
-        window: QuotaWarningWindow,
-        rateWindow: RateWindow?,
+        lane: WarningLane,
         source: SessionQuotaWindowSource?,
-        accountContext: QuotaWarningAccountContext,
-        windowID: String? = nil,
-        windowDisplayLabel: String? = nil)
+        accountContext: QuotaWarningAccountContext)
     {
+        let (window, rateWindow, windowID, windowDisplayLabel) = lane
         var key = QuotaWarningStateKey(
             provider: provider.instanceID,
             window: window,
@@ -296,10 +287,6 @@ extension UsageStore {
     }
 
     func warningAccountDisplayName(provider: UsageProvider, snapshot: UsageSnapshot) -> String? {
-        guard !self.settings.hidePersonalInfo else { return nil }
-        let account = snapshot.accountEmail(for: provider)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let account, !account.isEmpty else { return nil }
-        return account
+        self.hookAccountDisplayName(provider: provider.instanceID, snapshot: snapshot)
     }
 }

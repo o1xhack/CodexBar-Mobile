@@ -25,7 +25,7 @@ struct MobilePane: View {
         ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 16) {
                 // iCloud Sync
-                SettingsSection(contentSpacing: 12) {
+                SettingsSection {
                     Text(L("mobile_section_icloud_sync"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -44,7 +44,7 @@ struct MobilePane: View {
                 Divider()
 
                 // iOS Push Notifications (independent of Mac local notifications)
-                SettingsSection(contentSpacing: 12) {
+                SettingsSection {
                     Text(L("mobile_section_push"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -147,7 +147,7 @@ struct MobilePane: View {
     ]
 
     private var mockProviderSection: some View {
-        SettingsSection(contentSpacing: 12) {
+        SettingsSection {
             HStack(spacing: 6) {
                 Image(systemName: "testtube.2")
                     .foregroundStyle(.purple)
@@ -204,7 +204,7 @@ struct MobilePane: View {
     // MARK: - DEV Test
 
     private var devTestSection: some View {
-        SettingsSection(contentSpacing: 10) {
+        SettingsSection {
             HStack(spacing: 6) {
                 Image(systemName: "hammer.fill")
                     .foregroundStyle(.orange)

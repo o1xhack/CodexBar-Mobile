@@ -42,7 +42,7 @@ Persistence must finish before requesting a timeline reload. Failed attempts ret
 - **CodexBar Usage** (`CodexBarUsageWidget`): configurable provider usage widget, small/medium/large.
 - **CodexBar Account Usage** (`CodexBarAccountUsageWidget`): pins one saved account’s quota windows, small/medium/large.
 - **CodexBar Accounts** (`CodexBarAccountsWidget`): quota-only overview for one provider, medium/large.
-- **CodexBar History** (`CodexBarHistoryWidget`): configurable usage-history chart, medium/large.
+- **CodexBar History** (`CodexBarHistoryWidget`): configurable usage-history chart, medium/large. Dense daily histories reduce spacing and group adjacent days by their daily peak to keep bars visible. Grouping preserves the chart's peak label and does not change cost totals.
 - **CodexBar Metric** (`CodexBarCompactWidget`): credits/today-cost/Cost widget, small only. **Cost** follows the app's [reporting period](cost-reporting-periods.md), including month-to-date and all available history; the period label travels with the snapshot.
 - **CodexBar Burn Down** (`CodexBarBurnDownWidget`): configurable quota burn-down chart, medium only.
 - **CodexBar Burn Down (Combined)** (`CodexBarCombinedBurnDownWidget`): two quota burn-down charts, medium only.
@@ -106,11 +106,20 @@ JSON compatibility does not prove installed WidgetKit upgrade/rollback behavior.
 ## Provider picker support
 The configurable provider widgets currently expose:
 Codex, Claude, Gemini, Alibaba, Alibaba Token Plan, Qwen Cloud, Antigravity, Cursor, z.ai / GLM,
-Copilot, Devin, MiniMax, Kilo, OpenCode, OpenCode Go, Mistral, Kimi Code, DeepSeek, OpenRouter, and Pi.
+Copilot, Devin, MiniMax, Kilo, OpenCode, OpenCode Go, Mistral, Kimi Code, DeepSeek, OpenRouter, Pi,
+Claude Platform, Warp, and Kiro.
 
 DeepSeek shows its credit balance without a quota bar because it reports no quota denominator.
 OpenRouter shows its remaining credits alongside a configured API-key limit, or as the headline when
 the key is uncapped. The Metric widget's **Credits left** choice shows the same balance for both providers.
+Warp supports Usage and Switcher widgets. It keeps monthly **Credits** and **Add-on credits** as
+separate lanes. The headline follows Warp's consumption order: monthly credits while any remain,
+then available add-on credits. Widgets omit credit counts and add-on expiry. Unlimited monthly
+plans stay on the Credits lane at a full remaining bar and show **Unlimited** as detail text.
+History and Metric widgets do not currently provide Warp data.
+Kiro supports Usage and Switcher widgets, showing monthly **Credits** and, when present, **Bonus** credits
+as separate lanes. Widgets omit the bonus expiry. History and Metric widgets do not currently provide Kiro
+data.
 
 Providers without a `ProviderChoice` case can still be present in the app snapshot, but they are not selectable from the widget configuration UI yet.
 

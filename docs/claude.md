@@ -58,6 +58,12 @@ Completed requests for models without a known price keep their token usage and r
 - A lower-level direct Claude fetcher still contains a separate `.auto` order. That inconsistency is tracked in
   [docs/refactor/claude-current-baseline.md](refactor/claude-current-baseline.md).
 
+**Refresh interval** controls when CodexBar checks for usage. With **CLI** selected, or when **Auto**
+falls back to CLI, background checks can reuse a successful reading for up to 15 minutes to avoid
+relaunching Claude Code on every check. A one-minute interval can therefore show the same timestamp
+until the first eligible check after 15 minutes. A quota reset invalidates the reading sooner.
+Click **Refresh** to bypass this cache immediately. Opening the menu uses the background policy.
+
 With **Disable Keychain access** on, a failed background Auto CLI fetch retries after 15 minutes.
 Consecutive failures double the delay up to four hours; a successful fetch resets it. Explicit authentication
 failures still wait for a successful manual refresh. Keychain-enabled background access keeps its existing policy.
@@ -178,8 +184,10 @@ state can follow a read suppressed by the selected policy. Refresh retries withi
   noninteractive, including with `Always allow prompts`. They inspect both the decrypt ACL and the signing-team
   partition before reading the credential payload; rejected or inconclusive checks leave it unread.
 - After a missing-credentials failure, a newer Claude Code credential timestamp replaces the stale error with
-  **Claude Code credentials changed** and a **Refresh** instruction in the menu and OAuth CLI output. Click the
-  existing menu **Refresh** action to retry; direct-read consent and the prompt policy still control access.
+  **Claude Code credentials changed** in the menu and OAuth CLI output. If only the Keychain item changed
+  and direct reads are off, the menu links to **Settings → Providers → Claude**. Enable **Allow reading
+  Claude Code's credentials** there if you want CodexBar to read that item. Refresh alone cannot grant
+  consent. With consent or a newer credentials file, use **Refresh** to retry under the existing prompt policy.
   The freshness probe reads only Keychain attributes with UI disabled and the credentials file's modification
   time. It never requests the Keychain credential payload, launches Claude, or grants access in the background.
   A changed timestamp can mean a login or token rotation; it does not prove the credential is valid. Custom
@@ -210,6 +218,10 @@ state can follow a read suppressed by the selected policy. Refresh retries withi
 
 ## OAuth API (preferred)
 - OAuth refresh form-encodes credential values, preserving literal plus signs and other reserved characters.
+- Overlapping refreshes of the same CodexBar-owned Claude profile share one token exchange per process.
+  Cancelling a caller lets the exchange finish and save the result for the others. The app and bundled CLI
+  can still send separate requests. If one has already saved a new credential, a late `invalid_grant`
+  for the previous credential leaves the new login intact. Claude Code still manages its own refresh tokens.
 - Expiry values outside the diagnostic integer range are reported as `out_of_range` without changing credential expiry or refresh decisions.
 - Credentials:
   - Explicit OAuth environment override, when configured.
@@ -501,6 +513,21 @@ Changing a cap changes the percentage, not its rollover. A stale observation doe
 - The response shape is based on [Pane's implementation and live-shape test](https://github.com/ItsJazii/pane/blob/beb4bbfd4e7c776d970a56d254e8cce4d61154d9/src-tauri/src/providers/claude.rs#L443).
   CodexBar's fixtures validate parsing and presentation; they are not independent live Pro/Max verification.
 
+## Claude Duet credit
+
+Claude Web can report a weekly promotional Duet balance in the `maple_sundial` block of the existing usage response.
+The response fields and reset semantics are documented in the redacted Web response supplied in [#5453](https://github.com/steipete/CodexBar/pull/5453).
+The menu and CLI show the remaining USD amount, weekly allowance, and reset time when optional credits are enabled.
+If the promotion ends sooner, the row shows its expiration instead. The menu hides a retained reading once its
+reset or expiration passes. Missing or malformed Duet data leaves ordinary usage available.
+
+CLI JSON exposes the balance in `usage.details`. Duet credit is separate from cloud-session credit and prepaid
+Extra usage. It is available with the Web source or when Auto selects Web as its primary source, without another
+request.
+Duet arrives in the usage response, so hiding its optional row does not make a valid balance empty for organization
+selection. An expired balance does not prevent fallback. Separate optional billing requests, including prepaid-credit
+discovery, retain their existing fetch controls.
+
 ## claude-swap accounts (opt-in)
 
 The accepted multi-account design in
@@ -542,11 +569,14 @@ The accepted multi-account design in
   quota windows.
 - Slots excluded from claude-swap's automatic rotation are marked `(disabled)` but remain valid explicit switch
   targets. The active account label is emphasized.
-- Display: when claude-swap reports more than one account, its accounts replace ambient/token-account Claude cards.
+- Display: when claude-swap reports multiple accounts, its switcher and cards take precedence over saved token accounts.
   The app honors **Menu → Multi-account layout**: Segmented keeps account buttons in numeric slot order and shows one active account card;
   pending or failed switches show the requested account's details while the active marker stays source-owned.
   Expired or otherwise unavailable accounts remain inspectable without activation; selecting the active account
-  returns to its card. If the adapter reports no active account, the menu says so instead of selecting the first row.
+  returns to its card. If claude-swap reports no active slot,
+  **Claude · Current** shows the current login’s usage separately from saved slots when available. It has no
+  switch action. Inspecting a slot still shows that slot’s own details in Segmented. Stacked and expanded
+  Overview keep the current login alongside the saved accounts. This fallback excludes tcr and saved token accounts.
   Buttons wrap into two rows above three accounts. Hide Personal Info uses stable `Account N` slot labels across
   segmented buttons, native account cards, compact menu rows, and accessibility text, including unavailable accounts.
   These numbers come from validated claude-swap slots and remain stable when accounts are reordered; aliases,
@@ -595,8 +625,13 @@ The accepted multi-account design in
   supported CLI platform (including single-slot lists). An explicit
   Claude provider or `--source auto` remains eligible, while `--account`, `--account-index`, `--all-accounts`, and
   explicit non-auto source flags bypass the adapter. A configured non-auto source also bypasses it for `usage`.
-  Unavailable active-slot usage falls back to ordinary source selection with an explicit adapter fallback source label;
-  the returned identity belongs to that fallback source. Serve `/usage`/`/cost` remain unchanged,
+  After a failed refresh, CodexBar drops each window at its reported reset. Without a reset date, a session
+  expires five hours after capture and a weekly window after seven days. Extra usage without a reset expires
+  at the end of the capture month in UTC, the same boundary the monthly spend meter uses.
+  The remaining windows keep their original measurement age. If all windows have reset, the account card and
+  dashboard keep the diagnostic and capture time without quota bars. Auto `usage` keeps that slot’s identity and
+  reports a provider error when no spend remains either. If the slot has no usable reading, Auto falls back to
+  ordinary source selection with an explicit adapter fallback label. The identity belongs to that fallback source. Serve `/usage`/`/cost` remain unchanged,
   while `codexbar dashboard` and `GET /dashboard/v1/snapshot` additionally nest one entry per swap account in the
   Claude provider row, with full identity by default or redacted email local parts when `--identity redacted` is set.
 - Isolation: CodexBar never reads claude-swap or Claude Code credential storage for this feature; the
@@ -607,9 +642,10 @@ The accepted multi-account design in
 - Sentinel statuses (`token_expired`, `relogin_required`, `api_key`, `keychain_unavailable`, `no_credentials`,
   `foreign_credential`, and unknown future values) retain per-account diagnostics. Full cards can show explicitly
   reported last-known usage alongside its age; without it they remain notes-only. Brief terminal cards keep the
-  diagnostic. When no explicit last-good measurement is supplied and a window is still at 100%, CodexBar keeps that slot's last
-  projected usage bars and names the exhausted window (5-hour session, 7-day weekly, and/or a scoped model such as
-  Fable) plus its reset time — not "Usage fetch failed." A first refresh that is already `unavailable` with no
+  diagnostic. If an `unavailable` row’s own `usage` shows a limit at 100% with a future reset, CodexBar keeps
+  that limit on the menu bar and names the exhausted window and reset time on the card. Otherwise, explicit
+  `lastGoodUsage` or dated `usage` appears as last-known. With neither, the same account’s previously observed
+  exhausted windows can remain until reset. A first refresh that is already `unavailable` with no
   retained windows says usage is unavailable, without assuming why the source could not fetch it. Active rows are marked `[active]`; no claude-swap row infers
   a plan badge.
 - Read-only adapters may set top-level `supportsAccountSwitching: false` in their schema-v1 list response. Usage,
@@ -783,9 +819,10 @@ mode. The additive field is omitted after recovery and from shell rows.
   - Retained Claude/Vertex rows rebuild once to preserve known one-hour writes and the unknown-duration remainder separately. The cache-savings counterfactual uses the one-hour price for that remainder; ordinary cost totals retain their existing pricing fallback.
   - Native provider cache: `~/Library/Caches/CodexBar/cost-usage/claude-v6.json`. This is a small manifest; its sibling `claude-v6.json.fragments` directory holds immutable JSON shards grouped by transcript project/directory, including source identities and empty-file parse offsets.
   - Report memo: `~/Library/Caches/CodexBar/cost-usage/claude-v6.report-memo.json` stores the daily report and references project shards for source stamps. It is reused only while transcript inventory, cache/pricing artifacts, requested window, and report-semantics revision still match.
+  - Large history refreshes price account, conversation, and project groups by index into the reconciled requests. Reports with more than 4,096 exact quota events store those events as a checksummed binary block inside the JSON memo. Existing event arrays remain readable and switch formats on the next report write. Upgrading does not require a transcript rescan. Older versions may rebuild the report after a downgrade.
   - Reports from the same source and pricing scope share exact-event storage only when every event value and completeness flag matches. Requested windows, daily totals, and window certificates remain independent. After loading a persisted report, the report memo owns its decoded values; the fragment cache keeps the metadata needed for unchanged saves without retaining a second decoded header.
   - Publishing a report releases its decoded transcript rows from memory. The completed report stays warm for unchanged refreshes; a changed source reloads its disk shards and retains them through the next update before releasing them again.
-  - An unreadable transcript root or directory fails the refresh without replacing the last valid cache or report memo. Restoring access allows the next refresh to reuse that history; genuinely missing paths still count as removed sources.
+  - The inventory checks directory entries before creating file URLs, skipping unrelated files while preserving hidden-file, package and symlink rules. An unreadable transcript root or directory fails the refresh without replacing the last valid cache or report memo. Restoring access allows the next refresh to reuse that history; genuinely missing paths still count as removed sources.
   - A pricing catalog replacement during a refresh preserves certification of the parsed transcript window. The next refresh applies the replacement prices to cached rows without reparsing unchanged transcripts, including after a restart. Externally replaced transcript caches still require window certification again.
   - The decoded fragment memo keeps a digest instead of a second encoded copy of report headers. Decoded values remain warm; unchanged-save checks, cache budgets, and persisted JSON are unchanged.
   - Unchanged sources reuse the memo even when a menu refresh bypasses the scan debounce. Explicit rescans still reparse transcripts, but an unchanged rebuild retains its previous scan timestamp. Progress-only transcript changes update a small versioned `*.report-memo.json.metadata` sidecar while leaving identical report contents untouched. The sidecar uses project shards for source stamps and binds its report key and window certificate to the exact report artifact; cold reads reject stale or corrupt metadata and fall back to the original report. Changed accounting, enrichment and externally replaced reports still need a report save. Existing report/cache formats and public results are unchanged; older versions ignore the optional sidecar and rebuild stale reports normally.

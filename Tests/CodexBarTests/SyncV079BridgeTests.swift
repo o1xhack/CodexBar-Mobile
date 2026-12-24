@@ -113,7 +113,9 @@ struct SyncV079BridgeTests {
             provider: .gemini, requested: "configured", deviceID: "MAC-A", sourceMode: .web) == "configured")
     }
 
-    @Test(arguments: [UsageProvider.futureagi, .munito, .morse, .antigravity])
+    @Test(arguments: [
+        UsageProvider.futureagi, .munito, .morse, .antigravity, .meshy, .higgsfield, .googleaiultra,
+    ])
     func `providers retain configured keys and isolate unverified accounts by device`(provider: UsageProvider) {
         let first = SyncCoordinator.syncAccountRecordKey(provider: provider, requested: nil, deviceID: "MAC-A")
         let second = SyncCoordinator.syncAccountRecordKey(provider: provider, requested: nil, deviceID: "MAC-B")
@@ -313,6 +315,7 @@ struct SyncV079BridgeTests {
         #expect(providers.filter { $0.costSummary != nil }.count == 1)
         #expect(providers.filter(\.isProviderLevelCostEnvelope).count == 1)
         #expect(providers.filter { $0.primary != nil }.allSatisfy { $0.costSummary == nil })
+        store.hasCompletedInitialRefresh = true
         store.claudeSwapAccountSnapshots.removeLast()
         await sync.pushCurrentSnapshot()
         #expect(pusher.lastSnapshot?.providers.filter { $0.providerID == "claude" }.count == 2)

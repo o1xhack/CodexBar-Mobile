@@ -139,6 +139,11 @@ final class SyncCoordinator {
     /// R3 P1: see `Research/020-multi-account-comprehensive.md` H6.
     private var consecutiveMissingCount: [String: Int] = [:]
 
+    /// Providers whose usage has loaded at least once in this process. An enabled provider
+    /// outside this set is still starting up, so its records from the previous process stay
+    /// in CloudKit instead of vanishing from the iPhone until the first refresh finishes.
+    private var loadedProviderIDs: Set<String> = []
+
     /// Per-account snapshot cache for multi-account providers. Captures the
     /// active account's snapshot on every push so previously-active accounts
     /// remain visible on iOS as the user switches between them. Solves the
@@ -267,6 +272,7 @@ final class SyncCoordinator {
             _ = self.settings.claudeSwapEnabled
             _ = self.settings.claudeSwapShowSingleAccount
             _ = self.store.credits
+            _ = self.store.hasCompletedInitialRefresh
             _ = self.settings.iCloudSyncEnabled
             // Multi-account: re-push when the active Codex managed account
             // changes (user switches accounts in menu) so the new active
@@ -354,6 +360,10 @@ final class SyncCoordinator {
         let enabledProviders = self.store.enabledProviders()
         guard !enabledProviders.isEmpty else { return true }
         self.syncPhase = .preparing
+        // Judge startup by the data this push publishes. Providers keep loading while it uploads, and
+        // treating one as loaded without its data here would delete its record.
+        let isStartingUp = !self.store.hasCompletedInitialRefresh
+        self.loadedProviderIDs.formUnion(self.store.snapshots.keys.map(\.rawValue))
 
         var providerSnapshots: [ProviderUsageSnapshot] = []
 
@@ -405,7 +415,9 @@ final class SyncCoordinator {
                 statusNote: Self.limitsUnavailableNote(
                     snapshot: syncSnapshot,
                     error: error,
-                    availability: self.store.knownLimitsAvailability(for: provider)))
+                    availability: self.store.knownLimitsAvailability(for: provider)),
+                // Provider-specific by design: store credits belong to the active Codex account.
+                codexCredits: provider == .codex ? self.store.credits : nil)
 
             providerSnapshots.append(providerSnapshot)
             if detachesProviderCost, let sharedCostSummary {
@@ -464,8 +476,13 @@ final class SyncCoordinator {
         // legacy-zone write is still authoritative while iOS readers haven't
         // migrated yet (see Research/010). A failure is now surfaced as the
         // overall attempt result so Settings cannot show a false green state.
+        if !self.cloudRecordNamesReconciled {
+            await self.reconcileLastPushedRecordNamesWithCloudKit()
+        }
+        let publishedSnapshots = self.excludingUnloadedPlaceholders(
+            providerSnapshots, isStartingUp: isStartingUp)
         let (envelopes, hashUpdates) = self.buildPerProviderDelta(
-            from: providerSnapshots, synced: synced)
+            from: publishedSnapshots, synced: synced)
         self.syncPhase = .providerUpload
         if !envelopes.isEmpty {
             let perProviderResult =
@@ -502,14 +519,13 @@ final class SyncCoordinator {
         // sees from previous Mac sessions, since we don't yet know what
         // composites are truly current.
         let currentRecordNames = self.computeCurrentRecordNames(
-            from: providerSnapshots)
-        if !self.cloudRecordNamesReconciled {
-            await self.reconcileLastPushedRecordNamesWithCloudKit()
-        }
+            from: publishedSnapshots)
+        let retainedRecordNames = self.startupRetainedRecordNames(
+            currentRecordNames: currentRecordNames, isStartingUp: isStartingUp)
         self.syncPhase = .cleanup
         if self.pushHistorySeeded {
             let staleRecordNames = self.computeStaleRecordNames(
-                currentRecordNames: currentRecordNames)
+                currentRecordNames: currentRecordNames.union(retainedRecordNames))
             if !staleRecordNames.isEmpty {
                 let deleteResult = await self.syncManager
                     .deletePerProviderRecords(recordNames: Array(staleRecordNames))
@@ -530,7 +546,7 @@ final class SyncCoordinator {
                 }
             }
         }
-        self.lastPushedRecordNames = currentRecordNames
+        self.lastPushedRecordNames = currentRecordNames.union(retainedRecordNames)
         self.pushHistorySeeded = true
         self.finishSyncAttempt(
             succeeded: legacyResult.succeeded,
@@ -588,6 +604,59 @@ final class SyncCoordinator {
         Recent events:
         \(events)
         """
+    }
+
+    /// Before an account's first refresh, local cost or history alone builds a card without an
+    /// account key. Publishing it would replace the previous process's full record, so wait.
+    /// A request replaced during startup can still be running after the first pass ends. From then on,
+    /// hold back only a card that names no account, reports no state and would rename the record.
+    private func excludingUnloadedPlaceholders(
+        _ providerSnapshots: [ProviderUsageSnapshot],
+        isStartingUp: Bool) -> [ProviderUsageSnapshot]
+    {
+        let recordedProviderIDs = Set(self.lastPushedRecordNames.compactMap(Self.extractProviderID))
+        return providerSnapshots.filter { provider in
+            guard !self.loadedProviderIDs.contains(provider.providerID),
+                  recordedProviderIDs.contains(provider.providerID)
+            else { return true }
+            guard !isStartingUp else { return false }
+            // Antigravity falls back to this Mac's key until it knows the account, so that key names none.
+            let namesNoAccount = provider.accountEmail == nil &&
+                (provider.accountRecordKey == nil
+                    || provider.accountRecordKey == "device-\(self.deviceID.lowercased())")
+            guard !provider.isError, provider.statusMessage == nil, namesNoAccount else { return true }
+            return self.lastPushedRecordNames.contains(CloudSyncManager.perProviderRecordName(
+                deviceID: self.deviceID,
+                providerID: provider.providerID,
+                accountEmail: provider.accountEmail,
+                accountRecordKey: provider.accountRecordKey))
+        }
+    }
+
+    /// Known records that cleanup must not judge yet. Disabled providers are never retained.
+    /// - During the first refresh pass: every enabled provider that has not loaded, plus accounts
+    ///   missing from a loaded provider that currently reports fewer accounts than before.
+    /// - Afterwards: an enabled provider that has reported neither usage nor an error yet. An
+    ///   error publishes its own card, which replaces the old record as usual.
+    private func startupRetainedRecordNames(
+        currentRecordNames: Set<String>,
+        isStartingUp: Bool) -> Set<String>
+    {
+        let enabledProviderIDs = Set((isStartingUp
+                ? self.store.enabledProvidersForDisplay()
+                : self.store.enabledProviders()).map(\.rawValue))
+        let currentCounts = Self.composeCountsByProvider(from: currentRecordNames)
+        let previousCounts = Self.composeCountsByProvider(from: self.lastPushedRecordNames)
+        return self.lastPushedRecordNames.subtracting(currentRecordNames).filter { record in
+            guard let providerID = Self.extractProviderID(from: record),
+                  enabledProviderIDs.contains(providerID)
+            else { return false }
+            let currentCount = currentCounts[providerID] ?? 0
+            if !self.loadedProviderIDs.contains(providerID) {
+                return isStartingUp || currentCount == 0
+            }
+            return isStartingUp && currentCount > 0 && currentCount < previousCounts[providerID] ?? 0
+        }
     }
 
     /// Determine which records must be deleted from CloudKit this cycle.
@@ -786,6 +855,7 @@ final class SyncCoordinator {
         label: String?,
         window: RateWindow,
         usageKnown: Bool = true,
+        isBlockedByWeeklyLimit: Bool = false,
         provider: UsageProvider? = nil) -> SyncRateWindow
     {
         let inferredMonthly = provider.map {
@@ -804,7 +874,8 @@ final class SyncCoordinator {
             nextRegenPercent: window.nextRegenPercent,
             isSyntheticPlaceholder: window.isSyntheticPlaceholder,
             quotaLimit: window.quotaLimit,
-            quotaUnit: window.quotaUnit)
+            quotaUnit: window.quotaUnit,
+            isBlockedByWeeklyLimit: isBlockedByWeeklyLimit ? true : nil)
     }
 
     /// Mac cards show some reset descriptions as balances beside the reset time
@@ -825,7 +896,8 @@ final class SyncCoordinator {
             blockingQuota: window.blockingQuota,
             balanceDescription: shows && balance?.isEmpty == false ? balance : nil,
             quotaLimit: window.quotaLimit,
-            quotaUnit: window.quotaUnit)
+            quotaUnit: window.quotaUnit,
+            isBlockedByWeeklyLimit: window.isBlockedByWeeklyLimit)
     }
 
     /// Publish effective availability in the legacy fields so old phones cannot
@@ -933,6 +1005,21 @@ final class SyncCoordinator {
             guard !rows.isEmpty || section.chart != nil else { return nil }
             return SyncProviderDetailSection(title: section.title, rows: rows, chart: section.chart)
         }
+    }
+
+    /// Credits spent this month on a Codex account without a cap. A resolved cap already reaches iOS as a budget.
+    static func uncappedCodexCredits(
+        _ credits: CreditsSnapshot?,
+        providerCost: ProviderCostSnapshot?) -> SyncProviderDetailSection?
+    {
+        guard let used = credits?.codexMonthlyCreditsUsed, used.isFinite, used >= 0,
+              (providerCost?.limit ?? 0) <= 0
+        else { return nil }
+        // iOS translates this exact text; see ProviderDetailLocalization.
+        return SyncProviderDetailSection(title: "Credits", rows: [.init(
+            label: "Monthly credits",
+            value: "\(UsageFormatter.creditsNumberString(from: used)) used · No cap",
+            usageValue: used)])
     }
 
     private func buildPluginProviderUsageSnapshot(
@@ -1187,9 +1274,9 @@ final class SyncCoordinator {
             OllamaProviderDescriptor.primaryLabel(window: primary) ?? metadata?.sessionLabel
         } else if provider == .cursor {
             CursorProviderDescriptor.primaryLabel(snapshot: snapshot) ?? metadata?.sessionLabel
-        } else if provider == .qwencloud, let metadata {
-            // Team Token Plan and 30-day windows retain their Mac menu labels.
-            ProviderDescriptorRegistry.descriptor(for: .qwencloud).presentation
+        } else if provider == .qwencloud || provider == .muse, let metadata {
+            // Team Token Plan, 30-day and custom Muse windows retain their Mac menu labels.
+            ProviderDescriptorRegistry.descriptor(for: provider).presentation
                 .rateWindowLabels(metadata: metadata, snapshot: snapshot).primary
         } else {
             metadata?.sessionLabel
@@ -1212,7 +1299,8 @@ final class SyncCoordinator {
         clearSharedCostOwnership: Bool = false,
         accountRecordKey requestedAccountRecordKey: String? = nil,
         statusNote: String? = nil,
-        accountIdentityOverrides: [String]? = nil) -> ProviderUsageSnapshot
+        accountIdentityOverrides: [String]? = nil,
+        codexCredits: CreditsSnapshot? = nil) -> ProviderUsageSnapshot
     {
         // Build dynamic rate windows array with labels from metadata.
         var rateWindows: [SyncRateWindow] = []
@@ -1222,17 +1310,25 @@ final class SyncCoordinator {
             semanticWindows.primary = window
         }
         if let s = snapshot?.secondary {
-            let label = provider == .alibabatokenplan
-                ? AlibabaTokenPlanProviderDescriptor.rateWindowLabel(
+            // Provider-specific by design: these three Mac descriptors derive the secondary label from the data.
+            let label: String? = if provider == .alibabatokenplan {
+                AlibabaTokenPlanProviderDescriptor.rateWindowLabel(
                     window: s,
                     fallback: metadata?.weeklyLabel ?? "Usage")
-                : metadata?.weeklyLabel
+            } else if provider == .muse || provider == .antigravity, let metadata, let snapshot {
+                // Muse periods and Antigravity's single model family depend on the data.
+                ProviderDescriptorRegistry.descriptor(for: provider).presentation
+                    .rateWindowLabels(metadata: metadata, snapshot: snapshot).secondary
+            } else {
+                metadata?.weeklyLabel
+            }
             let window = Self.syncRateWindow(
                 id: s.id ?? "secondary", label: s.label ?? s.title ?? label, window: s, provider: provider)
             rateWindows.append(window)
             semanticWindows.secondary = window
         }
         if let t = snapshot?.tertiary {
+            // Provider-specific by design: only Alibaba's third window carries a duration label.
             let label: String? = if provider == .alibabatokenplan {
                 AlibabaTokenPlanProviderDescriptor.rateWindowLabel(
                     window: t,
@@ -1256,6 +1352,7 @@ final class SyncCoordinator {
                 label: extra.title,
                 window: extra.window,
                 usageKnown: extra.usageKnown,
+                isBlockedByWeeklyLimit: extra.isBlockedByWeeklyLimit,
                 provider: provider))
         }
 
@@ -1399,6 +1496,10 @@ final class SyncCoordinator {
             ?? Self.mapMistralCostSummary(provider: provider, snapshot: snapshot)
             ?? Self.mapXAICostSummary(provider: provider, snapshot: snapshot)
         var details = Self.mapSyncedDetails(snapshot?.details ?? [], provider: provider, providerCost: providerCost)
+        if let section = Self.uncappedCodexCredits(codexCredits, providerCost: providerCost) {
+            details = Array(details.prefix(SyncProviderDetailSection.maximumSectionsPerSnapshot - 1))
+            details.append(section)
+        }
         // Provider-specific by design: Mobile cannot store Claude directory-scoped history in its machine-wide ledger.
         if provider == .claude, self.hasScopedClaudeCostPublication {
             details = Array(details.prefix(SyncProviderDetailSection.maximumSectionsPerSnapshot - 1))
@@ -1499,7 +1600,8 @@ final class SyncCoordinator {
             }
             return "device-\(deviceID.lowercased())"
         case .siliconflow, .tripo, .googledeveloper, .trustedrouter, .morse,
-             .opendesign, .futureagi, .soniox, .traecn, .abliteration, .chatbox:
+             .opendesign, .futureagi, .soniox, .traecn, .abliteration, .chatbox,
+             .meshy, .higgsfield, .googleaiultra:
             return requested ?? "device-\(deviceID.lowercased())"
         case .antigravity:
             // Official CLI, status-line and offline snapshots can lack an account email.
@@ -1507,6 +1609,13 @@ final class SyncCoordinator {
             if identity?.accountEmailIsFallbackLabel != true,
                AccountIdentityComputer.normalize(identity?.accountEmail) != nil
             {
+                return requested
+            }
+            return requested ?? "device-\(deviceID.lowercased())"
+        case .muse:
+            // The Muse CLI reports a plan but no account, so two Macs may use different logins.
+            // Before the first fetch there is no identity; keep the shared key then.
+            guard let identity, AccountIdentityComputer.normalize(identity.accountEmail) == nil else {
                 return requested
             }
             return requested ?? "device-\(deviceID.lowercased())"
@@ -2384,7 +2493,8 @@ final class SyncCoordinator {
                 metadata: self.store.providerMetadata[.codex],
                 sharedCostSummary: nil,
                 sharedUtilizationHistory: nil,
-                accountRecordKey: storedID.lowercased())
+                accountRecordKey: storedID.lowercased(),
+                codexCredits: entry.credits)
             self.multiAccountCache.record(
                 perAccount,
                 providerID: codexProviderID,
@@ -3116,7 +3226,9 @@ final class SyncCoordinator {
 
     private func makeUtilizationHistory(for provider: UsageProvider) -> [SyncUtilizationSeries]? {
         let buckets = self.store.planUtilizationHistory[provider.instanceID]
-        guard let buckets, !buckets.isEmpty else { return nil }
+        guard let buckets, !buckets.isEmpty,
+              UsageStore.permitsPlanHistory(for: provider, snapshot: self.store.snapshots[provider.instanceID])
+        else { return nil }
 
         // Use preferred account or unscoped history
         let histories: [PlanUtilizationSeriesHistory]

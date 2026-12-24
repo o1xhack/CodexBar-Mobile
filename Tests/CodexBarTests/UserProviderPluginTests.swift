@@ -7,7 +7,7 @@ import Testing
 @testable import CodexBarCore
 @testable import CodexBarWidget
 
-@Suite(.serialized)
+@Suite(.serialized, UserPluginRegistryFixtures())
 struct UserProviderPluginTests {
     @Test
     func `JavaScript plugin discovers approves fetches and produces a generic snapshot`() async throws {
@@ -1389,6 +1389,23 @@ extension UserProviderPluginTests {
     @MainActor
     private static func pluginCardIDs(in menu: NSMenu) -> [String] {
         menu.items.compactMap { $0.representedObject as? String }.filter { $0.hasPrefix("pluginCard:") }
+    }
+}
+
+extension UserProviderPluginTests {
+    @Test
+    func `plugin discovery stays in the fixture and its child tasks`() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        _ = try fixture.write(name: "local.js", source: Self.javaScriptPlugin(id: "local-fixture"))
+        let loader = fixture.loader(transport: RecordingTransport(responseJSON: "{}"))
+        let plugin = try #require(UserProviderPluginRegistry.refresh(loader: loader).first?.plugin)
+        let id = plugin.manifest.id
+
+        let inherited = await Task { UserProviderPluginRegistry.plugin(for: id) }.value
+        let detached = await Task.detached { UserProviderPluginRegistry.plugin(for: id) }.value
+        #expect(inherited?.runtime === plugin.runtime)
+        #expect(detached == nil)
     }
 }
 

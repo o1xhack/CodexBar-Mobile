@@ -53,6 +53,8 @@ public struct SyncRateWindow: Codable, Sendable, Equatable {
     /// Original allowance metadata for reader-local monthly daily targets (Mac 0.82+).
     public let quotaLimit: Double?
     public let quotaUnit: String?
+    /// Mac 0.88+: an exhausted weekly limit disables this shorter allowance. Its usage is unknown, not zero.
+    public let isBlockedByWeeklyLimit: Bool?
 
     public var remainingPercent: Double {
         max(0, 100 - self.usedPercent)
@@ -72,7 +74,8 @@ public struct SyncRateWindow: Codable, Sendable, Equatable {
         blockingQuota: SyncBlockingQuota? = nil,
         balanceDescription: String? = nil,
         quotaLimit: Double? = nil,
-        quotaUnit: String? = nil)
+        quotaUnit: String? = nil,
+        isBlockedByWeeklyLimit: Bool? = nil)
     {
         self.id = id
         self.label = label
@@ -88,6 +91,7 @@ public struct SyncRateWindow: Codable, Sendable, Equatable {
         self.balanceDescription = balanceDescription
         self.quotaLimit = quotaLimit.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         self.quotaUnit = quotaUnit
+        self.isBlockedByWeeklyLimit = isBlockedByWeeklyLimit
     }
 
     public init(from decoder: Decoder) throws {
@@ -109,6 +113,7 @@ public struct SyncRateWindow: Codable, Sendable, Equatable {
         self.quotaLimit = (try? container.decodeIfPresent(Double.self, forKey: .quotaLimit))
             .flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         self.quotaUnit = try? container.decodeIfPresent(String.self, forKey: .quotaUnit)
+        self.isBlockedByWeeklyLimit = try? container.decodeIfPresent(Bool.self, forKey: .isBlockedByWeeklyLimit)
     }
 }
 
@@ -1294,6 +1299,7 @@ public struct ProviderUsageSnapshot: Codable, Sendable, Equatable {
         else { return providerName }
         return alias.current + rest
     }
+
     public let primary: SyncRateWindow?
     public let secondary: SyncRateWindow?
     /// Dynamic list of all rate windows (replaces primary/secondary when present).

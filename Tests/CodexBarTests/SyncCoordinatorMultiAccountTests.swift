@@ -537,6 +537,7 @@ struct SyncCoordinatorMultiAccountTests {
             enabled: true)
 
         let store = self.makeUsageStore(settings: settings)
+        store.hasCompletedInitialRefresh = true
         settings.addTokenAccount(
             provider: .claude, label: "alice", token: "tok-alice")
         settings.addTokenAccount(

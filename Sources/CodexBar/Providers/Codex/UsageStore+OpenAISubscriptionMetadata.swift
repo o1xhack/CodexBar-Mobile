@@ -4,7 +4,6 @@ import Foundation
 extension UsageStore {
     struct OpenAIDashboardRefreshContext {
         let targetEmail: String?
-        let allowCurrentSnapshotFallback: Bool
         let expectedGuard: CodexAccountScopedRefreshGuard?
         let refreshTaskToken: UUID
         let allowCodexUsageBackfill: Bool
@@ -98,11 +97,7 @@ extension UsageStore {
         expectedGuard: CodexAccountScopedRefreshGuard,
         token: UUID) async
     {
-        // Provider-specific by design: optional OpenAI billing work requires active Codex web access.
-        guard !Task.isCancelled,
-              self.isEnabled(.codex),
-              self.settings.openAIWebAccessEnabled,
-              self.settings.codexCookieSource.isEnabled,
+        guard !Task.isCancelled, self.isOpenAIWebEnabled,
               self.openAISubscriptionMetadataEnrichmentToken == token,
               result.succeeded
         else { return }

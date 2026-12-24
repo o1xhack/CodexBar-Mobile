@@ -1,5 +1,6 @@
 import CodexBarCore
 import Foundation
+import SwiftUI
 import Testing
 @testable import CodexBar
 
@@ -17,7 +18,7 @@ struct PreferencesPaneSmokeTests {
         _ = NotificationsPane(settings: settings).body
         _ = MenuBarPane(settings: settings, store: store).body
         _ = MenuPane(settings: settings, store: store).body
-        _ = AdvancedPane(settings: settings, store: store).body
+        _ = AdvancedPane(settings: settings).body
         _ = ProvidersPane(provider: .codex, settings: settings, store: store).body
         _ = MobilePane(settings: settings, syncCoordinator: sync).body
         _ = HooksPane(settings: settings).body
@@ -26,7 +27,11 @@ struct PreferencesPaneSmokeTests {
         _ = AboutPane(
             updater: DisabledUpdaterController(),
             selection: PreferencesSelection(userDefaults: InMemoryUserDefaults())).body
-        _ = SettingsSidebarView(settings: settings, store: store, selection: .constant(.general)).body
+        _ = SettingsSidebarView(
+            settings: settings,
+            store: store,
+            selection: .constant(.general),
+            searchFocused: FocusState<Bool>().projectedValue).body
 
         settings.debugDisableKeychainAccess = false
     }
@@ -56,14 +61,18 @@ struct PreferencesPaneSmokeTests {
         _ = NotificationsPane(settings: settings).body
         _ = MenuBarPane(settings: settings, store: store).body
         _ = MenuPane(settings: settings, store: store).body
-        _ = AdvancedPane(settings: settings, store: store).body
+        _ = AdvancedPane(settings: settings).body
         _ = ProvidersPane(provider: .claude, settings: settings, store: store).body
         _ = MobilePane(settings: settings, syncCoordinator: sync).body
         _ = DebugPane(settings: settings, store: store, syncCoordinator: sync).body
         _ = AboutPane(
             updater: DisabledUpdaterController(),
             selection: PreferencesSelection(userDefaults: InMemoryUserDefaults())).body
-        _ = SettingsSidebarView(settings: settings, store: store, selection: .constant(.provider(.codex))).body
+        _ = SettingsSidebarView(
+            settings: settings,
+            store: store,
+            selection: .constant(.provider(.codex)),
+            searchFocused: FocusState<Bool>().projectedValue).body
     }
 
     @Test
@@ -83,10 +92,8 @@ struct PreferencesPaneSmokeTests {
             }
         }
 
-        #expect(GeneralSettingsMenuOptions.languages == AppLanguage.allCases.map(\.rawValue))
-        #expect(GeneralSettingsMenuOptions.refreshFrequencies == RefreshFrequency.allCases)
-        #expect(GeneralSettingsMenuOptions.terminalApps(selected: .terminal) { _ in nil } == [.terminal])
-        #expect(GeneralSettingsMenuOptions.terminalApps(selected: .iTerm) { _ in nil } == [.terminal, .iTerm])
+        #expect(TerminalApp.pickerOptions(selected: .terminal) { _ in nil } == [.terminal])
+        #expect(TerminalApp.pickerOptions(selected: .iTerm) { _ in nil } == [.terminal, .iTerm])
 
         let suite = "PreferencesPaneSmokeTests-general-menu-persistence"
         let settings = Self.makeSettingsStore(suite: suite)
@@ -102,18 +109,9 @@ struct PreferencesPaneSmokeTests {
 
     @Test
     func `menu bar and menu options cover persisted settings`() {
-        #expect(MenuBarSettingsMenuOptions.displayModes == MenuBarDisplayMode.allCases)
-        #expect(MenuBarSettingsMenuOptions.iconStyles == MenuBarIconStyle.allCases)
-        #expect(MenuBarSettingsMenuOptions.switcherRows == SwitcherRowsOption.allCases)
         #expect(MenuSettingsMenuOptions.weeklyProgressWorkDays == [nil, 4, 5, 6, 7])
         #expect(MenuSettingsMenuOptions.weeklyProgressWorkDaysLabel(nil) == L("Automatic"))
         #expect(MenuSettingsMenuOptions.weeklyProgressWorkDaysLabel(6) == L("%d days", 6))
-        #expect(MenuSettingsMenuOptions.workdayTickAppearances == WorkdayTickAppearance.allCases)
-        #expect(MenuSettingsMenuOptions.multiAccountLayouts == MultiAccountMenuLayout.allCases)
-        #expect(MenuSettingsMenuOptions.usageBarsFill == UsageBarsFillOption.allCases)
-        #expect(MenuSettingsMenuOptions.resetTimes == ResetTimesOption.allCases)
-        #expect(MenuSettingsMenuOptions.costSummaries == CostSummaryOption.allCases)
-        #expect(NotificationsSettingsMenuOptions.confettiCelebrations == ConfettiCelebrationOption.allCases)
 
         let suite = "PreferencesPaneSmokeTests-display-menu-persistence"
         let settings = Self.makeSettingsStore(suite: suite)

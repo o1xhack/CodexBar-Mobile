@@ -18,6 +18,7 @@ z.ai and China-mainland GLM Coding Plan are API-token based. No browser cookies.
    - `~/.config/bigmodel/api_key`
    - `~/.config/zhipu/api_key`
 
+`codexbar diagnose --provider zai` uses the configured region when reporting API credentials.
 BigModel aliases and relay files are never considered for the Global `api.z.ai` route.
 
 ### Config location
@@ -167,6 +168,9 @@ BigModel CN personal accounts without a Coding Plan can report their prepaid CNY
 When the quota endpoint explicitly reports no Coding Plan, CodexBar reads the existing account-balance endpoint
 and shows a balance-only snapshot. If that lookup fails, the provider remains unavailable. Other quota errors
 retain their normal failure behavior. International z.ai balances remain unsupported until an endpoint is verified.
+
+CodexBar uses a numeric `availableBalance` first, including zero, then falls back to `balance`. Blank strings and
+booleans supply neither a balance nor recharge, grant, or spending amounts.
 
 The **Balance** menu-bar element uses the account balance. Automatic text also uses it for balance-only accounts;
 accounts with subscription quotas keep their quota percentage alongside the optional Balance element.

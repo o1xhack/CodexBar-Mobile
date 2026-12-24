@@ -1,0 +1,114 @@
+import CodexBarSync
+import Foundation
+import Testing
+@testable import CodexBarMobile
+
+@Suite("v0.88 provider presentation")
+struct V088ProviderPresentationTests {
+    private let now = Date(timeIntervalSince1970: 1_798_000_000)
+
+    private func duet(_ timing: String, at deadline: Date) -> SyncProviderDetailSection.Row {
+        .init(
+            id: "claude-duet-credit",
+            label: "Claude Duet credit",
+            value: "$60.00 of $80.00 remaining",
+            secondaryValue: "\(timing) \(deadline.ISO8601Format())",
+            progress: .init(used: 20, total: 80),
+            usageValue: 60)
+    }
+
+    private func present(_ row: SyncProviderDetailSection.Row, at now: Date) -> ProviderDetailRowPresentation {
+        ProviderDetailRowPresentation(
+            providerID: "claude", row: row, sectionTitle: "Claude Duet credit", now: now,
+            locale: Locale(identifier: "en"))
+    }
+
+    @Test func `Claude Duet credit shows a readable date and drops the balance after it passes`() {
+        let deadline = self.now.addingTimeInterval(3600)
+        let current = self.present(self.duet("Resets", at: deadline), at: self.now)
+        #expect(current.value == "$60.00 of $80.00 remaining")
+        #expect(current.progressFraction == 0.25)
+        #expect(current.secondaryValue?.hasPrefix("Resets ") == true)
+        #expect(current.secondaryValue?.contains(deadline.ISO8601Format()) == false)
+
+        let reset = self.present(self.duet("Resets", at: deadline), at: deadline)
+        #expect(reset.value == "Waiting for update")
+        #expect(reset.progressFraction == nil)
+
+        let expiring = self.present(self.duet("Expires", at: deadline), at: self.now)
+        #expect(expiring.secondaryValue?.hasPrefix("Expires ") == true)
+        #expect(self.present(self.duet("Expires", at: deadline), at: deadline).value == "Expired")
+    }
+
+    @Test(arguments: [
+        ("en", "123.5 used · No cap"), ("zh-Hans", "已用 123.5 · 无上限"),
+        ("zh-Hant", "已用 123.5 · 無上限"), ("ja", "123.5 使用済み · 上限なし"),
+    ])
+    func `Uncapped Codex credits translate the Mac text`(language: String, expected: String) {
+        #expect(ProviderDetailLocalization.localizedValue(
+            "123.5 used · No cap", providerID: "codex", rowLabel: "Monthly credits", sectionTitle: "Credits",
+            locale: Locale(identifier: language)) == expected)
+    }
+
+    @Test func `Ollama activity translates counts and keeps model names verbatim`() {
+        let locale = Locale(identifier: "zh-Hans")
+        let title = "Models (last 24 hours)"
+        func value(_ text: String) -> String {
+            ProviderDetailLocalization.localizedValue(
+                text, providerID: "ollama", rowLabel: "gpt-oss:120b", sectionTitle: title, locale: locale)
+        }
+        #expect(value("1 request · $0.02") == "1 次请求 · $0.02")
+        #expect(value("1.2K requests · <$0.000001") == "1.2K 次请求 · <$0.000001")
+        #expect(value("3M in · 1.5M cached · 20K out") == "输入 3M · 缓存 1.5M · 输出 20K")
+
+        func label(_ text: String) -> String {
+            let row = SyncProviderDetailSection.Row(label: text, value: "1 request")
+            let section = SyncProviderDetailSection(title: title, rows: [row])
+            return ProviderDetailLocalization.localized(
+                text, providerID: "ollama",
+                context: ProviderDetailLocalization.rowContext(
+                    providerID: "ollama", section: section, row: row, index: 0),
+                locale: locale)
+        }
+        // A model that happens to share a semantic label must not be translated.
+        #expect(label("Credits") == "Credits")
+        #expect(label("Other models") == "其他模型")
+    }
+
+    @Test func `Allowance window labels translate only for their provider`() {
+        let locale = Locale(identifier: "zh-Hant")
+        #expect(ProviderWindowLabel.localized(
+            "Token Pass 5-hour", fallback: "", providerID: "vercel", locale: locale) == "Token Pass · 5 小時")
+        #expect(ProviderWindowLabel.localized(
+            "Token Pass 5-hour", fallback: "", providerID: "plugin:fixture", locale: locale) == "Token Pass 5-hour")
+        #expect(ProviderWindowLabel.localized(
+            "Monthly allowance", fallback: "", providerID: "googleaiultra", locale: locale) == "每月額度")
+    }
+
+    @Test func `Sakana billing modes and the Vercel reset day use the reader's language`() {
+        let locale = Locale(identifier: "zh-Hans")
+        #expect(ProviderDetailLocalization.localizedValue(
+            "Subscription, then pay-as-you-go", providerID: "sakana", locale: locale) == "先用订阅额度，再按量付费")
+        #expect(ProviderDetailLocalization.localizedValue(
+            "Jan 5", providerID: "vercel", rowLabel: "Monthly reset", sectionTitle: "Token Pass",
+            locale: locale) == "1月5日")
+        #expect(ProviderDetailLocalization.localizedValue(
+            "Unavailable", providerID: "vercel", rowLabel: "Monthly reset", sectionTitle: "Token Pass",
+            locale: Locale(identifier: "en")) == "Unavailable")
+    }
+
+    @Test func `An absent weekly block decodes as unblocked and a present one survives a round trip`() throws {
+        let window = SyncRateWindow(
+            id: "antigravity-quota-summary-3p-5h", label: "Claude 5-hour", usedPercent: 40, usageKnown: false,
+            windowMinutes: 300, resetsAt: nil, resetDescription: nil, isBlockedByWeeklyLimit: true)
+        let data = try JSONEncoder().encode(window)
+        #expect(try JSONDecoder().decode(SyncRateWindow.self, from: data) == window)
+
+        var json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        json["isBlockedByWeeklyLimit"] = nil
+        let old = try JSONDecoder().decode(
+            SyncRateWindow.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(old.isBlockedByWeeklyLimit == nil)
+        #expect(old.usageKnown == false)
+    }
+}

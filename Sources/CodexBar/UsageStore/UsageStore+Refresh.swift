@@ -94,24 +94,42 @@ extension UsageStore {
         return self.providerSpecs[provider]
     }
 
+    private func captureRefreshPublicationContext(
+        for provider: UsageProvider,
+        generation: UInt64,
+        allowDisabled: Bool)
+    {
+        self.providerRefreshPublicationContexts[provider.instanceID] = ProviderRefreshPublicationContext(
+            generation: generation,
+            enablementRevision: self.settings.providerEnablementRevision(for: provider),
+            configRevision: self.settings.providerConfigRevision(for: provider),
+            tokenCostScopeSignature: Self.tokenCostRequiresProviderSnapshot(provider)
+                ? self.tokenSnapshotScopeSignature(for: provider)
+                : nil,
+            allowDisabled: allowDisabled)
+    }
+
     func refreshProvider(
         _ provider: UsageProvider,
         allowDisabled: Bool = false,
         coalesceIfRefreshing: Bool = false,
-        codexAccountIDs: Set<String>? = nil) async
+        codexAccountIDs: Set<String>? = nil,
+        codexAccountBatch: CodexAccountRefreshBatch? = nil) async
     {
         _ = await self.refreshProviderForSnapshotPublication(
             provider,
             allowDisabled: allowDisabled,
             coalesceIfRefreshing: coalesceIfRefreshing,
-            codexAccountIDs: codexAccountIDs)
+            codexAccountIDs: codexAccountIDs,
+            codexAccountBatch: codexAccountBatch)
     }
 
     func refreshProviderForSnapshotPublication(
         _ provider: UsageProvider,
         allowDisabled: Bool = false,
         coalesceIfRefreshing: Bool = false,
-        codexAccountIDs: Set<String>? = nil) async -> ProviderSnapshotPublicationSource?
+        codexAccountIDs: Set<String>? = nil,
+        codexAccountBatch: CodexAccountRefreshBatch? = nil) async -> ProviderSnapshotPublicationSource?
     {
         // Codex source reconciliation can persist a settings correction. Perform it before
         // capturing the publication revision so the request cannot invalidate itself.
@@ -124,7 +142,6 @@ extension UsageStore {
                 return nil
             case .retryRequired:
                 self.providerRefreshCoordinator.remove(existingState, for: provider.instanceID)
-                continue
             case .completed:
                 return self.completedProviderSnapshotPublication(
                     for: provider,
@@ -133,13 +150,10 @@ extension UsageStore {
         }
 
         let request = self.providerRefreshCoordinator.beginReplacingRequest(for: provider.instanceID)
-        self.providerRefreshPublicationContexts[provider.instanceID] = ProviderRefreshPublicationContext(
+        codexAccountBatch?.generation = request.generation
+        self.captureRefreshPublicationContext(
+            for: provider,
             generation: request.generation,
-            enablementRevision: self.settings.providerEnablementRevision(for: provider),
-            configRevision: self.settings.providerConfigRevision(for: provider),
-            tokenCostScopeSignature: Self.tokenCostRequiresProviderSnapshot(provider)
-                ? self.tokenSnapshotScopeSignature(for: provider)
-                : nil,
             allowDisabled: allowDisabled)
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -154,13 +168,9 @@ extension UsageStore {
                 // A replacement can wait behind a predecessor while Settings changes. Capture
                 // the publication inputs at actual fetch start so that queued work uses the new
                 // configuration, while later changes still reject its suspended result.
-                self.providerRefreshPublicationContexts[provider.instanceID] = ProviderRefreshPublicationContext(
+                self.captureRefreshPublicationContext(
+                    for: provider,
                     generation: request.generation,
-                    enablementRevision: self.settings.providerEnablementRevision(for: provider),
-                    configRevision: self.settings.providerConfigRevision(for: provider),
-                    tokenCostScopeSignature: Self.tokenCostRequiresProviderSnapshot(provider)
-                        ? self.tokenSnapshotScopeSignature(for: provider)
-                        : nil,
                     allowDisabled: allowDisabled)
                 snapshotUpdatedAtBeforeRefresh = self.snapshot(for: provider.instanceID)?.updatedAt
                 didStartRefresh = true
@@ -494,7 +504,14 @@ extension UsageStore {
             break
         }
         guard self.isCurrentProviderRefreshGeneration(provider, generation: context.generation) else { return nil }
-        await self.applyProviderRefreshOutcome(provider: provider, outcome: outcome, context: context)
+        switch outcome.result {
+        case let .success(result):
+            await self.applyProviderRefreshSuccess(
+                provider: provider, result: result, attempts: outcome.attempts, context: context)
+        case let .failure(error):
+            await self.applyProviderRefreshFailure(
+                provider: provider, error: error, attempts: outcome.attempts, context: context)
+        }
         self.scheduleSupplementalUsageUpdate(
             provider: provider,
             outcome: outcome,
@@ -614,27 +631,6 @@ extension UsageStore {
             credentialFingerprint: historyAccountState.accountStateWasStable &&
                 input.beforeFetch?.fingerprintToken == fingerprintAfterFetch && fingerprintAfterFetch != "none"
                 ? fingerprintAfterFetch : nil)
-    }
-
-    private func applyProviderRefreshOutcome(
-        provider: UsageProvider,
-        outcome: ProviderFetchOutcome,
-        context: ProviderRefreshOutcomeContext) async
-    {
-        switch outcome.result {
-        case let .success(result):
-            await self.applyProviderRefreshSuccess(
-                provider: provider,
-                result: result,
-                attempts: outcome.attempts,
-                context: context)
-        case let .failure(error):
-            await self.applyProviderRefreshFailure(
-                provider: provider,
-                error: error,
-                attempts: outcome.attempts,
-                context: context)
-        }
     }
 
     private func applyProviderRefreshSuccess(
@@ -1440,17 +1436,20 @@ extension UsageStore {
     nonisolated static func isPreservableNetworkTransportError(_ error: Error) -> Bool {
         let nsError = self.underlyingProviderTransportError(error) as NSError
         guard nsError.domain == NSURLErrorDomain else { return false }
-        switch nsError.code {
-        case NSURLErrorTimedOut,
-             NSURLErrorCancelled,
-             NSURLErrorNetworkConnectionLost,
+        return nsError.code == NSURLErrorCancelled || nsError.code == NSURLErrorTimedOut ||
+            self.isOfflineURLCode(nsError.code)
+    }
+
+    nonisolated static func isOfflineURLCode(_ code: Int) -> Bool {
+        switch code {
+        case NSURLErrorNetworkConnectionLost,
              NSURLErrorNotConnectedToInternet,
              NSURLErrorCannotFindHost,
              NSURLErrorCannotConnectToHost,
              NSURLErrorDNSLookupFailed:
-            return true
+            true
         default:
-            return false
+            false
         }
     }
 
@@ -1468,17 +1467,7 @@ extension UsageStore {
 
         let nsError = transportError as NSError
         if nsError.domain == NSURLErrorDomain {
-            switch nsError.code {
-            case NSURLErrorTimedOut,
-                 NSURLErrorNetworkConnectionLost,
-                 NSURLErrorNotConnectedToInternet,
-                 NSURLErrorCannotFindHost,
-                 NSURLErrorCannotConnectToHost,
-                 NSURLErrorDNSLookupFailed:
-                return true
-            default:
-                return false
-            }
+            return nsError.code == NSURLErrorTimedOut || self.isOfflineURLCode(nsError.code)
         }
 
         let message = error.localizedDescription.lowercased()

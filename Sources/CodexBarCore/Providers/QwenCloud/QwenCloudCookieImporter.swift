@@ -5,19 +5,13 @@ import FoundationNetworking
 #endif
 import SweetCookieKit
 
-/// Qwen Cloud (home.qwencloud.com) shares the Aliyun one-console auth backend, so its
-/// session cookies live on `qwencloud.com` plus the alibabacloud/aliyun passport domains.
+/// Qwen Cloud (`home.qwencloud.com` / `cs-data.qwencloud.com`) uses Aliyun one-console
+/// session cookies scoped to `qwencloud.com` domains.
 public enum QwenCloudCookieImport {
     static let cookieDomains: [String] = [
         "qwencloud.com",
         "home.qwencloud.com",
-        "account.qwencloud.com",
-        "signin.qwencloud.com",
-        "www.qwencloud.com",
-        "alibabacloud.com",
-        "account.alibabacloud.com",
-        "aliyun.com",
-        "console.aliyun.com",
+        "cs-data.qwencloud.com",
     ]
 
     /// Cookie names that prove an authenticated Qwen Cloud session. Locale
@@ -49,12 +43,8 @@ public enum QwenCloudCookieImport {
     }
 
     static func isAuthenticatedSession(cookies: [HTTPCookie]) -> Bool {
-        // Qwen Cloud uses its own login ticket for direct accounts and the
-        // alibabacloud passport ticket for legacy/federated accounts. Accept SSO
-        // tickets too so SAML/SSO logins work. Never accept locale/account-id
-        // cookies on their own — logged-out profiles carry them as well.
-        let names = Set(cookies.map(\.name))
-        return !names.isDisjoint(with: self.authTicketCookies)
+        guard let headers = QwenCloudCookieHeader.headers(from: cookies, environment: [:]) else { return false }
+        return self.authTicketCookies.contains { headers.hasCookie(named: $0) }
     }
 }
 #endif

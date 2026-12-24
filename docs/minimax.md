@@ -16,8 +16,10 @@ falls back across the provider's supported web requests when needed.
 1) **Coding Plan API token**
    - Set in Preferences → Providers → MiniMax (stored in `~/.codexbar/config.json`), `MINIMAX_CODING_API_KEY`,
      or `MINIMAX_API_KEY`.
-   - When both environment variables are present, `MINIMAX_CODING_API_KEY` wins so a standard `sk-api-*` key does
-     not mask a coding-plan `sk-cp-*` key.
+   - A saved API key takes precedence over both environment variables. Without a saved key,
+     `MINIMAX_CODING_API_KEY` wins over `MINIMAX_API_KEY` so a standard key cannot mask a coding-plan key.
+   - Standard `sk-api-` keys cannot read Coding Plan quota. Settings keeps cookie controls available
+     for these keys. A selected cookie account uses its own web session even when a Coding Plan key is set.
    - Auto mode can fall back to the web/cookie path when API-token credentials are rejected or the global endpoint
      returns 404.
 
@@ -32,12 +34,15 @@ falls back across the provider's supported web requests when needed.
    - Chromium browser storage can supplement imported cookies with access-token context when available. Discovery
      follows the shared Chromium catalog, including Comet and Yandex, and only visits browsers with profile data.
      It tries localStorage first, then sessionStorage, then MiniMax-origin IndexedDB when earlier stores yield no
-     tokens. These raw-storage reads do not decrypt cookies or request Keychain access.
+     tokens. Group IDs come from explicit ID fields, including `GroupID` in local storage and JWT claims.
+     Group names and boolean flags are ignored. These raw-storage reads do not decrypt cookies or request Keychain access.
 
 4) **Manual session cookie header** (optional web-path override)
    - Stored in `~/.codexbar/config.json` via Preferences → Providers → MiniMax (Cookie source → Manual).
    - Accepts a raw `Cookie:` header or a full "Copy as cURL" string.
-   - Low-level no-settings runtime can read `MINIMAX_COOKIE` or `MINIMAX_COOKIE_HEADER`.
+   - In Auto, the app and CLI use `MINIMAX_COOKIE` or `MINIMAX_COOKIE_HEADER` before the browser cache.
+     An expired environment cookie must be updated or unset to resume browser recovery. Manual uses only the saved
+     header and Off ignores both variables. Supplied cookies also work on Linux without a browser.
 
 ## Requests
 - Web sessions use the global host or China mainland host. China session discovery includes both `minimax.cn` and legacy `minimaxi.com` browser data; the current quota endpoint is tried before legacy endpoints. Cookie queries match the listed provider hosts exactly before Safe Storage access, excluding lookalike domains. Browser-storage diagnostics omit raw keys and values.
@@ -64,7 +69,8 @@ Raw cookie values containing text such as `-b` remain intact when a captured or 
 The current China console reports used and total percentages for five-hour and weekly windows. CodexBar divides
 used by total, including boosted totals above 100%, and retains the console's unlimited status. This mapping follows
 the public client served by [the China usage console](https://platform.minimax.cn/console/usage); token API requests
-and their region endpoints remain unchanged.
+and their region endpoints remain unchanged. An unlimited five-hour text window stays visible whether or not
+the console supplies its start and end times.
 
 ## Snapshot mapping
 - Primary usage, reset timing, and plan/tier are derived from Coding Plan response fields or page text.

@@ -47,12 +47,13 @@ extension UsageStore {
         let openAIWebRefreshPhase: ProviderRefreshPhase
     }
 
-    func refresh(enrichmentMode: RefreshEnrichmentMode) async {
+    func refresh(enrichmentMode: RefreshEnrichmentMode, includeOverviewAccounts: Bool = false) async {
         if enrichmentMode == .forcedForeground {
             await self.cancelForcedRefreshEnrichmentAndWait()
         }
         await self.runRefresh(
             enrichmentMode: enrichmentMode,
+            includeOverviewAccounts: includeOverviewAccounts,
             startupConnectivityRetryAttempt: nil)
     }
 
@@ -67,9 +68,8 @@ extension UsageStore {
             startupConnectivityRetryAttempt: startupConnectivityRetryAttempt,
             coalesceProviderRefreshes: coalesceProviderRefreshesOverride ?? (interaction == .background),
             interaction: interaction)
-        if var pending = self.pendingRequiredRefreshRequest {
-            pending.merge(request)
-            self.pendingRequiredRefreshRequest = pending
+        if self.pendingRequiredRefreshRequest != nil {
+            self.pendingRequiredRefreshRequest?.merge(request)
         } else {
             self.pendingRequiredRefreshRequest = request
         }
@@ -181,13 +181,8 @@ extension UsageStore {
         }
     }
 
-    func cancelForcedRefreshEnrichment() {
-        _ = self.cancelForcedRefreshEnrichmentTasks()
-    }
-
     private func cancelForcedRefreshEnrichmentAndWait() async {
-        let tasks = self.cancelForcedRefreshEnrichmentTasks()
-        for task in tasks {
+        for task in self.cancelForcedRefreshEnrichment() {
             await task.value
         }
     }
@@ -238,7 +233,8 @@ extension UsageStore {
         self.hasForcedRefreshEnrichmentInFlight = false
     }
 
-    private func cancelForcedRefreshEnrichmentTasks() -> [Task<Void, Never>] {
+    @discardableResult
+    func cancelForcedRefreshEnrichment() -> [Task<Void, Never>] {
         let tasks = [
             self.forcedRefreshEnrichmentTask,
             self.pendingForcedRefreshEnrichmentTask,
@@ -262,7 +258,7 @@ extension UsageStore {
                 await self.refreshCreditsNow(minimumSnapshotUpdatedAt: request.refreshStartedAt)
             }
             group.addTask {
-                await self.refreshTokenUsageSequenceNow(force: true)
+                await self.refreshTokenUsageNow(force: true)
             }
         }
         guard !Task.isCancelled else { return }

@@ -301,36 +301,7 @@ extension CodexBarCLI {
         now: Date = Date()) -> OpenAIDashboardSnapshot?
     {
         guard let cache = OpenAIDashboardCacheStore.load() else { return nil }
-        let snapshot: OpenAIDashboardSnapshot = if cache.snapshot.dailyBreakdown.isEmpty,
-                                                   !cache.snapshot.creditEvents.isEmpty
-        {
-            OpenAIDashboardSnapshot(
-                signedInEmail: cache.snapshot.signedInEmail,
-                accountID: cache.snapshot.accountID,
-                codeReviewRemainingPercent: cache.snapshot.codeReviewRemainingPercent,
-                codeReviewLimit: cache.snapshot.codeReviewLimit,
-                creditEvents: cache.snapshot.creditEvents,
-                dailyBreakdown: OpenAIDashboardSnapshot.makeDailyBreakdown(
-                    from: cache.snapshot.creditEvents,
-                    maxDays: 30),
-                usageBreakdown: cache.snapshot.usageBreakdown,
-                usageBreakdownUpdatedAt: cache.snapshot.usageBreakdownUpdatedAt,
-                usageBreakdownTimeZoneIdentifier: cache.snapshot.usageBreakdownTimeZoneIdentifier,
-                creditsPurchaseURL: cache.snapshot.creditsPurchaseURL,
-                primaryLimit: cache.snapshot.primaryLimit,
-                secondaryLimit: cache.snapshot.secondaryLimit,
-                extraRateWindows: cache.snapshot.extraRateWindows,
-                creditsRemaining: cache.snapshot.creditsRemaining,
-                creditsAvailable: cache.snapshot.creditsAvailable,
-                balanceIsWorkspace: cache.snapshot.balanceIsWorkspace,
-                codexCreditLimit: cache.snapshot.codexCreditLimit,
-                accountPlan: cache.snapshot.accountPlan,
-                subscriptionExpiresAt: cache.snapshot.subscriptionExpiresAt,
-                subscriptionRenewsAt: cache.snapshot.subscriptionRenewsAt,
-                updatedAt: cache.snapshot.updatedAt)
-        } else {
-            cache.snapshot
-        }
+        let snapshot = cache.snapshot.fillingMissingDailyBreakdown()
 
         let input = CodexCLIDashboardAuthorityContext.makeCachedDashboardInput(
             dashboard: snapshot,
@@ -424,30 +395,17 @@ extension CodexBarCLI {
     }
 
     static func loadConfig(output: CLIOutputPreferences) -> CodexBarConfig {
-        let store = CodexBarConfigStore()
         do {
-            if let existing = try store.load() {
-                return existing
-            }
-            return CodexBarConfig.makeDefault()
+            return try CodexBarConfigStore().load() ?? CodexBarConfig.makeDefault()
         } catch {
             if output.usesJSONOutput {
-                let payload = ProviderPayload(
-                    providerID: "cli",
-                    account: nil,
-                    version: nil,
-                    source: "cli",
-                    status: nil,
-                    usage: nil,
-                    credits: nil,
-                    antigravityPlanInfo: nil,
-                    openaiDashboard: nil,
-                    error: self.makeErrorPayload(code: .failure, message: error.localizedDescription, kind: .config))
+                let payload = self.makeCLIErrorProviderPayload(
+                    message: error.localizedDescription, code: .failure, kind: .config)
                 self.printProviderPayloads([payload], output: output)
             } else {
                 self.writeStderr("Error: \(error.localizedDescription)\n")
             }
-            Self.platformExit(ExitCode.failure.rawValue)
+            platformExit(ExitCode.failure.rawValue)
         }
     }
 }
