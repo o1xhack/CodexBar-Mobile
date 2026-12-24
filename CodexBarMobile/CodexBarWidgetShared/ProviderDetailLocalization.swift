@@ -27,6 +27,8 @@ enum ProviderDetailLocalization {
         "siliconflow", "tripo", "googledeveloper", "trustedrouter", "morse",
         // Upstream v0.88.0 credit providers.
         "meshy", "higgsfield",
+        // Upstream v0.88.2 credit provider.
+        "lumo",
     ]
 
     /// Stable semantic labels currently emitted by bundled provider detail
@@ -100,6 +102,8 @@ enum ProviderDetailLocalization {
         // Upstream v0.88: Claude Duet, uncapped Codex accounts, Vercel Token Pass and Ollama activity.
         "Claude Duet credit", "Monthly credits", "Remaining credit", "5-hour window",
         "Models (last 24 hours)", "Models (last 30 days)", "Daily requests (UTC)", "requests",
+        // Upstream v0.88.2–v0.88.3: Proton Lumo and Vercel Token Pass monthly usage.
+        "API balance", "Monthly usage",
     ]
 
     /// These sections deliberately use provider-returned account, team, model,
@@ -328,6 +332,13 @@ enum ProviderDetailLocalization {
             return MobileLocalizedString.value("langdock_value_no_included_limits", defaultValue: value, locale: locale)
         case "museai":
             return self.localizedAmountLeft(value, locale: locale) ?? value
+        case "alibabatokenplan":
+            return self.localizedAlibabaCredits(value, locale: locale) ?? value
+        case "lumo":
+            if value == "1 credit" {
+                return MobileLocalizedString.value(value, defaultValue: value, locale: locale)
+            }
+            return self.localizedV074Value(value, locale: locale)
         case "aerostack", "cosmic", "qwencloud", "sailresearch", "sofya", "tavily", "tinyapi":
             return self.localizedV074Value(value, locale: locale)
         case "flora":
@@ -849,6 +860,15 @@ enum ProviderDetailLocalization {
             localized.append(self.localizedFormat(match.format, argument: amount, locale: locale))
         }
         return localized.joined(separator: " · ")
+    }
+
+    /// Alibaba Token Plan: "<used> / <total> credits used", or "left" when only the remainder is known.
+    private static func localizedAlibabaCredits(_ value: String, locale: Locale) -> String? {
+        if let left = self.localizedCreditsLeft(value, locale: locale) { return left }
+        let suffix = " credits used"
+        guard value.hasSuffix(suffix) else { return nil }
+        return self.localizedFormat(
+            "%@ credits used", argument: String(value.dropLast(suffix.count)), locale: locale)
     }
 
     /// WorkBuddy: "1,200 / 5,000 credits left".

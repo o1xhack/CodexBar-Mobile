@@ -28840,6 +28840,286 @@
           }
         }
       }
+    },
+    "Proton Lumo and more monthly limits": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumo and more monthly limits"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增 Proton Lumo，补齐每月额度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增 Proton Lumo，補齊每月額度"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumoと毎月の上限に対応"
+          }
+        }
+      }
+    },
+    "Proton Lumo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumo"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumo"
+          }
+        }
+      }
+    },
+    "See your Proton Lumo API credit balance from your Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See your Proton Lumo API credit balance from your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Mac 同步过来的 Proton Lumo API 额度余额。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Mac 同步過來的 Proton Lumo API 額度餘額。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macから同期したProton Lumo APIのクレジット残高を確認できます。"
+          }
+        }
+      }
+    },
+    "More monthly limits": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More monthly limits"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多每月额度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多每月額度"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "毎月の上限をさらに表示"
+          }
+        }
+      }
+    },
+    "See monthly credits for Alibaba Token Plan and Qwen Cloud, and monthly Vercel Token Pass usage. Kiro now shows your plan, and credits used on plans without a total.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See monthly credits for Alibaba Token Plan and Qwen Cloud, and monthly Vercel Token Pass usage. Kiro now shows your plan, and credits used on plans without a total."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以查看阿里云 Token Plan 和 Qwen Cloud 的每月额度，以及 Vercel Token Pass 的本月用量。Kiro 现在显示你的套餐；套餐没有总额时，也会显示已用额度。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以查看阿里雲 Token Plan 和 Qwen Cloud 的每月額度，以及 Vercel Token Pass 的本月用量。Kiro 現在顯示你的方案；方案沒有總額時，也會顯示已用額度。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alibaba Token PlanとQwen Cloudの毎月のクレジット、Vercel Token Passの今月の使用量を確認できます。Kiroは契約プランを表示し、総量のないプランでも使用済みクレジットを表示します。"
+          }
+        }
+      }
+    },
+    "More complete costs": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More complete costs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更完整的费用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更完整的費用"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "より正確なコスト"
+          }
+        }
+      }
+    },
+    "Costs now include compressed Codex sessions and more Claude models used in Antigravity. Update CodexBar on your Mac to 0.88.3 for everything in this version.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Costs now include compressed Codex sessions and more Claude models used in Antigravity. Update CodexBar on your Mac to 0.88.3 for everything in this version."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "费用现在包含已压缩的 Codex 会话，以及在 Antigravity 中使用的更多 Claude 模型。把 Mac 上的 CodexBar 更新到 0.88.3，即可使用本版本的全部功能。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "費用現在包含已壓縮的 Codex 工作階段，以及在 Antigravity 中使用的更多 Claude 模型。將 Mac 上的 CodexBar 更新至 0.88.3，即可使用本版本的全部功能。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圧縮済みのCodexセッションと、Antigravityで使ったより多くのClaudeモデルもコストに含まれます。このバージョンのすべての機能を使うには、MacのCodexBarを0.88.3に更新してください。"
+          }
+        }
+      }
+    },
+    "API balance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API balance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API 余额"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API 餘額"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API残高"
+          }
+        }
+      }
+    },
+    "Monthly usage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly usage"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月用量"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月用量"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今月の使用量"
+          }
+        }
+      }
+    },
+    "1 credit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 credit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 额度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 額度"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1クレジット"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

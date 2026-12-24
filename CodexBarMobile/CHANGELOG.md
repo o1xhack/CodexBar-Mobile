@@ -1,5 +1,21 @@
 # Changelog — CodexBar Mobile (iOS)
 
+## 3.9.0 (268) — Unreleased
+
+Everything below requires Mac 0.88.3.1 or later.
+
+### Added
+- Show the Proton Lumo API credit balance. Balances stay separate per Mac because Lumo reports no account identity.
+- Show Vercel Token Pass monthly usage, and register Vercel quota notifications.
+- Show the monthly allowance for Alibaba Token Plan and Qwen Cloud, with credit amounts next to the reset time.
+- Show credits used on Kiro plans that report no total.
+
+### Changed
+- Show the Kiro plan on its card instead of the sign-in method.
+- Show amounts next to the reset time on extra allowances where the Mac card does, such as Sub2API limits and WorkBuddy rewards.
+- Translate Alibaba Token Plan credit amounts.
+- Include compressed Codex sessions and every Claude effort level used in Antigravity in the costs from the paired Mac.
+
 ## 3.8.0 (267) — Unreleased
 
 ### Added

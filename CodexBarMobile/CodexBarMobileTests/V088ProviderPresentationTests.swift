@@ -80,6 +80,8 @@ struct V088ProviderPresentationTests {
         #expect(ProviderWindowLabel.localized(
             "Token Pass 5-hour", fallback: "", providerID: "vercel", locale: locale) == "Token Pass · 5 小時")
         #expect(ProviderWindowLabel.localized(
+            "Token Pass monthly", fallback: "", providerID: "vercel", locale: locale) == "Token Pass · 每月")
+        #expect(ProviderWindowLabel.localized(
             "Token Pass 5-hour", fallback: "", providerID: "plugin:fixture", locale: locale) == "Token Pass 5-hour")
         #expect(ProviderWindowLabel.localized(
             "Monthly allowance", fallback: "", providerID: "googleaiultra", locale: locale) == "每月額度")
@@ -95,6 +97,19 @@ struct V088ProviderPresentationTests {
         #expect(ProviderDetailLocalization.localizedValue(
             "Unavailable", providerID: "vercel", rowLabel: "Monthly reset", sectionTitle: "Token Pass",
             locale: Locale(identifier: "en")) == "Unavailable")
+    }
+
+    @Test(arguments: [
+        ("lumo", "1 credit", "1 额度"), ("lumo", "12.5 credits", "12.5 额度"),
+        ("alibabatokenplan", "1,250 / 5,000 credits used", "已用 1,250 / 5,000 额度"),
+        ("alibabatokenplan", "3,750 / 5,000 credits left", "剩余 3,750 / 5,000 积分"),
+        ("plugin:fixture", "12.5 credits", "12.5 credits"),
+    ])
+    func `Credit amounts translate the unit and keep the numbers`(
+        providerID: String, value: String, expected: String)
+    {
+        #expect(ProviderDetailLocalization.localizedValue(
+            value, providerID: providerID, locale: Locale(identifier: "zh-Hans")) == expected)
     }
 
     @Test func `An absent weekly block decodes as unblocked and a present one survives a round trip`() throws {
