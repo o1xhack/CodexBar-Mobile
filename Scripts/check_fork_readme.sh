@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 README_PATH=${CODEXBAR_FORK_README_PATH:-"$ROOT_DIR/README.md"}
-EXPECTED_SHA256="575834b45f62a6fc3df5ac6bc7e6b4c883022e5415d6d82e0e2e8da4d90dbe14"
+EXPECTED_SHA256="3eef613c18060b1260018e4dd5b6531bb1c68da2d808d17c3b563b2c34065fe4"
 
 sha256_file() {
   if command -v shasum >/dev/null 2>&1; then
