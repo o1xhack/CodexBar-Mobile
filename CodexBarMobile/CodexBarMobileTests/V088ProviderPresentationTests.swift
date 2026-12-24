@@ -137,6 +137,26 @@ struct V088ProviderPresentationTests {
         #expect(secondary(expiresAt: nil, now: reset) == "Setzt sich am 5. Jan. zurück")
     }
 
+    @Test func `Recovery steps from the Mac use the reader's language`() {
+        func shown(_ message: String, _ language: String, isError: Bool = true) -> String {
+            ProviderDetailLocalization.localizedStatusMessage(
+                message, isError: isError, locale: Locale(identifier: language))
+        }
+        let expired = "Lumo session expired. Replace the AUTH cookie from lumo.proton.me."
+        #expect(shown(expired, "en") == expired)
+        #expect(shown(expired, "zh-Hans") == "Lumo 登录已过期。请在 Mac 上更换来自 lumo.proton.me 的 AUTH Cookie。")
+        #expect(shown(expired, "zh-Hant") == "Lumo 登入已過期。請在 Mac 上更換來自 lumo.proton.me 的 AUTH Cookie。")
+        #expect(shown(expired, "ja")
+            == "Lumoのセッションの有効期限が切れました。Macでlumo.proton.meのAUTH Cookieを置き換えてください。")
+        #expect(shown("OMP usage timed out.", "zh-Hans") == "读取 OMP 用量超时。")
+        // A countdown from the Mac is already out of date on the phone.
+        let limited = "Lumo is rate limiting requests. Try again in 30 seconds."
+        #expect(shown(limited, "en") == "Lumo is rate limiting requests. Try again later.")
+        #expect(shown(limited, "zh-Hans") == "Lumo 限制了请求频率。请稍后再试。")
+        #expect(shown("Something new", "zh-Hans") == "Something new")
+        #expect(shown(expired, "zh-Hans", isError: false) == expired)
+    }
+
     @Test func `An absent weekly block decodes as unblocked and a present one survives a round trip`() throws {
         let window = SyncRateWindow(
             id: "antigravity-quota-summary-3p-5h", label: "Claude 5-hour", usedPercent: 40, usageKnown: false,

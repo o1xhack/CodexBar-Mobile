@@ -1,6 +1,6 @@
 # Changelog — CodexBar Mobile (iOS)
 
-## 3.9.0 (268) — Unreleased
+## 3.9.0 (269) — Unreleased
 
 Everything below requires Mac 0.88.3.1 or later.
 
@@ -14,6 +14,7 @@ Everything below requires Mac 0.88.3.1 or later.
 - Show the Kiro plan on its card instead of the sign-in method.
 - Show amounts next to the reset time on extra allowances where the Mac card does, such as Sub2API limits and WorkBuddy rewards.
 - Translate Alibaba Token Plan credit amounts.
+- Translate the new Lumo, Google AI Ultra, Kimi, Doubao, WorkBuddy, and MiMo errors from the paired Mac.
 - Include compressed Codex sessions and every Claude effort level used in Antigravity in the costs from the paired Mac.
 
 ## 3.8.0 (267) — 2026-12-24

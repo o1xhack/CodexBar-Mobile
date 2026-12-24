@@ -9,7 +9,7 @@
 | 中间稳定版 | [v0.88.2](https://github.com/steipete/CodexBar/releases/tag/v0.88.2) `e2604c5d9` |
 | 目标稳定版 | [v0.88.3](https://github.com/steipete/CodexBar/releases/tag/v0.88.3) `d96dcb15f`，共 97 个上游提交 |
 | 提醒 issue | [#255](https://github.com/o1xhack/CodexBar-Mobile/issues/255)（v0.88.2）、[#256](https://github.com/o1xhack/CodexBar-Mobile/issues/256)（v0.88.3） |
-| 版本计划 | Mac `0.88.3.1` / `184.1`，配套已交付的 `MOBILE_VERSION=3.8.0`；iOS `3.9.0 (268)`，因为新增 Proton Lumo |
+| 版本计划 | Mac `0.88.3.1` / `184.1`，配套已交付的 `MOBILE_VERSION=3.8.0`；iOS `3.9.0 (269)`，因为新增 Proton Lumo |
 
 iOS 3.8.0 (267) 在 2026-12-24 查询时已是 READY_FOR_DISTRIBUTION，所以这轮不能并入 3.8.0，需要新版本号。
 
