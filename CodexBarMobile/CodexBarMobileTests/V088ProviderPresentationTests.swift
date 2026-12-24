@@ -112,6 +112,31 @@ struct V088ProviderPresentationTests {
             value, providerID: providerID, locale: Locale(identifier: "zh-Hans")) == expected)
     }
 
+    @Test(arguments: [
+        ("en", "Resets Jan 5, 2027", ""), ("zh-Hans", "2027年1月5日", "重置"),
+        ("zh-Hant", "2027年1月5日", "重置"), ("ja", "2027年1月5日", "にリセット"),
+    ])
+    func `A Kiro reset beside the credits used ignores the Mac's language`(
+        language: String, prefix: String, suffix: String) throws
+    {
+        let reset = try #require(Calendar.current.date(
+            from: DateComponents(year: 2027, month: 1, day: 5, hour: 9, minute: 30)))
+        func secondary(expiresAt: Date?, now: Date) -> String? {
+            ProviderDetailRowPresentation(
+                providerID: "kiro",
+                row: .init(
+                    label: "Credits used", value: "0.22", secondaryValue: "Setzt sich am 5. Jan. zurück",
+                    expiresAt: expiresAt),
+                sectionTitle: nil, now: now, locale: Locale(identifier: language)).secondaryValue
+        }
+        // The clock style between the two parts is the system's.
+        let shown = try #require(secondary(expiresAt: reset, now: reset.addingTimeInterval(-60)))
+        #expect(shown.hasPrefix(prefix) && shown.hasSuffix(suffix) && shown.contains("9:30"))
+        #expect(secondary(expiresAt: reset, now: reset) == nil)
+        // A Mac that sends no date keeps its own text.
+        #expect(secondary(expiresAt: nil, now: reset) == "Setzt sich am 5. Jan. zurück")
+    }
+
     @Test func `An absent weekly block decodes as unblocked and a present one survives a round trip`() throws {
         let window = SyncRateWindow(
             id: "antigravity-quota-summary-3p-5h", label: "Claude 5-hour", usedPercent: 40, usageKnown: false,

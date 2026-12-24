@@ -191,7 +191,8 @@ public struct KiroUsageSnapshot: Sendable {
             detailRows.append(.makeRow(
                 label: "Credits used",
                 value: UsageFormatter.kiroCreditNumber(creditsUsedWithoutTotal),
-                secondaryValue: reset))
+                secondaryValue: reset,
+                expiresAt: self.resetsAt)) // iPhone formats the date in its own language.
         }
         detailRows.append(contentsOf: bonus.rows)
         if let overagesStatus = self.overagesStatus {

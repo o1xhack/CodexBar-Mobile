@@ -28,3 +28,28 @@
 | 16 | 新 | 新 | 新 | 新 | 替代通过 |
 
 这组验证没有连接 CloudKit，不覆盖推送、缓存收敛和界面。
+
+## Mac
+
+- 全量测试 14 个分片在 `c139a9131` 和之后的 Kiro 重置日期改动上都全部通过，lint 通过。
+- Swift 6.2 兼容编译在打包前运行：`c8e6fbd4d`（run 51649158142）和 `c139a9131`（run 51653510706）都通过。
+- 用脚本逐行核对上游 97 个提交的增删行，没有遗漏的上游改动。
+
+## iOS
+
+- iPhone 18 Pro Max / iOS 27.3 单元测试：1332 + 75 条全部通过，包含 Kiro 重置日期的改动。
+- iPhone 18 Pro Max / iOS 27.3：Summary 和额度总览 UI 测试 19 条，18 条通过。`testSummaryExpandedLandscapeViewport` 是 Duo 横向姿态专用，在普通手机上不满足前提。
+- Duo / iOS 27.3：外屏、内屏、原生折叠再展开全部通过。之后的改动没有涉及布局。
+- 新卡片和更新说明在四种语言、浅色、深色和最大辅助字号下渲染，由本机 Opus 5.6 看图：没有截断、重叠或未翻译的文字。最大字号的更新说明只渲染到第三张卡片的开头，后面没有看图。
+
+## 审查
+
+本地 review 用 Opus 5.6，报告见 `evidence/`。PR #257 的 GitHub Codex review：
+
+- 第 1 轮（`c139a9131`）：Kiro 没有总额的账户，重置时间是 Mac 语言的文字，手机原样显示。已改为传日期，由手机用自己的语言显示。
+
+## 未验证的风险
+
+- Proton Lumo、Vercel Token Pass、Alibaba 每月额度、Kiro 组织额度池都没有真实账户，只用测试数据验证。
+- Kiro 的 API 赠送额度，到期说明（“Expires in …”“credits/day”）仍是 Mac 语言的文字。0.88.1 已经如此，本轮没有改。
+- Lumo、Google AI Ultra、豆包、Kimi、WorkBuddy 新增的错误提示（登录过期、限流、缺凭据）在手机上是英文。手机一直原样显示各服务的错误，本轮没有改。

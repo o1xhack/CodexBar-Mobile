@@ -34,6 +34,7 @@ struct KiroSummaryTests {
         #expect(rows.map(\.value) == ["Kiro Credit Pooling", used])
         #expect(rows.last?.secondaryValue != nil)
         let reset = try #require(snapshot.resetsAt)
+        #expect(rows.last?.expiresAt == reset)
         #expect(Calendar.current.dateComponents([.year, .month, .day], from: reset)
             == DateComponents(year: 2026, month: 12, day: 1))
     }
