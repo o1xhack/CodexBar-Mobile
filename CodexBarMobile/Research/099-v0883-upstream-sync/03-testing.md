@@ -49,6 +49,7 @@
 - 首次启动正常弹出 3.9.0 中文更新说明。用量、摘要、费用、设置四个页面和 Claude 详情页都有真实数据，8 张服务卡片都在，没有新的崩溃记录。
 - 打开时数据是 3 小时前的，约 10 秒内更新到最新。之后 Mac 再次刷新，手机没有手动刷新就显示了新数据。
 - 365 天费用 US$21,532.55，等于 Claude、Codex、OpenAI 三项之和。
+- 269 相对 268 只多了错误提示翻译，由单元测试覆盖，没有再装到真机。
 - 新内容（Lumo、每月额度、Kiro）需要新 Mac 和对应账户，这次看不到。
 
 ## 审查
@@ -58,18 +59,22 @@
 - 第 1 轮（`c139a9131`）：Kiro 没有总额的账户，重置时间是 Mac 语言的文字，手机原样显示。已改为传日期，由手机用自己的语言显示。
 - 第 2 轮（`6da613202`）：没有发现问题。
 - 第 3 轮（`fb8d2e505`）：Lumo 的错误提示在中文和日文手机上是英文。已翻译这两个上游版本新增的固定错误提示，iOS 构建号升到 269。
+- 第 4 轮（`d8a84ed35`）：没有发现问题。
 
 ## 候选产物
 
-源码提交 `6da613202164ca122f2c06c40250fa990cf0b582`，打包时工作树没有未提交的改动。之后的提交只改研究记录。
+打包时工作树都没有未提交的改动。
+
+- iOS 源码：`d8a84ed3548051d1feeb8956a1904ac107b60c6d`。之后的提交只改研究记录。
+- Mac 源码：`6da613202164ca122f2c06c40250fa990cf0b582`。之后的提交只改 `CodexBarMobile/`，不进入 Mac 包，所以没有重打。
 
 | 产物 | SHA-256 |
 | --- | --- |
-| `CodexBarMobile.ipa` 3.9.0 (268) | `7b5c908a09a9efade496835e782c57194ca3e76e6fa54a882816c0320a6fbaa1` |
+| `CodexBarMobile.ipa` 3.9.0 (269) | `430a3dda8acf0d595731ae47d2349f6a5406ff8ec2e9bb7f9ffe351a9411d077` |
 | `CodexBar-0.88.3.1-mobile.3.8.0.zip` | `86900ae10509ad3b93d4ca39890d49b03180731f4b626cb9bf6b6065da00c7b6` |
 | `CodexBar-0.88.3.1-mobile.3.8.0.dSYM.zip` | `c21a5ab49ec6fb53a7f1fa0a1e31a92d977c0e74123b7c677c1c32a9842ba1f4` |
 
-- iOS：Apple Distribution 签名，CloudKit 和推送都是 Production，App 与三个扩展的版本一致。2026-12-24 上传 TestFlight，内部测试可用，四语测试说明已填。
+- iOS：Apple Distribution 签名，CloudKit 和推送都是 Production，App 与三个扩展的版本一致。2026-12-24 上传 TestFlight，内部测试可用，四语测试说明已填。268 也在 TestFlight，已被 269 取代，不用于送审。
 - Mac：arm64 和 x86_64，Developer ID 签名，已公证并装订，CloudKit 为 Production，隔离启动自检通过。没有创建 draft release。
 
 ## 未验证的风险
