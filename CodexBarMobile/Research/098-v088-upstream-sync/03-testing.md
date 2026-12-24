@@ -68,6 +68,18 @@
 - iOS：Apple Distribution 签名，CloudKit 和推送都是 Production，App 与三个扩展的版本一致。2026-12-23 上传 TestFlight。
 - Mac：arm64 和 x86_64，Developer ID 签名，已公证并装订，CloudKit 为 Production，隔离启动自检通过。没有创建 draft release。
 
+## 合并后的 Swift 6.2 编译失败
+
+PR #252 合并后，完整 CI 的 Swift 6.2 兼容构建（Xcode 26.3）连续两次停在同一行。本机、CI 的测试任务和 Mac 正式包都用 Xcode 27，所以之前没有发现；上游的 CI 没有这项构建。原因是上游 0.88 的三处重构：
+
+- `StepFunUsageFetcher.swift`：整数、小数、字符串写成一条 `??` 链，编译器推断超时。
+- `CodexAccountMenuPresentation.swift`：账户分组和排序写成一条调用链，编译器推断超时。
+- `PreferencesSpendDashboardPane.swift`：把方法直接当作 `Binding` 的 setter，编译器崩溃。
+
+三处都改成等价的分步写法，行为不变。`4c342ebd6` 的 Swift 6.2 构建通过（run 51495149870），本机 14 个测试分片全部通过。
+
+上表的 Mac 包来自修复之前的源码，不再用于发布，需要重新打包和公证。iOS 工程不编译 `Sources/`，3.8.0 (267) 不受影响。以后同步上游时，开 PR 前先手动运行一次 `macos-compatibility.yml`。
+
 ## 新 Mac + 新 iPhone（真实账户和 CloudKit）
 
 2026-12-23 13:59 PST，把 Mac Studio 上正在使用的 0.87.0.2 换成上表的公证包 0.88.1.1（`c4c57e421`）。换之前退出 App，备份了历史数据、设置和旧 App。
