@@ -70,11 +70,14 @@ enum CodexAccountPresentationOrdering {
                     activeVisibleAccountID: activeVisibleAccountID,
                     originalIndex: index))
         }
+        // Swift 6.2 cannot type-check these steps as one chain.
+        let grouped = Dictionary(grouping: rankedAccounts, by: { Self.workspaceSortKey(for: $0.account) })
+        let sortedGroups: [[RankedAccount]] = grouped.values.map { group in
+            group.sorted { $0.rank < $1.rank }
+        }
         // Groups are nonempty. Their first member after sorting determines workspace order.
-        return Dictionary(grouping: rankedAccounts, by: { Self.workspaceSortKey(for: $0.account) })
-            .values.map { $0.sorted { $0.rank < $1.rank } }
-            .sorted { $0[0].rank < $1[0].rank }
-            .flatMap { $0.map(\.account) }
+        let orderedGroups = sortedGroups.sorted { $0[0].rank < $1[0].rank }
+        return orderedGroups.flatMap { group in group.map(\.account) }
     }
 
     private struct RankedAccount {

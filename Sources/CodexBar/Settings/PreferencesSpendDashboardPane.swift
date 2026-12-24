@@ -533,7 +533,8 @@ struct SpendDashboardPane: View {
     }
 
     private var periodBinding: Binding<CostReportingPeriod> {
-        Binding(get: { self.controller.selectedPeriod }, set: self.controller.selectPeriod)
+        // Passing `selectPeriod` itself as the setter crashes the Swift 6.2 compiler.
+        Binding(get: { self.controller.selectedPeriod }, set: { self.controller.selectPeriod($0) })
     }
 }
 
