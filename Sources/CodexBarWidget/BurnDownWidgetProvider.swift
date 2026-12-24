@@ -124,6 +124,7 @@ enum BurnProviderChoice: String, AppEnum {
     case meshy
     case higgsfield
     case googleaiultra
+    case lumo
 
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Provider")
 
@@ -250,6 +251,7 @@ enum BurnProviderChoice: String, AppEnum {
         .meshy: DisplayRepresentation(title: "Meshy"),
         .higgsfield: DisplayRepresentation(title: "Higgsfield"),
         .googleaiultra: DisplayRepresentation(title: "Google AI Ultra"),
+        .lumo: DisplayRepresentation(title: "Proton Lumo"),
     ]
 
     var provider: UsageProvider {
@@ -424,10 +426,6 @@ struct BurnDownState {
         guard self.secondaryGloballyCapsPrimary, let secondary = self.sourceWindow(for: .weekly),
               secondary.usedPercent.isFinite, !secondary.isSyntheticPlaceholder else { return false }
         return secondary.remainingPercent <= 0 && (secondary.resetsAt.map { $0 > self.now } ?? true)
-    }
-
-    var primaryWindow: RateWindow? {
-        self.window(for: .session)
     }
 
     var secondaryWindow: RateWindow? {

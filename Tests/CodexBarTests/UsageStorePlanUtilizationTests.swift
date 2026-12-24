@@ -928,14 +928,10 @@ struct UsageStorePlanUtilizationTests {
         let providerURL = try #require(store.planUtilizationHistoryStore.directoryURL?
             .appendingPathComponent("zai.json", isDirectory: false))
         var persistedBuckets: PlanUtilizationHistoryBuckets?
-        for _ in 0..<20 {
+        try await requireEventually {
             persistedBuckets = store.planUtilizationHistoryStore.load()[.zai]
-            let weeklyEntries = persistedBuckets?.histories(for: persistedBuckets?.preferredAccountKey)
-                .first { $0.name == .weekly }?.entries.count
-            if weeklyEntries == 2 {
-                break
-            }
-            try await Task.sleep(nanoseconds: 50_000_000)
+            return persistedBuckets?.histories(for: persistedBuckets?.preferredAccountKey)
+                .first { $0.name == .weekly }?.entries.count == 2
         }
         #expect(FileManager.default.fileExists(atPath: providerURL.path))
         let persisted = try #require(persistedBuckets)
@@ -978,10 +974,7 @@ struct UsageStorePlanUtilizationTests {
         #expect(findSeries(store.planUtilizationHistory(for: .zai), name: .weekly, windowMinutes: 10080)?
             .entries.map(\.usedPercent) == [42])
 
-        for _ in 0..<20 where !FileManager.default.fileExists(atPath: providerURL.path) {
-            try await Task.sleep(nanoseconds: 50_000_000)
-        }
-        #expect(FileManager.default.fileExists(atPath: providerURL.path))
+        await expectEventually { FileManager.default.fileExists(atPath: providerURL.path) }
     }
 
     @MainActor
@@ -1377,10 +1370,6 @@ extension UsageStorePlanUtilizationTests {
     @MainActor
     static func makeStore() -> UsageStore {
         let suiteName = "UsageStorePlanUtilizationTests-\(UUID().uuidString)"
-        guard let defaults = UserDefaults(suiteName: suiteName) else {
-            fatalError("Failed to create isolated UserDefaults suite for tests")
-        }
-        defaults.removePersistentDomain(forName: suiteName)
         let configStore = testConfigStore(suiteName: suiteName)
         let planHistoryStore = testPlanUtilizationHistoryStore(suiteName: suiteName)
         let temporaryRoot = FileManager.default.temporaryDirectory.standardizedFileURL.path
@@ -1401,7 +1390,7 @@ extension UsageStorePlanUtilizationTests {
             fatalError("Failed to seed isolated managed Codex account store: \(error)")
         }
         let isolatedSettings = SettingsStore(
-            userDefaults: defaults,
+            userDefaults: InMemoryUserDefaults(),
             configStore: configStore,
             tokenAccountStore: InMemoryTokenAccountStore())
         let store = UsageStore(

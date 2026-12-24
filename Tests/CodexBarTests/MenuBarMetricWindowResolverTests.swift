@@ -358,28 +358,23 @@ struct MenuBarMetricWindowResolverTests {
     }
 
     @Test
-    func `automatic metric uses recognized antigravity gemini pool when claude gpt is reset only`() throws {
+    func `automatic metric uses recognized antigravity gemini pool when claude gpt is reset only`() {
         let resetOnlyReset = Date(timeIntervalSince1970: 1000)
         let exhaustedReset = Date(timeIntervalSince1970: 2000)
-        let antigravitySnapshot = AntigravityStatusSnapshot(
-            modelQuotas: [
-                AntigravityModelQuota(
-                    label: "Claude Sonnet 4.6",
-                    modelId: "claude-sonnet-4-6",
-                    remainingFraction: nil,
-                    resetTime: resetOnlyReset,
+        let snapshot = UsageSnapshot(
+            primary: RateWindow(usedPercent: 100, windowMinutes: nil, resetsAt: exhaustedReset, resetDescription: nil),
+            secondary: nil,
+            tertiary: nil,
+            extraRateWindows: [NamedRateWindow(
+                id: "antigravity-claude-gpt",
+                title: "Claude and GPT models",
+                window: RateWindow(
+                    usedPercent: 100,
+                    windowMinutes: nil,
+                    resetsAt: resetOnlyReset,
                     resetDescription: nil),
-                AntigravityModelQuota(
-                    label: "Gemini 3.1 Pro",
-                    modelId: "gemini-3-1-pro",
-                    remainingFraction: 0,
-                    resetTime: exhaustedReset,
-                    resetDescription: nil),
-            ],
-            accountEmail: nil,
-            accountPlan: nil,
-            source: .local)
-        let snapshot = try antigravitySnapshot.toUsageSnapshot()
+                usageKnown: false)],
+            updatedAt: Date())
         #expect(snapshot.primary?.usedPercent == 100)
         #expect(snapshot.primary?.resetsAt == exhaustedReset)
         #expect(snapshot.secondary == nil)
@@ -395,20 +390,8 @@ struct MenuBarMetricWindowResolverTests {
     }
 
     @Test
-    func `automatic metric uses unclassified antigravity compact fallback`() throws {
-        let antigravitySnapshot = AntigravityStatusSnapshot(
-            modelQuotas: [
-                AntigravityModelQuota(
-                    label: "Experimental Model",
-                    modelId: "MODEL_PLACEHOLDER_NEW",
-                    remainingFraction: 0.36,
-                    resetTime: nil,
-                    resetDescription: nil),
-            ],
-            accountEmail: nil,
-            accountPlan: nil,
-            source: .local)
-        let snapshot = try antigravitySnapshot.toUsageSnapshot()
+    func `automatic metric uses unclassified antigravity compact fallback`() {
+        let snapshot = UsageSnapshot.antigravityCompactFallbackFixture
 
         let window = MenuBarMetricWindowResolver.rateWindow(
             preference: .automatic,
@@ -497,9 +480,7 @@ struct MenuBarMetricWindowResolverTests {
             ],
             updatedAt: now)
 
-        let window = MenuBarMetricWindowResolver.antigravityQuotaSummaryRankingWindow(
-            snapshot: snapshot,
-            now: now)
+        let window = Self.exhaustedFirstAntigravityWindow(snapshot: snapshot, now: now)
 
         #expect(window?.usedPercent == 85)
         #expect(window?.resetsAt == expectedReset)
@@ -548,9 +529,7 @@ struct MenuBarMetricWindowResolverTests {
             ],
             updatedAt: now)
 
-        let window = MenuBarMetricWindowResolver.antigravityQuotaSummaryRankingWindow(
-            snapshot: snapshot,
-            now: now)
+        let window = Self.exhaustedFirstAntigravityWindow(snapshot: snapshot, now: now)
 
         #expect(window?.resetsAt == nearestFutureReset)
     }
@@ -583,9 +562,7 @@ struct MenuBarMetricWindowResolverTests {
                 secondary: nil,
                 extraRateWindows: orderedRows,
                 updatedAt: now)
-            let window = MenuBarMetricWindowResolver.antigravityQuotaSummaryRankingWindow(
-                snapshot: snapshot,
-                now: now)
+            let window = Self.exhaustedFirstAntigravityWindow(snapshot: snapshot, now: now)
 
             #expect(window?.resetDescription == "z")
         }
@@ -658,6 +635,16 @@ struct MenuBarMetricWindowResolverTests {
         let snapshot = UsageSnapshot(primary: nil, secondary: nil, updatedAt: Date())
 
         #expect(!MenuBarMetricWindowResolver.antigravityQuotaSummaryFamiliesAreAllBlocked(snapshot: snapshot))
+    }
+
+    private static func exhaustedFirstAntigravityWindow(snapshot: UsageSnapshot, now: Date) -> RateWindow? {
+        MenuBarMetricWindowResolver.rateWindow(
+            preference: .automatic,
+            provider: .antigravity,
+            snapshot: snapshot,
+            supportsAverage: false,
+            antigravityPrioritizeExhaustedQuotas: true,
+            now: now)
     }
 
     private static func antigravitySummarySnapshot(

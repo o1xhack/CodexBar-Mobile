@@ -36,7 +36,7 @@ struct ClaudeCLIWorkspaceTrustTests {
             let acceptsTrust = ClaudeStatusProbe.isDedicatedProbeWorkingDirectory(dedicated)
             let prepared = ClaudeStatusProbe.preparedProbeWorkingDirectoryURL()
             #expect(!acceptsTrust)
-            #expect(prepared == FileManager.default.temporaryDirectory)
+            #expect(prepared.lastPathComponent.hasPrefix("CodexBar-ClaudeProbe-"))
         }
         let target = redirectParent ? project.appendingPathComponent("ClaudeProbe") : project
         let wroteSettings = FileManager.default.fileExists(atPath: target.appendingPathComponent(".claude").path)
@@ -90,7 +90,20 @@ struct ClaudeCLIWorkspaceTrustTests {
     }
 
     @Test
-    func `only the dedicated probe directory accepts workspace trust`() {
+    func `a failed private directory creation is retried when the parent becomes available`() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var cached: URL?
+        _ = ClaudeStatusProbe.privateProbeDirectory(in: root, cached: &cached)
+        #expect(cached == nil)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        let retry = ClaudeStatusProbe.privateProbeDirectory(in: root, cached: &cached)
+        #expect(FileManager.default.fileExists(atPath: retry.path))
+        #expect(cached == retry)
+    }
+
+    @Test
+    func `only the dedicated probe directory accepts workspace trust`() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("claude-probe-trust-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -100,11 +113,15 @@ struct ClaudeCLIWorkspaceTrustTests {
             #expect(ClaudeStatusProbe.isDedicatedProbeWorkingDirectory(dedicated))
             #expect(!ClaudeStatusProbe.isDedicatedProbeWorkingDirectory(root))
         }
-        // When the dedicated directory cannot be created, probes fall back to the shared temporary directory.
+        // When the dedicated directory cannot be created, probes fall back to a new private one.
         let unavailable = URL(fileURLWithPath: "/dev/null/CodexBar/ClaudeProbe", isDirectory: true)
-        ClaudeStatusProbe.$dedicatedProbeDirectoryOverrideForTesting.withValue(unavailable) {
+        try ClaudeStatusProbe.$dedicatedProbeDirectoryOverrideForTesting.withValue(unavailable) {
             let fallback = ClaudeStatusProbe.probeWorkingDirectoryURL()
-            #expect(fallback == FileManager.default.temporaryDirectory)
+            #expect(fallback != FileManager.default.temporaryDirectory)
+            #expect(fallback == ClaudeStatusProbe.probeWorkingDirectoryURL())
+            #expect(try FileManager.default.contentsOfDirectory(atPath: fallback.path).isEmpty)
+            let attributes = try FileManager.default.attributesOfItem(atPath: fallback.path)
+            #expect(attributes[.posixPermissions] as? Int == 0o700)
             #expect(!ClaudeStatusProbe.isDedicatedProbeWorkingDirectory(fallback))
             #expect(throws: ClaudeCLISession.SessionError.self) {
                 try ClaudeCLISession.isolatedProbeWorkingDirectoryURL()

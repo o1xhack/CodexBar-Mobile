@@ -802,7 +802,7 @@ final class SyncCoordinator {
 
         return SyncCodexResetCredits(
             availableCount: resetCredits.availableCount,
-            nextExpiresAt: resetCredits.nextExpiringAvailableCredit?.expiresAt,
+            nextExpiresAt: resetCredits.availableInventory(at: resetCredits.updatedAt).nextExpiringCredit?.expiresAt,
             credits: resetCredits.credits.map { credit in
                 SyncCodexResetCredit(
                     id: credit.id,
@@ -1346,17 +1346,19 @@ final class SyncCoordinator {
         }
         // Extra (named) rate windows from upstream — Claude Designs / Daily
         // Routines / Web Sonnet, Cursor Extra usage, etc.
+        let balancePolicy = ProviderDescriptorRegistry.descriptor(for: provider).presentation.menuCard
         for extra in snapshot?.extraRateWindows ?? [] {
-            rateWindows.append(Self.syncRateWindow(
+            let window = Self.syncRateWindow(
                 id: extra.id,
                 label: extra.title,
                 window: extra.window,
                 usageKnown: extra.usageKnown,
                 isBlockedByWeeklyLimit: extra.isBlockedByWeeklyLimit,
-                provider: provider))
+                provider: provider)
+            rateWindows.append(Self.withBalanceDescription(
+                window, shows: balancePolicy.extraRateWindowShowsResetDescriptionAsDetail(extra)))
         }
 
-        let balancePolicy = ProviderDescriptorRegistry.descriptor(for: provider).presentation.menuCard
         if let primary = semanticWindows.primary {
             let annotated = Self.withBalanceDescription(primary, shows: balancePolicy.showsPrimaryBalanceDescription)
             rateWindows[0] = annotated
@@ -1509,13 +1511,15 @@ final class SyncCoordinator {
                     label: "Account-specific history",
                     value: "View account-specific local costs on your Mac.")]))
         }
+        // Provider-specific by design: Kiro's login method is how the user signed in; its plan is a detail row.
+        let plan = provider == .kiro ? snapshot?.detailRow(label: "Plan")?.value : nil
         return ProviderUsageSnapshot(
             providerID: provider.rawValue,
             providerName: metadata?.displayName ?? provider.rawValue.capitalized,
             primary: primaryWindow,
             secondary: secondaryWindow,
             accountEmail: snapshot?.identity?.accountEmail,
-            loginMethod: snapshot?.identity?.loginMethod,
+            loginMethod: plan ?? snapshot?.identity?.loginMethod,
             statusMessage: error ?? statusNote,
             isError: error != nil,
             lastUpdated: snapshot?.updatedAt ?? Date(),
@@ -1601,7 +1605,7 @@ final class SyncCoordinator {
             return "device-\(deviceID.lowercased())"
         case .siliconflow, .tripo, .googledeveloper, .trustedrouter, .morse,
              .opendesign, .futureagi, .soniox, .traecn, .abliteration, .chatbox,
-             .meshy, .higgsfield, .googleaiultra:
+             .meshy, .higgsfield, .googleaiultra, .lumo:
             return requested ?? "device-\(deviceID.lowercased())"
         case .antigravity:
             // Official CLI, status-line and offline snapshots can lack an account email.
@@ -1839,14 +1843,19 @@ final class SyncCoordinator {
                 costUSD: 0)
         }
 
-        let topLineItems: [SyncOpenAILineItem] = Array(openai.topLineItems.prefix(8)).map { li in
-            SyncOpenAILineItem(name: li.name, costUSD: li.costUSD)
+        var lineItemCosts: [String: Double] = [:]
+        for item in openai.daily.lazy.flatMap(\.lineItems) {
+            lineItemCosts[item.name, default: 0] += item.costUSD
         }
+        let topLineItems = lineItemCosts
+            .sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
+            .prefix(8)
+            .map { SyncOpenAILineItem(name: $0.key, costUSD: $0.value) }
 
         return SyncOpenAIAPIDashboard(
             last30Days: summary(openai.last30Days),
             last7Days: summary(openai.last7Days),
-            latestDay: openai.daily.isEmpty ? nil : summary(openai.latestDay),
+            latestDay: openai.daily.isEmpty ? nil : summary(openai.summary(days: 1)),
             dailyBuckets: dailyBuckets,
             topModels: topModels,
             topLineItems: topLineItems,
@@ -2195,7 +2204,9 @@ final class SyncCoordinator {
         let paceWindow = Self.codexWeeklyWindow(snapshot: snapshot)
         let pace = paceWindow.flatMap { UsagePace.weekly(window: $0) }
         let paceDelta: Double? = pace.map { $0.deltaPercent / 100.0 }
-        let paceLabel: String? = pace.map { UsagePaceText.weeklySummary(provider: .codex, pace: $0) }
+        // Current iPhones compute pace themselves; only old versions still show this text.
+        let paceDetail = pace.map { UsagePaceText.weeklyDetail(provider: .codex, pace: $0) }
+        let paceLabel = paceDetail.map { [$0.leftLabel, $0.rightLabel].compactMap(\.self).joined(separator: " · ") }
 
         // Skip emitting an empty envelope so iOS doesn't render a
         // ghost row — every reader checks the optional.

@@ -79,24 +79,6 @@ extension UsageStore {
             }
     }
 
-    /// Rounded usage-ahead delta for colors and conditional predicates, independent of the display sign.
-    func menuBarLayoutPaceDelta(
-        provider: UsageProvider,
-        window: RateWindow?,
-        dataConfidence: UsageDataConfidence,
-        now: Date = .init(),
-        minimumElapsedPercent: Double? = nil)
-        -> Double?
-    {
-        self.weeklyPace(
-            provider: provider,
-            window: window,
-            dataConfidence: dataConfidence,
-            now: now,
-            minimumElapsedPercent: minimumElapsedPercent)
-            .map { $0.deltaPercent.rounded() }
-    }
-
     /// A learned Codex curve can stay flat near the start of a weekly window even as the window
     /// itself advances. The weekly menu token uses elapsed progress as an eligibility fallback,
     /// while the returned pace still retains the learned expected-use value.
@@ -139,7 +121,7 @@ extension UsageStore {
         let ownership = self.codexOwnershipContext(preferredEmail: snapshot.accountEmail(for: .codex))
         let historyStore = self.historicalUsageHistoryStore
         Task.detached(priority: .utility) { [weak self] in
-            _ = await historyStore.recordCodexWeekly(
+            await historyStore.recordCodexWeekly(
                 window: weekly,
                 sampledAt: sampledAt,
                 accountKey: ownership.canonicalKey)
@@ -210,7 +192,7 @@ extension UsageStore {
 
         let historyStore = self.historicalUsageHistoryStore
         Task.detached(priority: .utility) { [weak self] in
-            _ = await historyStore.backfillCodexWeeklyFromUsageBreakdown(
+            await historyStore.backfillCodexWeeklyFromUsageBreakdown(
                 usageBreakdown,
                 referenceWindow: referenceWindow,
                 now: calibrationAt,
@@ -234,8 +216,7 @@ extension UsageStore {
     }
 
     private func setCodexHistoricalDataset(_ dataset: CodexHistoricalDataset?, accountKey: String?) {
-        guard dataset != nil || self.codexHistoricalDataset != nil ||
-            self.codexHistoricalDatasetAccountKey != accountKey
+        guard self.codexHistoricalDatasetAccountKey != accountKey || self.codexHistoricalDataset != dataset
         else { return }
         self.codexHistoricalDataset = dataset
         self.codexHistoricalDatasetAccountKey = accountKey

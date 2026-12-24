@@ -96,13 +96,14 @@ struct DeepSeekPlatformTokenImporterTests {
 
     @Test
     func `a saved Chrome profile selection still wins after the browser allowlist widens`() async {
-        let resolution = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        let resolution = await DeepSeekPlatformTokenImporter.resolve(
             candidates: [
                 Self.candidate(id: "chromium:Default", token: "chromium-token"),
                 Self.candidate(id: "helium:Default", token: "helium-token"),
                 Self.candidate(id: "chrome:Default", token: "chrome-token"),
             ],
             selectedProfileID: "chrome:Default",
+            cache: .init(validityTTL: 0),
             validate: { token in
                 Self.summary(marker: token == "chrome-token" ? 3 : 1)
             })
@@ -114,12 +115,13 @@ struct DeepSeekPlatformTokenImporterTests {
 
     @Test
     func `a saved Chrome profile selection does not silently switch to another browser`() async {
-        let resolution = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        let resolution = await DeepSeekPlatformTokenImporter.resolve(
             candidates: [
                 Self.candidate(id: "chromium:Default", token: "chromium-token"),
                 Self.candidate(id: "helium:Default", token: "helium-token"),
             ],
             selectedProfileID: "chrome:Default",
+            cache: .init(validityTTL: 0),
             validate: { _ in Self.summary(marker: 1) })
 
         #expect(resolution.profiles.map(\.id).sorted() == ["chromium:Default", "helium:Default"])
@@ -183,9 +185,9 @@ struct DeepSeekPlatformTokenImporterTests {
             Self.candidate(id: "profile-3", token: "valid-3"),
         ]
 
-        let resolution = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        let resolution = await DeepSeekPlatformTokenImporter.resolve(
             candidates: candidates,
-            selectedProfileID: nil,
+            cache: .init(validityTTL: 0),
             validate: { token in
                 guard token != "expired" else { throw DeepSeekUsageError.invalidPlatformToken }
                 return Self.summary(marker: token == "valid-1" ? 1 : 3)
@@ -204,9 +206,9 @@ struct DeepSeekPlatformTokenImporterTests {
             Self.candidate(id: "profile-3", token: "expired-3"),
         ]
 
-        let resolution = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        let resolution = await DeepSeekPlatformTokenImporter.resolve(
             candidates: candidates,
-            selectedProfileID: nil,
+            cache: .init(validityTTL: 0),
             validate: { token in
                 guard token == "valid-2" else { throw DeepSeekUsageError.invalidPlatformToken }
                 return Self.summary(marker: 2)
@@ -219,11 +221,10 @@ struct DeepSeekPlatformTokenImporterTests {
 
     @Test
     func `selected profile preserves its detailed usage state`() async {
-        let resolution = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        let resolution = await DeepSeekPlatformTokenImporter.resolve(
             candidates: [Self.candidate(id: "profile-1", token: "valid-1")],
-            selectedProfileID: nil,
-            detailedUsageState: .notRequested,
-            validate: { _ in Self.summary(marker: 1) })
+            cache: .init(validityTTL: 0),
+            validate: { _ in Self.summary(marker: 1, state: .notRequested) })
 
         #expect(resolution.selectedSummary?.todayTokens == 1)
         #expect(resolution.detailedUsageState == .notRequested)
@@ -231,10 +232,10 @@ struct DeepSeekPlatformTokenImporterTests {
 
     @Test
     func `explicit selection requirement does not auto select a single accepted profile`() async {
-        let resolution = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        let resolution = await DeepSeekPlatformTokenImporter.resolve(
             candidates: [Self.candidate(id: "profile-1", token: "valid-1")],
-            selectedProfileID: nil,
             requiresExplicitSelection: true,
+            cache: .init(validityTTL: 0),
             validate: { _ in Self.summary(marker: 1) })
 
         #expect(resolution.profiles.map(\.id) == ["profile-1"])
@@ -249,15 +250,14 @@ struct DeepSeekPlatformTokenImporterTests {
             Self.candidate(id: "profile-2", token: "valid-2"),
         ]
         let cache = DeepSeekPlatformValidationCache()
-        _ = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        _ = await DeepSeekPlatformTokenImporter.resolve(
             candidates: candidates,
-            selectedProfileID: nil,
             cache: cache,
             validate: { token in
                 Self.summary(marker: token == "valid-1" ? 1 : 2)
             })
 
-        let resolution = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        let resolution = await DeepSeekPlatformTokenImporter.resolve(
             candidates: candidates,
             selectedProfileID: "profile-2",
             cache: cache,
@@ -272,22 +272,23 @@ struct DeepSeekPlatformTokenImporterTests {
 
     @Test
     func `stored selection does not wait for unrelated profile validation`() async {
-        let releaseValidation = HeldRequestGate()
-        defer { Task { await releaseValidation.open() } }
-        let resolution = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        let releaseValidation = TestGate()
+        defer { releaseValidation.open() }
+        let resolution = await DeepSeekPlatformTokenImporter.resolve(
             candidates: [
                 Self.candidate(id: "profile-1", token: "selected"),
                 Self.candidate(id: "profile-2", token: "unselected"),
             ],
             selectedProfileID: "profile-1",
+            cache: .init(validityTTL: 0),
             validate: { token in
                 if token == "unselected" {
-                    await releaseValidation.wait()
+                    await releaseValidation.waitWithTimeout()
                 }
                 return Self.summary(marker: token == "selected" ? 1 : 2)
             })
 
-        #expect(await releaseValidation.isOpen == false)
+        #expect(releaseValidation.isOpen == false)
         #expect(resolution.profiles.map(\.id) == ["profile-1"])
         #expect(resolution.selectedSummary?.todayTokens == 1)
         #expect(resolution.detailedUsageState == .available)
@@ -300,9 +301,10 @@ struct DeepSeekPlatformTokenImporterTests {
             Self.candidate(id: "profile-2", token: "valid-2"),
         ]
 
-        let resolution = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        let resolution = await DeepSeekPlatformTokenImporter.resolve(
             candidates: candidates,
             selectedProfileID: "profile-1",
+            cache: .init(validityTTL: 0),
             validate: { token in
                 guard token == "valid-2" else { throw DeepSeekUsageError.invalidPlatformToken }
                 return Self.summary(marker: 2)
@@ -315,9 +317,9 @@ struct DeepSeekPlatformTokenImporterTests {
 
     @Test
     func `temporary validation failure is unavailable rather than signed out`() async {
-        let resolution = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        let resolution = await DeepSeekPlatformTokenImporter.resolve(
             candidates: [Self.candidate(id: "profile-1", token: "maybe-valid")],
-            selectedProfileID: nil,
+            cache: .init(validityTTL: 0),
             validate: { _ in throw DeepSeekUsageError.networkError("offline") })
 
         #expect(resolution.profiles.isEmpty)
@@ -329,15 +331,13 @@ struct DeepSeekPlatformTokenImporterTests {
     func `temporary validation failure keeps a previously accepted profile`() async {
         let candidate = Self.candidate(id: "profile-1", token: "valid-1")
         let cache = DeepSeekPlatformValidationCache(validityTTL: 0)
-        _ = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        _ = await DeepSeekPlatformTokenImporter.resolve(
             candidates: [candidate],
-            selectedProfileID: nil,
             cache: cache,
             validate: { _ in Self.summary(marker: 1) })
 
-        let resolution = await DeepSeekPlatformTokenImporter._resolveForTesting(
+        let resolution = await DeepSeekPlatformTokenImporter.resolve(
             candidates: [candidate],
-            selectedProfileID: nil,
             cache: cache,
             validate: { _ in throw DeepSeekUsageError.networkError("offline") })
 
@@ -346,12 +346,95 @@ struct DeepSeekPlatformTokenImporterTests {
         #expect(resolution.detailedUsageState == .unavailable)
     }
 
+    @Test
+    func `multiple profiles sharing the identical token auto select and refresh cleanly`() async {
+        let candidates = [
+            Self.candidate(id: "chrome:Default", token: "shared-token"),
+            Self.candidate(id: "egoLite:Profile 1", token: "shared-token"),
+        ]
+        let cache = DeepSeekPlatformValidationCache(validityTTL: 30 * 60)
+
+        let first = await DeepSeekPlatformTokenImporter.resolve(
+            candidates: candidates,
+            cache: cache,
+            validate: { _ in Self.summary(marker: 7) })
+        #expect(first.profiles.map(\.id) == ["chrome:Default", "egoLite:Profile 1"])
+        #expect(first.selectedSummary?.todayTokens == 7)
+        #expect(first.detailedUsageState == .available)
+
+        let second = await DeepSeekPlatformTokenImporter.resolve(
+            candidates: candidates,
+            cache: cache,
+            validate: { _ in Self.summary(marker: 9) })
+        #expect(second.profiles.map(\.id) == ["chrome:Default", "egoLite:Profile 1"])
+        #expect(second.selectedSummary?.todayTokens == 9)
+        #expect(second.detailedUsageState == .available)
+
+        let expired = await DeepSeekPlatformTokenImporter.resolve(
+            candidates: candidates,
+            cache: cache,
+            validate: { _ in throw DeepSeekUsageError.invalidPlatformToken })
+        #expect(expired.profiles.isEmpty)
+        #expect(expired.selectedSummary == nil)
+        #expect(expired.detailedUsageState == .webSessionRequired)
+    }
+
+    @Test(arguments: [nil, "removed"])
+    func `an expired lone profile leaves the picker before it is chosen`(savedProfile: String?) async {
+        let candidates = [Self.candidate(id: "profile-1", token: "only")]
+        let cache = DeepSeekPlatformValidationCache(validityTTL: 30 * 60)
+        func resolve(valid: Bool) async -> DeepSeekPlatformTokenImporter.Resolution {
+            await DeepSeekPlatformTokenImporter.resolve(
+                candidates: candidates,
+                selectedProfileID: savedProfile,
+                requiresExplicitSelection: savedProfile == nil,
+                cache: cache,
+                validate: { _ in
+                    guard valid else { throw DeepSeekUsageError.invalidPlatformToken }
+                    return Self.summary(marker: 1)
+                })
+        }
+        let first = await resolve(valid: true)
+        #expect(first.profiles.map(\.id) == ["profile-1"])
+        #expect(first.detailedUsageState == .profileSelectionRequired)
+        let expired = await resolve(valid: false)
+        #expect(expired.profiles.isEmpty)
+        #expect(expired.detailedUsageState == .webSessionRequired)
+    }
+
+    @Test
+    func `identical tokens still respect explicit selection requirement and saved profile ID`() async {
+        let candidates = [
+            Self.candidate(id: "chrome:Default", token: "shared-token"),
+            Self.candidate(id: "egoLite:Profile 1", token: "shared-token"),
+        ]
+
+        let explicit = await DeepSeekPlatformTokenImporter.resolve(
+            candidates: candidates,
+            requiresExplicitSelection: true,
+            cache: .init(validityTTL: 0),
+            validate: { _ in Self.summary(marker: 1) })
+        #expect(explicit.selectedSummary == nil)
+        #expect(explicit.detailedUsageState == .profileSelectionRequired)
+
+        let missingSaved = await DeepSeekPlatformTokenImporter.resolve(
+            candidates: candidates,
+            selectedProfileID: "chrome:Profile 9",
+            cache: .init(validityTTL: 0),
+            validate: { _ in Self.summary(marker: 1) })
+        #expect(missingSaved.selectedSummary == nil)
+        #expect(missingSaved.detailedUsageState == .profileSelectionRequired)
+    }
+
     private static func candidate(id: String, token: String) -> DeepSeekPlatformTokenImporter.TokenInfo {
         DeepSeekPlatformTokenImporter.TokenInfo(id: id, token: token, sourceLabel: "Chrome \(id)")
     }
 
-    private static func summary(marker: Int) -> DeepSeekUsageSummary {
-        DeepSeekUsageSummary(
+    private static func summary(
+        marker: Int,
+        state: DeepSeekDetailedUsageState = .available) -> DeepSeekPlatformTokenImporter.PlatformSessionData
+    {
+        let summary = DeepSeekUsageSummary(
             todayTokens: marker,
             currentMonthTokens: marker,
             todayCost: nil,
@@ -363,5 +446,6 @@ struct DeepSeekPlatformTokenImporterTests {
             daily: [],
             currency: "USD",
             updatedAt: Date(timeIntervalSince1970: 0))
+        return .summary(summary, state: state)
     }
 }

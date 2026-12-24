@@ -83,12 +83,6 @@ public struct CostUsageQuotaWeek: Sendable, Equatable {
         self.offset == 0
     }
 
-    /// True when this window is within a day of the nominal 7×24h weekly quota.
-    public var isNominalWeek: Bool {
-        abs(self.end.timeIntervalSince(self.start) - TimeInterval(CostUsageTokenSnapshot.quotaWeekMinutes * 60))
-            < 24 * 60 * 60
-    }
-
     public init(
         offset: Int,
         start: Date,
@@ -191,9 +185,10 @@ public struct CostUsageTokenSnapshot: Sendable, Equatable {
     /// total derived from them is a lower bound, so no surface may present them as complete.
     public let historyScanIsPartial: Bool
     /// Set by the Codex fetcher when the only gap in an otherwise finished read is a fork whose
-    /// parent is confirmed missing (and any merged supplemental history is complete). The scan window is
-    /// covered; totals stay lower bounds because the fork carries no measured usage. Retained reports
-    /// keep this coverage while staleness gates a pending scan. Copies made through `init` start `false`.
+    /// parent is confirmed missing or a compressed session that cannot be decoded (and any merged
+    /// supplemental history is complete). The scan window is covered; totals stay lower bounds because
+    /// neither carries measured usage. Retained reports keep this coverage while staleness gates a
+    /// pending scan. Copies made through `init` start `false`.
     package var hasSettledMissingParentGap = false
     public var historyLabel: String?
     public var reportingPeriod: CostReportingPeriod?
@@ -304,13 +299,6 @@ public struct CostUsageTokenSnapshot: Sendable, Equatable {
     /// window complete — must gate on this rather than on `historyCoverageIsEstablished` alone.
     public var historyIsFullyScanned: Bool {
         self.historyCoverageIsEstablished && !self.historyScanIsPartial
-    }
-
-    public func currentDayEntry(calendar: Calendar = .current) -> CostUsageDailyReport.Entry? {
-        Self.entry(
-            in: self.daily,
-            forLocalDayContaining: self.historyEndDate ?? self.updatedAt,
-            calendar: self.bucketCalendar ?? calendar)
     }
 
     public func summary(forLastDays requestedDays: Int, calendar sourceCalendar: Calendar = .current)

@@ -88,16 +88,21 @@ struct ProviderSettingsIntegrationTests {
                 settings: settings,
                 store: store,
                 statusText: { _ in nil },
-                setStatusText: { _, _ in },
-                lastAppActiveRunAt: { _ in nil },
-                setLastAppActiveRunAt: { _, _ in },
-                requestConfirmation: { _ in })
+                setStatusText: { _, _ in })
             let implementation = try #require(ProviderCatalog.implementation(for: provider))
             let picker = try #require(implementation.settingsPickers(context: context)
                 .first { $0.id.hasSuffix("cookie-source") })
             let otherSources = providers.filter { $0 != provider }
                 .map { settings.providerConfig(for: $0)?.cookieSource }
 
+            if provider == .alibaba {
+                #expect(picker.options.map(\.id) == ["auto", "manual", "off"])
+                picker.binding.wrappedValue = "off"
+                #expect(settings.providerConfig(for: provider)?.cookieSource == .off)
+                #expect(store.makeFetchContext(provider: provider, override: nil).settings?.alibaba?
+                    .cookieSource == .off)
+                #expect(picker.dynamicSubtitle?() == L("%@ cookies are disabled.", "Alibaba"))
+            }
             picker.binding.wrappedValue = "auto"
             let automaticText = picker.dynamicSubtitle?()
             picker.binding.wrappedValue = "manual"

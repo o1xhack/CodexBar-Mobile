@@ -114,7 +114,7 @@ struct SyncV079BridgeTests {
     }
 
     @Test(arguments: [
-        UsageProvider.futureagi, .munito, .morse, .antigravity, .meshy, .higgsfield, .googleaiultra,
+        UsageProvider.futureagi, .munito, .morse, .antigravity, .meshy, .higgsfield, .googleaiultra, .lumo,
     ])
     func `providers retain configured keys and isolate unverified accounts by device`(provider: UsageProvider) {
         let first = SyncCoordinator.syncAccountRecordKey(provider: provider, requested: nil, deviceID: "MAC-A")

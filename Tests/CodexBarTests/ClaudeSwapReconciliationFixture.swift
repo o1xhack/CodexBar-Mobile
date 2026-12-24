@@ -96,7 +96,7 @@ final class ClaudeSwapReconciliationFixture {
     }
 
     func waitForBothReads() async throws {
-        try await self.waitUntil { self.ambientGate.entered && self.listEntered(1) }
+        try await requireEventually { self.ambientGate.entered && self.listEntered(1) }
     }
 
     func currentAdapterTask() throws -> Task<Void, Never> {
@@ -109,19 +109,7 @@ final class ClaudeSwapReconciliationFixture {
         let refresh = try #require(self.store.providerRefreshCoordinator.coalescingState(for: .claude))
         self.ambientGate.release()
         await refresh.waitForTaskCompletion()
-        // Give the switch task waiting on the ambient coordinator its continuation turn.
-        for _ in 0..<4 {
-            await Task.yield()
-        }
-        #expect(!self.store.refreshingProviders.contains(.claude))
-    }
-
-    func waitUntil(_ predicate: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(8)
-        while !predicate(), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        try #require(predicate())
+        try await requireEventually { !self.store.refreshingProviders.contains(.claude) }
     }
 
     func listEntered(_ number: Int, executable: URL? = nil) -> Bool {
@@ -238,28 +226,19 @@ final class ClaudeSwapReconciliationFixture {
 
 @MainActor
 final class ClaudeSwapReconciliationAmbientGate {
-    private(set) var entered = false
-    private(set) var callCount = 0
+    private let gate = TestGate()
     private(set) var requestedUnexpectedProvider = false
-    private var released = false
-    private var continuations: [CheckedContinuation<Void, Never>] = []
-
-    func wait() async {
-        self.entered = true
-        self.callCount += 1
-        guard !self.released else { return }
-        await withCheckedContinuation { self.continuations.append($0) }
+    var entered: Bool {
+        self.gate.isWaiting
     }
 
+    var callCount: Int {
+        self.gate.arrivals
+    }
+
+    func wait() async { await self.gate.wait() }
     func rejectUnexpectedProvider() { self.requestedUnexpectedProvider = true }
-
-    func release() {
-        self.released = true
-        for continuation in self.continuations {
-            continuation.resume()
-        }
-        self.continuations.removeAll()
-    }
+    func release() { self.gate.open() }
 }
 
 private struct ClaudeSwapReconciliationAmbientStrategy: ProviderFetchStrategy {

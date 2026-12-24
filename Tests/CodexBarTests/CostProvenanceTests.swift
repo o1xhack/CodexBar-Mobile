@@ -3,13 +3,6 @@ import Testing
 @testable import CodexBarCore
 
 struct CostProvenanceTests {
-    @Test
-    func `cost figures are never billing receipts`() {
-        for provenance in [CostProvenance.listPriceEstimate, .vendorMetered, .mixed, .sourceRecorded, .unknown] {
-            #expect(!provenance.isBillingReceipt)
-        }
-    }
-
     @Test(arguments: [0.0, 0.75])
     func `local source recorded costs keep provenance including present zero`(amount: Double) {
         let day = Self.provenanceDay("2026-07-01", amount: amount, recorded: true)
@@ -21,7 +14,6 @@ struct CostProvenanceTests {
         #expect(snapshot.costProvenance == .sourceRecorded)
         #expect(snapshot.last30DaysCostUSD == amount)
         #expect(snapshot.summary(forLastDays: 7, calendar: Self.utcCalendar).provenance == .sourceRecorded)
-        #expect(!snapshot.costProvenance.isBillingReceipt)
     }
 
     @Test
@@ -83,22 +75,11 @@ struct CostProvenanceTests {
     }
 
     @Test
-    func `coverage ratio ignores missing categories instead of collapsing them`() {
-        let empty = CostUsageCoverageCounts()
-        #expect(empty.coverageRatio == nil)
-
-        let mixed = CostUsageCoverageCounts(priced: 2, unpriced: 1, unmetered: 1, estimated: 2)
-        #expect(mixed.total == 6)
-        #expect(mixed.coverageRatio == 4.0 / 6.0)
-    }
-
-    @Test
     func `coverage counters saturate instead of overflowing`() {
         var merged = CostUsageCoverageCounts(priced: Int.max, unpriced: Int.max)
         merged.merge(CostUsageCoverageCounts(priced: 1, unmetered: Int.max, estimated: Int.max))
         #expect(merged.priced == Int.max)
         #expect(merged.total == Int.max)
-        #expect(merged.coverageRatio == 0.5)
 
         let decodedExtreme = CostUsageDailyReport.Entry(
             date: "2026-07-16",

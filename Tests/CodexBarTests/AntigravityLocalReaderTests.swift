@@ -901,7 +901,7 @@ extension AntigravityLocalReaderTests {
         try fixture.database(blobs: [
             Fixture.blob(model: "claude-sonnet-5-5-medium"),
             Fixture.blob(model: "claude-sonnet-5-5-high"),
-            Fixture.blob(model: "claude-opus-5-5-high"),
+            Fixture.blob(model: "Claude-Opus-5-5-High"),
             Fixture.blob(model: "claude-opus-5-5-unknown"),
         ])
 
@@ -911,7 +911,7 @@ extension AntigravityLocalReaderTests {
         for (model, expected) in [
             ("claude-sonnet-5-5-medium", sonnet),
             ("claude-sonnet-5-5-high", sonnet),
-            ("claude-opus-5-5-high", 2 * sonnet),
+            ("Claude-Opus-5-5-High", 2 * sonnet),
         ] {
             let cost = rows.first { $0.modelName == model }?.costUSD
             #expect(abs((cost ?? .nan) - expected) < 1e-9)
@@ -931,6 +931,11 @@ extension AntigravityLocalReaderTests {
         try fixture.database(blobs: [Fixture.blob(model: "claude-opus-5-5-high", cacheRead: 0)])
         let snapshot = try await fixture.snapshot()
         #expect(abs((snapshot.last30DaysCostUSD ?? .nan) - 174e-6) < 1e-9)
+    }
+
+    @Test(arguments: ["claude-opus-5-6-medium", "claude-opus-5-6-high", "Claude-Opus-5-6-Low"])
+    func `every Claude effort level uses the base model price`(model: String) {
+        #expect(AntigravityLocalReader.pricingBaseModelID(for: model) == "claude-opus-5-6")
     }
 
     @Test(arguments: ["gemini-fixture-a-tiered-high", "gemini-fixture-a-high", "gpt-oss-120b-high", "-medium"])
@@ -1226,4 +1231,80 @@ extension AntigravityLocalReaderTests {
         #expect(AntigravityLocalReader.pricingBaseModelID(for: "gemini-3.7-flash-safety-le")
             == "gemini-3.7-flash")
     }
+
+    @Test
+    func `gemini 4 helium prices at the Google gemini helium catalog entry`() async throws {
+        let fixture = try Fixture()
+        try Self.saveCatalog(Self.heliumCatalog, in: fixture)
+        try fixture.database(blobs: [Fixture.blob(model: "gemini-4-helium", label: nil)])
+
+        let snapshot = try await fixture.snapshot()
+        let expected = 100 * 1.5e-6 + 50 * 0.075e-6 + 37 * 7.5e-6
+        let entry = try #require(snapshot.daily.first)
+        #expect(abs((entry.costUSD ?? .nan) - expected) < 1e-12)
+        #expect(entry.unpricedRequestCount == 0)
+        #expect(entry.estimatedRequestCount == 1)
+        #expect(entry.modelBreakdowns?.map(\.modelName) == ["gemini-4-helium"])
+        let breakdownCost = try #require(entry.modelBreakdowns?.first?.costUSD)
+        #expect(abs(breakdownCost - expected) < 1e-12)
+        #expect(AntigravityLocalReader.pricingBaseModelID(for: "gemini-4-helium") == nil)
+    }
+
+    @Test
+    func `gemini 4 helium stays unpriced with only a reseller entry`() async throws {
+        let fixture = try Fixture()
+        try Self.saveCatalog(Self.heliumResellerCatalog, in: fixture)
+        try fixture.database(blobs: [Fixture.blob(model: "gemini-4-helium", label: nil)])
+
+        let snapshot = try await fixture.snapshot()
+        let entry = try #require(snapshot.daily.first)
+        #expect(entry.costUSD == nil)
+        #expect(entry.unpricedRequestCount == 1)
+        #expect(entry.estimatedRequestCount == 0)
+        #expect(entry.modelBreakdowns?.map(\.modelName) == ["gemini-4-helium"])
+    }
+
+    @Test(arguments: ["gemini-4-helium-tiered", "gemini-4-helium-low", "gemini-helium-tiered-xhigh"])
+    func `other gemini 4 helium names do not get the Google gemini helium price`(model: String) async throws {
+        let fixture = try Fixture()
+        try Self.saveCatalog(Self.heliumCatalog, in: fixture)
+        try fixture.database(blobs: [Fixture.blob(model: model, label: nil)])
+
+        let snapshot = try await fixture.snapshot()
+        let entry = try #require(snapshot.daily.first)
+        #expect(entry.costUSD == nil)
+        #expect(entry.unpricedRequestCount == 1)
+        #expect(entry.estimatedRequestCount == 0)
+        #expect(entry.modelBreakdowns?.map(\.modelName) == [model])
+    }
+
+    private static let heliumCatalog = #"""
+    {
+        "google": {
+            "id": "google",
+            "name": "Google",
+            "models": {
+                "gemini-helium": {
+                    "id": "gemini-helium",
+                    "cost": {"input": 1.5, "output": 7.5, "cache_read": 0.075}
+                }
+            }
+        }
+    }
+    """#
+
+    private static let heliumResellerCatalog = #"""
+    {
+        "fixture-reseller": {
+            "id": "fixture-reseller",
+            "name": "Fixture Reseller",
+            "models": {
+                "google/gemini-4-helium": {
+                    "id": "google/gemini-4-helium",
+                    "cost": {"input": 5, "output": 6}
+                }
+            }
+        }
+    }
+    """#
 }

@@ -4,54 +4,22 @@ import Testing
 @testable import CodexBar
 
 private actor TokenRefreshGate {
-    private var didStart = false
-    private var didFinish = false
-    private var released = false
-    private var startWaiters: [CheckedContinuation<Void, Never>] = []
-    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
-    private var finishWaiters: [CheckedContinuation<Void, Never>] = []
+    private let gate = TestGate()
+    let finished = TestGate()
     private(set) var calls: [(provider: UsageProvider, force: Bool)] = []
 
     func run(provider: UsageProvider, force: Bool) async {
-        self.didStart = true
         self.calls.append((provider, force))
-        let started = self.startWaiters
-        self.startWaiters.removeAll()
-        started.forEach { $0.resume() }
-        if !self.released {
-            await withCheckedContinuation { continuation in
-                self.releaseWaiters.append(continuation)
-            }
-        }
-        self.didFinish = true
-        let finished = self.finishWaiters
-        self.finishWaiters.removeAll()
-        finished.forEach { $0.resume() }
+        await self.gate.wait()
+        self.finished.open()
     }
 
-    func waitForStart() async {
-        if self.didStart { return }
-        await withCheckedContinuation { continuation in
-            self.startWaiters.append(continuation)
-        }
+    func waitForStart(sourceLocation: SourceLocation = #_sourceLocation) async {
+        await self.gate.waitForArrival(sourceLocation: sourceLocation)
     }
 
     func release() {
-        self.released = true
-        let waiters = self.releaseWaiters
-        self.releaseWaiters.removeAll()
-        waiters.forEach { $0.resume() }
-    }
-
-    func hasFinished() -> Bool {
-        self.didFinish
-    }
-
-    func waitForFinish() async {
-        if self.didFinish { return }
-        await withCheckedContinuation { continuation in
-            self.finishWaiters.append(continuation)
-        }
+        self.gate.open()
     }
 }
 
@@ -74,15 +42,8 @@ private actor TokenRefreshRecorder {
         self.calls.append((provider, force))
     }
 
-    func waitForCallCount(_ count: Int, timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while self.calls.count < count {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return true
+    func waitForCallCount(_ count: Int, timeout: Duration = testWaitTimeout) async -> Bool {
+        await pollUntil(timeout: timeout) { self.calls.count >= count }
     }
 }
 
@@ -106,6 +67,66 @@ struct UsageStoreManualTokenRefreshTests {
         #expect(store.memoryPressureReliefTask != first)
     }
 
+    @Test(arguments: [false, true])
+    func `a launch reads the histories only after the first usage numbers`(menuOpens: Bool) async throws {
+        let store = Self.makeStore()
+        let recorder = TokenRefreshRecorder()
+        store._test_providerRefreshOverride = { _ in }
+        store._test_tokenUsageRefreshOverride = { provider, force in
+            await recorder.record(provider: provider, force: force)
+        }
+        store.launchHistories = .waiting
+        store.launchHistoriesDelay = menuOpens ? .seconds(600) : .milliseconds(200)
+        store._test_widgetSnapshotSaveOverride = { _ in }
+
+        await store.refresh(forceTokenUsage: false)
+        let wait = try #require(store.launchHistoriesTask)
+        let widgetSave = store.widgetSnapshotPersistTask
+        #expect(store.tokenRefreshSequenceTask == nil)
+        #expect(!store.sharedSpendDashboardObservationStarted)
+        #expect(await recorder.calls.isEmpty)
+
+        if menuOpens {
+            store.noteMenuOpened()
+            #expect(wait.isCancelled)
+        } else {
+            await wait.value
+        }
+        defer { store.stopSharedSpendDashboardPublication() }
+        #expect(store.launchHistories == .reading)
+        #expect(store.launchHistoriesTask == nil)
+        #expect(store.sharedSpendDashboardObservationStarted)
+        await store.tokenRefreshSequenceTask?.value
+        #expect(await recorder.calls.map(\.provider) == [.codex])
+        #expect(store.launchHistories == .read)
+        // A history that turns out to be empty publishes nothing, so the widget would keep the cost of the last launch.
+        #expect(store.widgetSnapshotPersistTask != widgetSave)
+    }
+
+    @Test
+    func `a launch that ends during a single provider refresh still reads the other histories`() async {
+        let store = Self.makeStore(enabledProviders: [.codex, .claude])
+        let gate = TokenRefreshGate()
+        let recorder = TokenRefreshRecorder()
+        store._test_tokenUsageRefreshOverride = { provider, force in
+            await recorder.record(provider: provider, force: force)
+            if force { await gate.run(provider: provider, force: force) }
+        }
+        store.launchHistories = .waiting
+        defer { store.stopSharedSpendDashboardPublication() }
+
+        let single = Task { @MainActor in await store.refreshTokenUsageNow(for: .codex, force: true) }
+        await gate.waitForStart()
+        store.startHistories()
+        #expect(store.launchHistories == .reading)
+        await gate.release()
+        await single.value
+
+        await store.tokenRefreshSequenceTask?.value
+        #expect(await recorder.calls.map(\.provider).contains(.claude))
+        #expect(store.launchHistories == .read)
+    }
+
     @Test
     func `manual refresh waits for token-cost refresh before completing`() async {
         let store = Self.makeStore()
@@ -123,13 +144,13 @@ struct UsageStoreManualTokenRefreshTests {
 
         await gate.waitForStart()
         #expect(await completion.isCompleted() == false)
-        #expect(await gate.hasFinished() == false)
+        #expect(gate.finished.isOpen == false)
 
         await gate.release()
         await task.value
 
         #expect(await completion.isCompleted())
-        #expect(await gate.hasFinished())
+        #expect(gate.finished.isOpen)
         #expect(await gate.calls.map(\.provider) == [.codex])
         #expect(await gate.calls.map(\.force) == [true])
     }
@@ -174,8 +195,8 @@ struct UsageStoreManualTokenRefreshTests {
         await task.value
 
         #expect(await completion.isCompleted())
-        #expect(await scheduledGate.hasFinished())
-        #expect(await forcedGate.hasFinished())
+        #expect(scheduledGate.finished.isOpen)
+        #expect(forcedGate.finished.isOpen)
         #expect(await recorder.calls.map(\.provider) == [.codex, .codex])
         #expect(await recorder.calls.map(\.force) == [false, true])
     }
@@ -206,7 +227,7 @@ struct UsageStoreManualTokenRefreshTests {
         }
 
         await forcedGate.waitForStart()
-        #expect(await scheduledGate.hasFinished() == false)
+        #expect(scheduledGate.finished.isOpen == false)
         #expect(await completion.isCompleted() == false)
         #expect(await recorder.calls.map(\.provider) == [.codex, .claude])
         #expect(await recorder.calls.map(\.force) == [false, true])
@@ -214,10 +235,10 @@ struct UsageStoreManualTokenRefreshTests {
         await forcedGate.release()
         await task.value
         #expect(await completion.isCompleted())
-        #expect(await scheduledGate.hasFinished() == false)
+        #expect(scheduledGate.finished.isOpen == false)
 
         await scheduledGate.release()
-        await scheduledGate.waitForFinish()
+        await scheduledGate.finished.waitForOpen()
     }
 
     @Test
@@ -254,10 +275,10 @@ struct UsageStoreManualTokenRefreshTests {
 
         await store.refresh(forceTokenUsage: false)
         await gate.waitForStart()
-        #expect(await gate.hasFinished() == false)
+        #expect(gate.finished.isOpen == false)
 
         await gate.release()
-        await gate.waitForFinish()
+        await gate.finished.waitForOpen()
         let calls = await gate.calls
         #expect(calls.map(\.provider) == [.codex])
         #expect(calls.map(\.force) == [false])

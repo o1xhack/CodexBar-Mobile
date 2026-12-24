@@ -39,6 +39,23 @@ final class StatusMenuSwitcherWarmupTests: XCTestCase {
         return (controller, menu)
     }
 
+    func test_preparedMergedMenuWarmsSiblingsWhenTrackingStarts() {
+        let (controller, initial) = self.makeController()
+        controller.menuDidClose(initial)
+        let menu = controller.makeMenu()
+        controller.mergedMenu = menu
+        controller.menuRefreshEnabledOverrideForTesting = true
+        defer {
+            controller.menuDidClose(menu)
+            controller.releaseStatusItemsForTesting()
+        }
+        controller.menuNeedsUpdate(menu)
+        XCTAssertFalse(controller.menuNeedsRefresh(menu))
+        XCTAssertNil(controller.mergedSwitcherWarmupTimer)
+        controller.menuWillOpen(menu)
+        XCTAssertTrue(controller.mergedSwitcherWarmupTimer?.isValid == true)
+    }
+
     func test_warmupCachesSiblingSelections() {
         let (controller, menu) = self.makeController()
         defer { controller.releaseStatusItemsForTesting() }
@@ -81,10 +98,13 @@ final class StatusMenuSwitcherWarmupTests: XCTestCase {
         defer { controller.releaseStatusItemsForTesting() }
 
         controller.warmMergedSwitcherSiblingContent(in: menu)
+        // An evicted width entry makes a redundant width pass observable.
+        controller.measuredStandardMenuWidthCache.removeAll()
         let firstItems = controller.mergedSwitcherContentCaches[ObjectIdentifier(menu)]?
             .mapValues { $0.items }
 
         controller.warmMergedSwitcherSiblingContent(in: menu)
+        XCTAssertTrue(controller.measuredStandardMenuWidthCache.isEmpty)
         let secondItems = controller.mergedSwitcherContentCaches[ObjectIdentifier(menu)]?
             .mapValues { $0.items }
 

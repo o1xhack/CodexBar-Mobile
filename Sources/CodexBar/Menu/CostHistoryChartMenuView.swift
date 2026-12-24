@@ -1120,6 +1120,7 @@ extension CostHistoryChartMenuView {
         displayCostMultiplier: Double = 1.0) -> RenderFingerprint
     {
         let showsBreakdowns = Self.showsLocalBreakdowns(provider: provider)
+        let presentation = ProviderDescriptorRegistry.descriptor(for: provider).tokenCost.presentation
         let projects = showsBreakdowns ? snapshot.projects : []
         let sessions = showsBreakdowns ? snapshot.sessions : []
         return RenderFingerprint(
@@ -1136,10 +1137,15 @@ extension CostHistoryChartMenuView {
             hasDailyEntries: !snapshot.daily.isEmpty,
             daily: snapshot.daily
                 .filter { entry in
-                    self.availableMetrics(
+                    let incomplete = entry.incompleteRequestCount
+                    let visible = ChartMetric.allCases.contains { metric in
+                        self.chartValue(
+                            entry, metric: metric, presentation: presentation, incomplete: incomplete) != nil
+                    }
+                    return visible && self.dateFromDayKey(
+                        entry.date,
                         provider: provider,
-                        daily: [entry],
-                        bucketTimeZoneIdentifier: snapshot.bucketTimeZoneIdentifier).isEmpty == false
+                        bucketTimeZoneIdentifier: snapshot.bucketTimeZoneIdentifier) != nil
                 }
                 .sorted { $0.date < $1.date }
                 .map(self.visibleDailyFingerprint),

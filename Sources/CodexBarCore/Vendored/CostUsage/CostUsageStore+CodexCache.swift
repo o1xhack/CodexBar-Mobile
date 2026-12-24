@@ -38,33 +38,68 @@ extension CostUsageStore {
             persistence: CodexPersistenceState(snapshot: loaded.snapshot, rowCounts: loaded.rows.rowCounts))
     }
 
-    /// Decodes usage rows as SQLite returns them, so raw payloads never accumulate alongside decoded rows.
     static func readDecodedCodexUsageRows(
         _ database: OpaquePointer,
         home: String,
         recorder: CostUsageStoreReadWorkRecorder?) throws -> DecodedCodexUsageRows
     {
         var decoded = DecodedCodexUsageRows()
-        let decoder = JSONDecoder()
-        let rowStrings = CostUsageRowStringPool()
-        var decodeAttempts = 0
-        defer { recorder?.recordUsageRowDecodes(count: decodeAttempts) }
-        try self.forEachUsageRow(database, path: nil, home: home, recorder: recorder, nativeOnly: true) { stored in
-            decoded.rowCounts[stored.path, default: 0] += 1
-            decodeAttempts += 1
-            if let row = Self.decodeUsageRow(stored.payload, decoder: decoder, strings: rowStrings) {
-                decoded.rowsByPath[stored.path, default: []].append(row)
-            }
+        try self.forEachCodexSession(database, home: home, recorder: recorder) { session, rows in
+            decoded.rowCounts[session.path] = session.storedRowCount
+            if session.isOutdated { decoded.outdatedPaths.insert(session.path) }
+            // The buffer grows for all sessions; each one keeps an exact copy.
+            if !rows.isEmpty { decoded.rowsByPath[session.path] = rows.withUnsafeBufferPointer(Array.init) }
         }
         return decoded
     }
 
-    private static func decodeUsageRow(
-        _ payload: Data, decoder: JSONDecoder, strings: CostUsageRowStringPool) -> CostUsageScanner.CodexUsageRow?
+    struct CodexSessionRows {
+        let path: String
+        var storedRowCount = 0
+        var isOutdated = false
+    }
+
+    /// Decodes usage rows as SQLite returns them, so raw payloads never accumulate alongside decoded rows.
+    static func forEachCodexSession(
+        _ database: OpaquePointer,
+        home: String,
+        recorder: CostUsageStoreReadWorkRecorder?,
+        visit: (_ session: CodexSessionRows, _ rows: [CostUsageScanner.CodexUsageRow]) -> Void) throws
     {
-        guard var row = try? decoder.decode(CostUsageScanner.CodexUsageRow.self, from: payload) else { return nil }
-        row.turnID = row.turnID.map(strings.intern)
-        return row
+        let decoder = JSONDecoder()
+        let strings = CostUsageRowStringPool()
+        var decodeAttempts = 0
+        defer { recorder?.recordUsageRowDecodes(count: decodeAttempts) }
+        var rows: [CostUsageScanner.CodexUsageRow] = []
+        var session: CodexSessionRows?
+        try self.forEachUsageRow(
+            database, path: nil, home: home, recorder: recorder, nativeOnly: true)
+        { path, _, payload in
+            if session?.path != path {
+                if let session { visit(session, rows) }
+                rows.removeAll(keepingCapacity: true)
+                session = CodexSessionRows(path: path)
+            }
+            session?.storedRowCount += 1
+            decodeAttempts += 1
+            if !CostUsageScanner.CodexUsageRow.isPacked(payload) { session?.isOutdated = true }
+            if let row = try? CostUsageScanner.CodexUsageRow(payload: payload, decoder: decoder, strings: strings) {
+                rows.append(row)
+            }
+        }
+        if let session { visit(session, rows) }
+    }
+
+    private static func decodeUsageRows(
+        _ rows: [CostUsageStoreUsageRow],
+        decoder: JSONDecoder,
+        strings: CostUsageRowStringPool) -> [CostUsageScanner.CodexUsageRow]
+    {
+        rows.compactMap { row in
+            row.payload.withUnsafeBytes {
+                try? CostUsageScanner.CodexUsageRow(payload: $0, decoder: decoder, strings: strings)
+            }
+        }
     }
 
     @discardableResult
@@ -88,7 +123,7 @@ extension CostUsageStore {
         let budgetProtectionWindow = Self.budgetProtectionWindow(
             cache: cache,
             requestedScanWindow: requestedScanWindow)
-        if skipIdenticalContent,
+        if skipIdenticalContent, baseline.outdatedPaths.isEmpty, baseline.embeddedLedgerPaths.isEmpty,
            Self.persistedContentMatches(baseline: baseline, cache: cache, calendar: calendar)
         {
             // Retention owns the safety boundary even when the scanner's content is unchanged.
@@ -158,6 +193,8 @@ extension CostUsageStore {
                     snapshots: baseline.hydratedTokenSnapshots[path]
                         ?? baseline.decoded.files[path]?.codexTokenSnapshots ?? [],
                     canReuseRows: canReuseStoredRows,
+                    isOutdated: baseline.outdatedPaths.contains(path),
+                    embedsLedger: baseline.embeddedLedgerPaths.contains(path),
                     usage: baseline.decoded.files[path]),
                 calendar: calendar)
             {
@@ -258,6 +295,7 @@ extension CostUsageStore {
         // persistence-derived spelling: metadata(cache:calendar:) always writes the caller's
         // calendar identifier.
         restored.lastScanUnixMs = cache.lastScanUnixMs
+        restored.codexScannedSources = cache.codexScannedSources
         restored.timeZoneIdentifier = calendar.timeZone.identifier
         restored.codexScanCatchUpPending = cache.codexScanCatchUpPending
         var incoming = cache
@@ -294,12 +332,14 @@ extension CostUsageStore {
         if !metadata.catchUpPending {
             metadata.lastScanUnixMs = max(metadata.lastScanUnixMs, cache.lastScanUnixMs)
         }
+        metadata.scannedSources = cache.codexScannedSources
         if metadata != previous.persistence.metadata {
             guard self.setMetadata(metadata) else { return nil }
             retained.stamp.totalChanges += 1
         }
         guard self.codexBaselineIsCurrent(retained) else { return nil }
         retained.decoded.lastScanUnixMs = metadata.lastScanUnixMs
+        retained.decoded.codexScannedSources = metadata.scannedSources
         retained.decoded.codexPriorityTurnsCursor = cache.codexPriorityTurnsCursor
         retained.persistence.metadata = metadata
         retained.hydratedTokenSnapshots = [:]
@@ -375,12 +415,11 @@ extension CostUsageStore {
         var tokenSnapshotsLoaded: Bool
         var snapshots: [CostUsageCodexTokenSnapshot]
         var canReuseRows: Bool
+        /// The stored rows or identities still have the form of an earlier version.
+        var isOutdated: Bool
+        /// The request ledger is still part of the stored details.
+        var embedsLedger: Bool
         var usage: CostUsageFileUsage?
-    }
-
-    struct CurrentCodexRootDevice {
-        var path: String
-        var device: String
     }
 
     private struct RestoredCodexScanState {
@@ -389,26 +428,8 @@ extension CostUsageStore {
         var validatedCurrentSnapshot = false
     }
 
-    static func decodeCodexCache(
-        from snapshot: CostUsageStoreSnapshot,
-        recorder: CostUsageStoreReadWorkRecorder?,
-        retryPresence: [String: CostUsageCodexRetryBufferPresence]? = nil,
-        tokenSnapshotsLoaded: Bool = true,
-        unloadedTokenSnapshotPathRecorder: ((String) -> Void)? = nil,
-        decodedUsageRows: [String: [CostUsageScanner.CodexUsageRow]]? = nil,
-        requestLedgerDecodeMode: CodexRequestLedgerDecodeMode = .full,
-        makeDecoder: () -> JSONDecoder = JSONDecoder.init) -> CostUsageCache
-    {
-        recorder?.recordCacheConversion()
-        let decoder = makeDecoder()
-        decoder.userInfo[StoredFileDetails.requestLedgerDecodeModeKey] = requestLedgerDecodeMode
-        if let recorder {
-            decoder.userInfo[StoredFileDetails.readWorkRecorderKey] = recorder
-        }
-        let rowStrings = CostUsageRowStringPool()
+    private static func emptyCodexCache(_ metadata: CostUsageStoreMetadata) -> CostUsageCache {
         var cache = CostUsageCache()
-        cache.files.reserveCapacity(snapshot.files.count)
-        let metadata = snapshot.metadata
         cache.lastScanUnixMs = metadata.lastScanUnixMs
         cache.scanSinceKey = metadata.scanSinceDay
         cache.scanUntilKey = metadata.scanUntilDay
@@ -423,6 +444,28 @@ extension CostUsageStore {
         cache.codexScanInventoryPaths = metadata.scanInventoryPaths
         cache.roots = metadata.rootMtimes
         cache.codexProjectMetadataVersion = metadata.projectMetadataVersion
+        cache.codexScannedSources = metadata.scannedSources
+        cache.codexArchivesPendingUntil = metadata.archivesPendingUntil
+        return cache
+    }
+
+    static func decodeCodexCache(
+        from snapshot: CostUsageStoreSnapshot,
+        recorder: CostUsageStoreReadWorkRecorder?,
+        retryPresence: [String: CostUsageCodexRetryBufferPresence]? = nil,
+        tokenSnapshotsLoaded: Bool = true,
+        unloadedTokenSnapshotPathRecorder: ((String) -> Void)? = nil,
+        outdatedPathRecorder: ((String) -> Void)? = nil,
+        embeddedLedgerPathRecorder: ((String) -> Void)? = nil,
+        decodedUsageRows: [String: [CostUsageScanner.CodexUsageRow]]? = nil,
+        makeDecoder: () -> JSONDecoder = JSONDecoder.init) -> CostUsageCache
+    {
+        recorder?.recordCacheConversion()
+        let decoder = makeDecoder()
+        let rowStrings = CostUsageRowStringPool()
+        let metadata = snapshot.metadata
+        var cache = Self.emptyCodexCache(metadata)
+        cache.files.reserveCapacity(snapshot.files.count)
         cache.codexPreviousReport = metadata.previousReportPayload.flatMap {
             try? decoder.decode(CostUsageCodexPreviousReport.self, from: $0)
         }
@@ -461,10 +504,11 @@ extension CostUsageStore {
                 rows = decodedUsageRows[file.path] ?? []
             } else {
                 recorder?.recordUsageRowDecodes(count: rowsByPath[file.path]?.count ?? 0)
-                rows = (rowsByPath[file.path] ?? []).compactMap {
-                    Self.decodeUsageRow($0.payload, decoder: decoder, strings: rowStrings)
-                }
+                rows = Self.decodeUsageRows(rowsByPath[file.path] ?? [], decoder: decoder, strings: rowStrings)
             }
+            let embeddedLedger = details.requestLedgerState
+            if embeddedLedger != nil { embeddedLedgerPathRecorder?(file.path) }
+            if embeddedLedger?.storesFullIdentities == true { outdatedPathRecorder?(file.path) }
             let restoredRows = rows.isEmpty ? Self.aggregateRows(from: aggregates) : rows
             if details.hasTokenSnapshots, !tokenSnapshotsLoaded {
                 unloadedTokenSnapshotPathRecorder?(file.path)
@@ -473,7 +517,7 @@ extension CostUsageStore {
             let lineage = lineageByPath[file.path]
             let accumulator = accumulatorByPath[file.path]
             let buffers = buffersByPath[file.path] ?? []
-            let usage = CostUsageFileUsage(
+            var usage = CostUsageFileUsage(
                 mtimeUnixMs: file.mtimeUnixMs,
                 size: file.size,
                 days: Self.days(from: aggregates),
@@ -532,11 +576,14 @@ extension CostUsageStore {
                     try? decoder.decode(CostUsageJsonl.ResumeState.self, from: $0)
                 },
                 codexForkAccountingState: details.forkAccountingState,
-                codexRequestLedgerState: requestLedgerDecodeMode == .omit ? nil : details.requestLedgerState,
+                codexRequestLedger: details.hasRequestLedger == true ? .stored : nil,
+                codexTurnPerformance: details.turnPerformance,
                 codexBufferedSubagentLines: Self.bufferedLines(buffers, kind: .subagent, decoder: decoder),
                 codexBufferedUnresolvedForkLines: Self.bufferedLines(buffers, kind: .unresolvedFork, decoder: decoder),
                 codexReadRetryBufferPresence: retryPresence.map { $0[file.path] ?? .init() },
                 codexParserRevision: details.parserRevision)
+            Self.restoreRequestLedger(
+                embedded: embeddedLedger, payload: snapshot.requestLedgers[file.path], decoder: decoder, to: &usage)
             cache.files[file.path] = usage
         }
         if snapshot.files.contains(where: \.belongsToOpenCodeLocalHistory) {
@@ -555,6 +602,21 @@ extension CostUsageStore {
         return cache
     }
 
+    private static func restoreRequestLedger(
+        embedded: CostUsageScanner.CodexRequestLedgerState?,
+        payload: Data?,
+        decoder: JSONDecoder,
+        to usage: inout CostUsageFileUsage)
+    {
+        if let embedded {
+            usage.codexRequestLedgerState = embedded.storesFullIdentities ? embedded.compactingIdentities() : embedded
+        } else if let payload,
+                  let ledger = try? decoder.decode(CostUsageScanner.CodexRequestLedgerState.self, from: payload)
+        {
+            usage.codexRequestLedger = .loaded(ledger)
+        }
+    }
+
     static func reconciledCodexCache(
         _ decoded: CostUsageCache,
         persistence: CodexPersistenceState) -> CostUsageCache
@@ -566,6 +628,7 @@ extension CostUsageStore {
         var deferredIdentityValidationPaths: [String] = []
         var completedIdentityValidationPaths: [String] = []
         var invalidatedIdentityValidationPaths: [String] = []
+        var linkedDevices = LinkedCodexDevices()
 
         for file in persistence.files where !file.belongsToOpenCodeLocalHistory {
             guard var usage = cache.files[file.path] else { continue }
@@ -575,9 +638,12 @@ extension CostUsageStore {
                 cache.files[file.path] = usage
             }
             if archived == true { continue }
-            let normalizedIdentity = Self.normalizedCodexFileIdentity(
+            var normalizedIdentity = Self.normalizedCodexFileIdentity(
                 file: file,
                 currentRootDevices: currentRootDevices)
+            if normalizedIdentity != file.scanState.fileIdentity, linkedDevices.confirms(file) {
+                normalizedIdentity = file.scanState.fileIdentity
+            }
             var restoredScanState = RestoredCodexScanState(
                 identity: file.scanState.fileIdentity, isComplete: file.scanState.isComplete)
             if normalizedIdentity != file.scanState.fileIdentity, remainingIdentityValidationVisits > 0 {
@@ -654,41 +720,6 @@ extension CostUsageStore {
             completedPathKeys.contains(Self.normalizedCodexPath(path))
         }
         cache.codexActiveLookbackState = lookback
-    }
-
-    private static func currentCodexRootDevices(
-        rootMtimes: [String: Int64]?) -> [CurrentCodexRootDevice]
-    {
-        (rootMtimes ?? [:]).keys.compactMap { path in
-            let rootURL = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
-            let metadata = CostUsageScanner.codexFileMetadata(fileURL: rootURL)
-            guard let device = Self.device(from: metadata.fileId) else { return nil }
-            return CurrentCodexRootDevice(path: Self.normalizedCodexPath(rootURL.path), device: device)
-        }.sorted { $0.path.count > $1.path.count }
-    }
-
-    static func normalizedCodexFileIdentity(
-        file: CostUsageStoreFile,
-        currentRootDevices: [CurrentCodexRootDevice],
-        normalizePath: (String) -> String = CostUsageStore.normalizedCodexPath) -> String?
-    {
-        guard let identity = file.scanState.fileIdentity,
-              let inode = Self.inode(from: identity)
-        else { return file.scanState.fileIdentity }
-        if let persistedInode = file.inode, persistedInode != inode {
-            return identity
-        }
-        // A root lookup cannot change an identity that every current device would reproduce.
-        guard !currentRootDevices.allSatisfy({ identity == "\($0.device):\(inode)" }) else { return identity }
-        let filePath = normalizePath(file.path)
-        guard let root = currentRootDevices.first(where: { root in
-            if filePath == root.path {
-                return true
-            }
-            let prefix = root.path.hasSuffix("/") ? root.path : root.path + "/"
-            return filePath.hasPrefix(prefix)
-        }) else { return identity }
-        return "\(root.device):\(inode)"
     }
 
     private static func restoredCodexScanState(
@@ -893,7 +924,7 @@ extension CostUsageStore {
         var persistedUsage = usage
         persistedUsage.codexArchived = baseline.usage?.codexArchived
         // The caller revalidates this baseline under the transaction's writer lock.
-        if canReuseRows, baseline.usage == persistedUsage,
+        if canReuseRows, !baseline.isOutdated, !baseline.embedsLedger, baseline.usage == persistedUsage,
            sourceRows.count == baseline.rowCount,
            !tokenSnapshotsLoaded || sourceSnapshots.count == baseline.snapshotCount
         {
@@ -915,7 +946,8 @@ extension CostUsageStore {
             parserRevision: usage.codexParserRevision,
             hasExactUsageRowIndex: usage.codexNextUsageRowIndex != nil,
             forkAccountingState: usage.codexForkAccountingState,
-            requestLedgerState: usage.codexRequestLedgerState)
+            hasRequestLedger: usage.codexRequestLedger == nil ? nil : true,
+            turnPerformance: usage.codexTurnPerformance)
         let file = CostUsageStoreFile(
             path: path,
             inode: Self.inode(from: usage.codexScanFileId),
@@ -970,15 +1002,15 @@ extension CostUsageStore {
             _ = self.replaceTokenSnapshots(path: path, snapshots: snapshots)
         }
 
+        // Rewriting whole sessions keeps both forms apart; an earlier version then falls back to the daily totals.
         let rowAction = CostUsagePersistencePlanner.action(
-            canReuse: canReuseRows,
+            canReuse: canReuseRows && !baseline.isOutdated,
             appendSafe: appendSafe,
             persistedCount: baseline.rowCount,
             baseline: baseline.usage?.codexRows ?? [],
             source: sourceRows)
         let rows: [CostUsageStoreUsageRow] = rowAction.materialize(sourceRows) { index, row in
-            guard let payload = try? JSONEncoder().encode(row) else { return nil }
-            return CostUsageStoreUsageRow(path: path, rowIndex: index, payload: payload)
+            CostUsageStoreUsageRow(path: path, rowIndex: index, payload: row.packedPayload)
         }
         switch rowAction {
         case .reuse:
@@ -1000,6 +1032,11 @@ extension CostUsageStore {
             subagentState: nil,
             accountingState: nil))
         self.persistBuffers(path: path, usage: usage)
+        switch usage.codexRequestLedger {
+        case let .loaded(ledger): _ = self.setRequestLedger(ledger, path: path)
+        case .stored: break
+        case nil: _ = self.setRequestLedger(nil, path: path)
+        }
         let snapshotCount = tokenSnapshotsLoaded ? sourceSnapshots.count : baseline.snapshotCount
         _ = self.upsertAccumulator(CostUsageStoreAccumulator(
             path: path,
@@ -1045,7 +1082,9 @@ extension CostUsageStore {
             rootMtimes: cache.roots,
             previousReportPayload: cache.codexPreviousReport.flatMap { try? JSONEncoder().encode($0) },
             priorityTurnStatePayload: self.priorityTurnStatePayload(cache: cache),
-            projectMetadataVersion: cache.codexProjectMetadataVersion)
+            projectMetadataVersion: cache.codexProjectMetadataVersion,
+            scannedSources: cache.codexScannedSources,
+            archivesPendingUntil: cache.codexArchivesPendingUntil)
     }
 
     private static func priorityTurnStatePayload(cache: CostUsageCache) -> Data? {
@@ -1390,14 +1429,6 @@ extension CostUsageStore {
         return removed
     }
 
-    private static func inode(from identity: String?) -> Int64? {
-        identity?.split(separator: ":").last.flatMap { Int64($0) }
-    }
-
-    private static func device(from identity: String?) -> String? {
-        identity?.split(separator: ":", maxSplits: 1).first.map(String.init)
-    }
-
     private static func totals(_ value: CostUsageCodexTotals) -> CostUsageStoreTotals {
         CostUsageStoreTotals(
             input: Int64(value.input),
@@ -1433,7 +1464,7 @@ struct CostUsageStoreLoad: @unchecked Sendable {
 }
 
 package enum CostUsageStoreAccess {
-    private final class SharedStoreRegistry: @unchecked Sendable {
+    final class SharedStoreRegistry: @unchecked Sendable {
         private let lock = NSLock()
         private var entries: [(path: String, home: String, store: CostUsageStore)] = []
         /// The app normally owns one cache root. Keep a small bound for managed/test roots so
@@ -1462,18 +1493,27 @@ package enum CostUsageStoreAccess {
         }
     }
 
-    private static let sharedReadStores = SharedStoreRegistry()
+    static let sharedReadStores = SharedStoreRegistry()
     /// Separate stores prevent report reads from superseding an in-flight scanner receipt.
     private static let sharedScanStores = SharedStoreRegistry()
 
-    /// Heap relief can discard warm rows after their scanner releases its receipt; SQLite stays authoritative.
-    package static func releaseIdleScanState() {
-        for store in self.sharedScanStores.stores {
+    static func releaseIdleScanState(cacheRoot: URL?) {
+        for store in self.scanStores(cacheRoot: cacheRoot) {
             store.syncReleaseIdleCodexScan()
         }
     }
 
-    /// The app's variant waits for a busy store without blocking a cooperative thread.
+    private static func scanStores(cacheRoot: URL?) -> [CostUsageStore] {
+        var stores = self.sharedScanStores.stores
+        #if DEBUG
+        if let store = CostUsageStoreTestHooks.current.scanStoreOverride { stores = [store] }
+        #endif
+        let url = CostUsageStore.databaseURL(cacheRoot: cacheRoot).standardizedFileURL
+        return stores.filter { $0.databaseURL.standardizedFileURL == url }
+    }
+
+    /// Discards warm rows after their scanner releases its receipt, and the copy kept for reports; SQLite stays
+    /// authoritative. Waits for a busy store without blocking a cooperative thread.
     package static func releaseIdleScans() async {
         #if DEBUG
         if let store = CostUsageStoreTestHooks.current.scanStoreOverride {
@@ -1481,7 +1521,7 @@ package enum CostUsageStoreAccess {
             return
         }
         #endif
-        for store in self.sharedScanStores.stores {
+        for store in self.sharedScanStores.stores + self.sharedReadStores.stores {
             await store.releaseIdleCodexScan()
         }
     }
@@ -1502,17 +1542,22 @@ package enum CostUsageStoreAccess {
         home: String = CodexHomeCostStoreScope.key(),
         request: CodexReportViewRequest) -> CostUsageStoreReadView
     {
-        // Strict publication must recheck readiness. Supplemental rows need the native read transaction.
-        if !request.requireCompleteHistory, request.sourceScope == nil {
-            let url = CostUsageStore.databaseURL(cacheRoot: cacheRoot).standardizedFileURL
-            if let writer = self.sharedScanStores.stores.first(where: {
-                $0.home == home && $0.databaseURL.standardizedFileURL == url
-            }), let view = writer.syncRetainedCodexReportView(calendar: request.calendar) {
-                return view.scoped(to: request.roots)
-            }
+        // While a scan is warm, its committed rows are the database's rows. Decoding them again would double both
+        // the work and the memory. The view itself answers whether the history is complete enough to publish.
+        if let view = self.scanStores(cacheRoot: cacheRoot).first(where: { $0.home == home })?
+            .syncRetainedCodexReportView(calendar: request.calendar, sourceScope: request.sourceScope)
+        {
+            return view.scoped(to: request.roots)
         }
         return self.sharedReadStores.store(cacheRoot: cacheRoot, home: home)
             .syncLoadCodexReportView(request)
+    }
+
+    /// The store that scans this history.
+    static func scanStore(options: CostUsageScanner.Options) -> CostUsageStore {
+        let home = CodexHomeCostStoreScope.key(options: options)
+        return self.scanStores(cacheRoot: options.cacheRoot).first { $0.home == home }
+            ?? self.sharedScanStores.store(cacheRoot: options.cacheRoot, home: home)
     }
 
     /// The scanner's shared store actor, for sibling writers that must commit through the

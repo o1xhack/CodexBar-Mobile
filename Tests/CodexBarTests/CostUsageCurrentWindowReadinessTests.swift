@@ -16,7 +16,10 @@ extension CostUsageStoreReadWorkTests {
         let bytes = try Data(contentsOf: fixture.pendingURL)
         let roots = CostUsageScanner.codexRootsFingerprint(options: fixture.base.options)
         for purpose in [CostUsageStoreReadPurpose.activity, .report] {
-            let view = fixture.base.store.syncLoadCodexReadView(calendar: fixture.base.calendar, purpose: purpose)
+            let view = purpose == .report
+                ? fixture.base.store.syncLoadCodexReport(
+                    range: fixture.base.range, cacheRoot: fixture.base.env.cacheRoot)
+                : fixture.base.store.syncLoadCodexReadView(calendar: fixture.base.calendar, purpose: purpose)
             #expect(!view.historyCoverageIsEstablished(range: fixture.base.range, rootsFingerprint: roots))
         }
         let cached = try #require(await fixture.base.cachedSnapshot())
@@ -166,6 +169,8 @@ extension CostUsageStoreReadWorkTests {
         let fixture = try CodexCurrentWindowFixture(kind: .historical)
         defer { fixture.base.remove() }
         #expect(await fixture.strictSnapshot() != nil)
+        // A warm scan answers in one read. Without it, the activity check and the report are separate reads.
+        CostUsageStoreAccess.releaseIdleScanState(cacheRoot: fixture.base.options.cacheRoot)
         let writer = try BaselineSQLiteConnection(url: fixture.base.store.databaseURL)
         let recorder = CostUsageStoreReadWorkRecorder(databaseURL: fixture.base.store.databaseURL)
         let writes = LockIsolated(0)
@@ -212,12 +217,38 @@ extension CostUsageStoreReadWorkTests {
     }
 
     @Test
+    func `a strict report reuses the warm scan until another process writes`() async throws {
+        let fixture = try CodexCurrentWindowFixture(kind: .historical)
+        defer { fixture.base.remove() }
+        let expected = try #require(await fixture.strictSnapshot())
+        let recorder = CostUsageStoreReadWorkRecorder(databaseURL: fixture.base.store.databaseURL)
+        var hooks = CostUsageStoreTestHooks.current
+        hooks.readWorkRecorder = recorder
+        // The shared registry keeps a few stores only, so parallel suites could evict this one.
+        hooks.scanStoreOverride = fixture.base.store
+        fixture.base.store.syncLoadCodexScan(calendar: fixture.base.calendar).release()
+        try await CostUsageStoreTestHooks.$current.withValue(hooks) {
+            let warm = try #require(await fixture.strictSnapshot())
+            #expect(warm.snapshot.daily == expected.snapshot.daily)
+            #expect(warm.snapshot.sessions == expected.snapshot.sessions)
+            #expect(recorder.snapshot().usageRowDecodeAttempts == 0)
+
+            let writer = try BaselineSQLiteConnection(url: fixture.base.store.databaseURL)
+            try writer.execute("UPDATE files SET scan_complete = 0 WHERE session_id = 'fixture-session-0'")
+            #expect(await fixture.strictSnapshot() == nil)
+        }
+    }
+
+    @Test
     func `status reads cannot infer current day absence from omitted aggregates`() throws {
         let fixture = try CodexCurrentWindowFixture(kind: .currentMigration)
         defer { fixture.base.remove() }
         let roots = CostUsageScanner.codexRootsFingerprint(options: fixture.base.options)
         for purpose in [CostUsageStoreReadPurpose.status, .activity, .report] {
-            let view = fixture.base.store.syncLoadCodexReadView(calendar: fixture.base.calendar, purpose: purpose)
+            let view = purpose == .report
+                ? fixture.base.store.syncLoadCodexReport(
+                    range: fixture.base.range, cacheRoot: fixture.base.env.cacheRoot)
+                : fixture.base.store.syncLoadCodexReadView(calendar: fixture.base.calendar, purpose: purpose)
             #expect(!view.historyCoverageIsEstablished(range: fixture.base.range, rootsFingerprint: roots))
         }
     }

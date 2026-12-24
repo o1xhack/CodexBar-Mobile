@@ -4,16 +4,43 @@ import Testing
 
 struct ClaudeCLIAuthStatusProbeTests {
     @Test
+    func `a missing probe folder never moves a relative profile into another folder`() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let binary = root.appendingPathComponent("claude")
+        let script = """
+        #!/bin/sh
+        case "$PWD" in */CodexBar-ClaudeProbe-*) ;; *) exit 1 ;; esac
+        [ "$CLAUDE_SECURESTORAGE_CONFIG_DIR" = "\(root.lastPathComponent)" ] &&
+        [ "$CLAUDE_CONFIG_DIR" = "$EXPECTED_PROFILE" ] &&
+          echo '{"loggedIn":true}'
+        """
+        try script.write(to: binary, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+        // A folder below a file cannot be created.
+        let dedicated = binary.appendingPathComponent("x", isDirectory: true)
+        let profile = dedicated.appendingPathComponent(root.lastPathComponent, isDirectory: true)
+        let env = ["HOME": root.path, "CLAUDE_CONFIG_DIR": root.lastPathComponent, "EXPECTED_PROFILE": profile.path]
+        await ClaudeStatusProbe.$dedicatedProbeDirectoryOverrideForTesting
+            .withValue(dedicated) {
+                let credentials = ClaudeConfigPaths.credentialsURL(environment: env)
+                #expect(credentials == profile.appendingPathComponent(".credentials.json"))
+                #expect(ClaudeConfigPaths.costProjectsRoots(environment: env).first?.path == profile.path + "/projects")
+                let status = await ClaudeCLIAuthStatusProbe.authenticationStatus(binary: binary.path, environment: env)
+                #expect(status == .loggedIn)
+            }
+    }
+
+    @Test
     func `parses logged in status`() {
-        #expect(ClaudeCLIAuthStatusProbe.parseLoggedIn(#"{"loggedIn":true,"authMethod":"claude.ai"}"#))
+        #expect(ClaudeCLIAuthStatusProbe.parseStatus(#"{"loggedIn":true,"authMethod":"claude.ai"}"#) == .loggedIn)
     }
 
     @Test
     func `rejects logged out and malformed status`() {
-        #expect(!ClaudeCLIAuthStatusProbe.parseLoggedIn(#"{"loggedIn":false,"authMethod":"none"}"#))
-        #expect(!ClaudeCLIAuthStatusProbe.parseLoggedIn("not-json"))
-        #expect(!ClaudeCLIAuthStatusProbe.parseLoggedIn(#"{"authMethod":"none"}"#))
-        #expect(ClaudeCLIAuthStatusProbe.parseStatus(#"{"loggedIn":false}"#) == .loggedOut)
+        #expect(ClaudeCLIAuthStatusProbe.parseStatus(#"{"loggedIn":false,"authMethod":"none"}"#) == .loggedOut)
+        #expect(ClaudeCLIAuthStatusProbe.parseStatus(#"{"authMethod":"none"}"#) == nil)
         #expect(ClaudeCLIAuthStatusProbe.parseStatus("not-json") == nil)
     }
 
@@ -42,13 +69,45 @@ struct ClaudeCLIAuthStatusProbeTests {
         try script.write(to: binary, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
 
-        let loggedIn = await ClaudeCLIAuthStatusProbe.isLoggedIn(
+        let status = await ClaudeCLIAuthStatusProbe.authenticationStatus(
             binary: binary.path,
             environment: [ClaudeConfigPaths.configDirectoryEnvironmentKey: "relative-profile"],
             workingDirectory: workingDirectory)
 
-        #expect(loggedIn)
+        #expect(status == .loggedIn)
         #expect(try String(contentsOf: invocationLog, encoding: .utf8) == "\(workingDirectory.path)|yes\n")
+    }
+
+    @Test(.serialized, arguments: [false, true])
+    func `timed out auth finishes before the next probe or shutdown`(shutdown: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let binary = root.appendingPathComponent("claude")
+        let script = """
+        #!/bin/sh
+        echo start >> events
+        if [ ! -e saved ]; then
+          /bin/sleep 1
+          echo finish >> events
+          touch saved
+        fi
+        echo '{"loggedIn":true}'
+        """
+        try script.write(to: binary, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+        let first = await ClaudeCLIAuthStatusProbe.authenticationStatus(
+            binary: binary.path, environment: [:], workingDirectory: root, timeout: 0.5)
+        #expect(first == .unavailable)
+        if shutdown {
+            await TTYCommandRunner.waitForPendingExits()
+            #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent("saved").path))
+        }
+        let second = await ClaudeCLIAuthStatusProbe.authenticationStatus(
+            binary: binary.path, environment: [:], workingDirectory: root)
+        #expect(second == .loggedIn)
+        let events = try String(contentsOf: root.appendingPathComponent("events"), encoding: .utf8)
+        #expect(events == "start\nfinish\nstart\n")
     }
 
     @Test

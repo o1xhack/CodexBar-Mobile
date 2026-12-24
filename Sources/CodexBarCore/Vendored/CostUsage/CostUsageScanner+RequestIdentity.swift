@@ -56,44 +56,70 @@ extension CostUsageScanner {
 
     /// Reconcile both scan orders against responses that actually contributed a row.
     static func reconcileCodexRequestMirrors(cache: inout CostUsageCache, context: CodexFileScanContext) {
-        var aliases: [String: String] = [:]
-        var owned: [String: (path: String, index: Int)] = [:]
-        for (path, file) in cache.files where file.hasCurrentCodexParser {
-            guard let mirrors = file.codexRequestLedgerState?.mirroredResponses, !mirrors.isEmpty else { continue }
-            let scope = file.sessionId ?? path
-            for (snapshot, responseID) in mirrors {
-                aliases[scope + "\u{1F}" + snapshot] = Self.codexResponseKey(scope: scope, responseID: responseID)
-            }
-            for (index, row) in (file.codexRows ?? []).enumerated() where row.responseID != nil {
-                owned[Self.codexUsageRowKey(sessionId: file.sessionId, fileIdentity: path, row: row)] = (path, index)
-            }
+        // Copies belong to the same session as their response, so other sessions need no lookup at all.
+        var respondingScopes: Set<String> = []
+        for (path, file) in cache.files where file.hasCurrentCodexParser
+            && file.codexRows?.contains(where: { $0.responseID != nil }) == true
+        {
+            respondingScopes.insert(file.sessionId ?? path)
         }
-        guard !aliases.isEmpty, !owned.isEmpty else { return }
+        var copiesByScope: [String: [(path: String, indices: [Int])]] = [:]
+        for (path, file) in cache.files where file.hasCurrentCodexParser {
+            let scope = file.sessionId ?? path
+            guard respondingScopes.contains(scope), let rows = file.codexRows else { continue }
+            let indices = rows.indices.filter { index in
+                rows[index].responseID == nil && rows[index].requestMirrorKeys?.isEmpty == false
+                    && CostUsageDayRange.isInRange(
+                        dayKey: rows[index].day, since: context.range.scanSinceKey, until: context.range.scanUntilKey)
+            }
+            if !indices.isEmpty { copiesByScope[scope, default: []].append((path, indices)) }
+        }
+        guard !copiesByScope.isEmpty else { return }
+        // Another process changed the store: this scan cannot be saved, and the next one gets here again.
+        guard let ledgers = context.resources.scanHistoryHydrator.requestLedgers(
+            of: cache.files.filter { path, file in
+                file.hasCurrentCodexParser && copiesByScope[file.sessionId ?? path] != nil
+            })
+        else { return }
+        var pathsByMirroredScope: [String: [String]] = [:]
+        for (path, ledger) in ledgers where ledger.mirroredResponses?.isEmpty == false {
+            pathsByMirroredScope[cache.files[path]?.sessionId ?? path, default: []].append(path)
+        }
+
         var replacements: [String: [CodexUsageRow]] = [:]
         var removals: [String: Set<Int>] = [:]
-        for (path, file) in cache.files where file.hasCurrentCodexParser {
-            let scope = file.sessionId ?? path
-            let rows = file.codexRows ?? []
-            for (index, row) in rows.enumerated() {
-                guard row.responseID == nil,
-                      CostUsageDayRange.isInRange(
-                          dayKey: row.day, since: context.range.scanSinceKey, until: context.range.scanUntilKey),
-                      let match = (row.requestMirrorKeys ?? []).compactMap({ aliases[scope + "\u{1F}" + $0] })
-                          .compactMap({ owned[$0] }).first
-                else { continue }
-                removals[path, default: []].insert(index)
-                var targets = replacements[match.path] ?? cache.files[match.path]?.codexRows ?? []
-                let target = targets[match.index]
-                if target.model == row.model, target.knownCostNanos == nil, target.unpricedTokens == nil,
-                   row.knownCostNanos != nil || row.unpricedTokens != nil
-                   || row.pricingMode == "priority" || row.pricingMode == "ultrafast"
-                   || (row.pricingModel != nil && row.pricingModel != row.model)
-                {
-                    targets[match.index].knownCostNanos = row.knownCostNanos
-                    targets[match.index].unpricedTokens = row.unpricedTokens
-                    targets[match.index].pricingModel = row.pricingModel
-                    targets[match.index].pricingMode = row.pricingMode
-                    replacements[match.path] = targets
+        for (scope, copies) in copiesByScope {
+            var responses: [String: String] = [:]
+            var owned: [String: (path: String, index: Int)] = [:]
+            for path in pathsByMirroredScope[scope] ?? [] {
+                guard let file = cache.files[path] else { continue }
+                responses.merge(ledgers[path]?.mirroredResponses ?? [:]) { _, latest in latest }
+                let rows = file.codexRows ?? []
+                for index in rows.indices {
+                    if let responseID = rows[index].responseID { owned[responseID] = (path, index) }
+                }
+            }
+            for copy in copies {
+                guard let rows = cache.files[copy.path]?.codexRows else { continue }
+                for index in copy.indices {
+                    let row = rows[index]
+                    guard let match = (row.requestMirrorKeys ?? []).lazy
+                        .compactMap({ responses[$0].flatMap { owned[$0] } }).first
+                    else { continue }
+                    removals[copy.path, default: []].insert(index)
+                    var targets = replacements[match.path] ?? cache.files[match.path]?.codexRows ?? []
+                    let target = targets[match.index]
+                    if target.model == row.model, target.knownCostNanos == nil, target.unpricedTokens == nil,
+                       row.knownCostNanos != nil || row.unpricedTokens != nil
+                       || row.pricingMode == "priority" || row.pricingMode == "ultrafast"
+                       || (row.pricingModel != nil && row.pricingModel != row.model)
+                    {
+                        targets[match.index].knownCostNanos = row.knownCostNanos
+                        targets[match.index].unpricedTokens = row.unpricedTokens
+                        targets[match.index].pricingModel = row.pricingModel
+                        targets[match.index].pricingMode = row.pricingMode
+                        replacements[match.path] = targets
+                    }
                 }
             }
         }

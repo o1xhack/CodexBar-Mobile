@@ -50,8 +50,9 @@ struct CostUsageUltrafastPricingTests {
 
     @Test
     func `a mixed Ultrafast total does not publish a two-tier split`() {
-        let rows = ["standard", "priority", "ultrafast"].enumerated().map { index, mode in
-            CostUsageScanner.CodexUsageRow(
+        var breakdown = CostUsageScanner.CodexRowCostBreakdown()
+        for (index, mode) in ["standard", "priority", "ultrafast"].enumerated() {
+            let row = CostUsageScanner.CodexUsageRow(
                 day: "2026-11-20",
                 model: "gpt-6.1-sol",
                 turnID: nil,
@@ -61,12 +62,8 @@ struct CostUsageUltrafastPricingTests {
                 output: 100,
                 knownCostNanos: Int64(index + 1) * 1_000_000_000,
                 pricingMode: mode)
+            breakdown.add(row, cost: Double(index + 1), isPriority: mode == "priority")
         }
-        let breakdown = CostUsageScanner.codexRowCostBreakdown(
-            requests: rows.indices.map {
-                .init(rows: rows, index: $0, cost: Double($0 + 1), savings: CostUsageCacheSavings())
-            },
-            priorityTurns: [:])
         #expect(breakdown.totalCostUSD == 6)
         #expect(breakdown.coversGroup(canonicalTotalTokens: 3300))
         #expect(!breakdown.hasModeSplit)

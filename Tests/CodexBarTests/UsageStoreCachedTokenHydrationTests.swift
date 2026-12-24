@@ -18,9 +18,8 @@ struct UsageStoreCachedTokenHydrationTests {
         let settings = Self.makeCodexOnlySettings(historyDays: 1)
         let store = Self.makeStore(settings: settings, options: options)
 
-        store.hydrateCachedTokenSnapshots(now: day)
-
-        try await Self.waitForCodexTokenSnapshot(in: store)
+        await store.hydrateCachedTokenSnapshots(now: day)?.value
+        try #require(store.tokenSnapshot(for: .codex) != nil)
 
         #expect(store.tokenSnapshot(for: .codex)?.sessionTokens == 42)
         #expect(store.tokenSnapshot(for: .codex)?.daily.map(\.date) == ["2026-04-08"])
@@ -67,8 +66,8 @@ struct UsageStoreCachedTokenHydrationTests {
         let store = Self.makeStore(settings: settings, options: options)
 
         #expect(!store.shouldIncludePiSessionsInTokenSnapshot(for: .codex))
-        store.hydrateCachedTokenSnapshots(now: day)
-        try await Self.waitForCodexTokenSnapshot(in: store)
+        await store.hydrateCachedTokenSnapshots(now: day)?.value
+        try #require(store.tokenSnapshot(for: .codex) != nil)
 
         #expect(store.tokenSnapshot(for: .codex)?.sessionTokens == 42)
     }
@@ -95,11 +94,7 @@ struct UsageStoreCachedTokenHydrationTests {
         defer { settings._test_activeManagedCodexAccount = nil }
         let store = Self.makeStore(settings: settings, options: options)
 
-        store.hydrateCachedTokenSnapshots(now: day)
-
-        for _ in 0..<20 {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        await store.hydrateCachedTokenSnapshots(now: day)?.value
 
         #expect(store.tokenSnapshot(for: .codex) == nil)
     }
@@ -120,8 +115,8 @@ struct UsageStoreCachedTokenHydrationTests {
         var tokenRefreshCount = 0
         store._test_tokenUsageRefreshOverride = { _, _ in tokenRefreshCount += 1 }
 
-        store.hydrateCachedTokenSnapshots(now: now)
-        try await Self.waitForCodexTokenSnapshot(in: store)
+        await store.hydrateCachedTokenSnapshots(now: now)?.value
+        try #require(store.tokenSnapshot(for: .codex) != nil)
 
         await store.refreshTokenUsageNow(for: .codex, force: false)
 
@@ -147,8 +142,8 @@ struct UsageStoreCachedTokenHydrationTests {
         var tokenRefreshCount = 0
         store._test_tokenUsageRefreshOverride = { _, _ in tokenRefreshCount += 1 }
 
-        store.hydrateCachedTokenSnapshots(now: now)
-        try await Self.waitForCodexTokenSnapshot(in: store)
+        await store.hydrateCachedTokenSnapshots(now: now)?.value
+        try #require(store.tokenSnapshot(for: .codex) != nil)
 
         await store.refreshTokenUsageNow(for: .codex, force: false)
 
@@ -158,7 +153,7 @@ struct UsageStoreCachedTokenHydrationTests {
     }
 
     @Test
-    func `incompatible cached hydration remains visible and starts marked catch-up`() async throws {
+    func `incompatible cached hydration remains visible and starts marked catch-up`() async {
         let staleAt = Date(timeIntervalSince1970: 1_775_000_000)
         let settings = Self.makeCodexOnlySettings(historyDays: 1)
         let store = Self.makeStore(settings: settings)
@@ -200,9 +195,7 @@ struct UsageStoreCachedTokenHydrationTests {
 
         let hydration = store.hydrateCachedTokenSnapshots()
         await hydration?.value
-        for _ in 0..<1000 where store.codexCostCatchUpTask != nil {
-            try await Task.sleep(for: .milliseconds(1))
-        }
+        await store.codexCostCatchUpTask?.value
 
         #expect(observedStalePresentation)
         #expect(advanceCount == 1)
@@ -217,17 +210,17 @@ struct UsageStoreCachedTokenHydrationTests {
     func `confirmed empty publication wins over in flight cached codex hydration`() async {
         let settings = Self.makeCodexOnlySettings(historyDays: 1)
         let store = Self.makeStore(settings: settings)
-        let gate = CachedTokenHydrationGate()
+        let gate = TestGate()
         store._test_cachedCodexTokenSnapshotLoaderOverride = { _, _, _ in
-            await gate.enter()
+            await gate.wait()
             return (Self.cachedTokenSnapshot(), Date(), nil)
         }
 
         let hydration = store.hydrateCachedTokenSnapshots()
-        await gate.waitForStart()
+        await gate.waitForArrival()
         store.publishTokenSnapshot(nil, for: .codex)
         let confirmedEmptyRevision = store.tokenSnapshotPublicationRevision(for: .codex)
-        await gate.release()
+        gate.open()
         await hydration?.value
 
         let publication = store.tokenSnapshotPublicationForCurrentProviderConfig(for: .codex)
@@ -334,47 +327,5 @@ struct UsageStoreCachedTokenHydrationTests {
                 modelsUsed: nil,
                 modelBreakdowns: nil)],
             updatedAt: now)
-    }
-
-    private static func waitForCodexTokenSnapshot(in store: UsageStore) async throws {
-        // Parallel suites can occupy the process-global CostUsageScanExecutor, so use a real deadline instead of
-        // assuming the cached read will reach the front of that queue within a fixed number of scheduler turns.
-        let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: .seconds(60))
-        while store.tokenSnapshot(for: .codex) == nil, clock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-    }
-}
-
-private actor CachedTokenHydrationGate {
-    private var started = false
-    private var released = false
-    private var startWaiters: [CheckedContinuation<Void, Never>] = []
-    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
-
-    func enter() async {
-        self.started = true
-        let waiters = self.startWaiters
-        self.startWaiters.removeAll()
-        waiters.forEach { $0.resume() }
-        guard !self.released else { return }
-        await withCheckedContinuation { continuation in
-            self.releaseWaiters.append(continuation)
-        }
-    }
-
-    func waitForStart() async {
-        guard !self.started else { return }
-        await withCheckedContinuation { continuation in
-            self.startWaiters.append(continuation)
-        }
-    }
-
-    func release() {
-        self.released = true
-        let waiters = self.releaseWaiters
-        self.releaseWaiters.removeAll()
-        waiters.forEach { $0.resume() }
     }
 }

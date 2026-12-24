@@ -1,22 +1,59 @@
 import Foundation
 import Testing
+@testable import CodexBarCLI
+@testable import CodexBarCore
 #if canImport(Darwin)
 import Darwin
 #else
 import Glibc
 #endif
-@testable import CodexBarCLI
-@testable import CodexBarCore
 
 /// Raw-socket coverage for `codexbar serve`: boots the real `CLILocalHTTPServer` on an
 /// ephemeral port, writes HTTP/1.1 bytes over a plain TCP connection, and asserts on the
 /// raw response bytes. This exercises header parsing and response serialization on the
 /// wire instead of calling the router or handlers directly.
-///
-/// Serialized: every case runs its own server whose accept loop occupies a cooperative
-/// thread; running them concurrently starves the pool and stalls unrelated suites.
 @Suite(.serialized)
 struct CLIServeRawHTTPTests {
+    @Test
+    func `unchanged polls share one config load and edits invalidate it`() async throws {
+        let url = testConfigStore(suiteName: UUID().uuidString).fileURL
+        defer { try? FileManager.default.removeItem(at: url) }
+        let manager = ConfigLoadCounter()
+        let store = CodexBarConfigStore(fileURL: url, fileManager: manager)
+        let runtime = ServeRuntime(
+            configStore: store,
+            cache: CLIServeResponseCache(),
+            providerOperations: CLIServeOperationCoordinator(),
+            costOperations: CLIServeOperationCoordinator(),
+            refreshInterval: 60,
+            requestTimeout: 5,
+            healthVersion: nil,
+            dashboardAuth: CLIServeDashboardAuth(bearer: "fixture"),
+            bindHost: "127.0.0.1")
+        func poll(_ path: String) async -> CLILocalHTTPResponse {
+            await CodexBarCLI.handleServeRequest(CLILocalHTTPRequest(
+                method: "GET",
+                target: path,
+                host: "localhost",
+                path: path,
+                queryItems: [:],
+                authorization: "Bearer fixture"), runtime: runtime)
+        }
+        try store.save(CodexBarConfig(providers: UsageProvider.allCases.map {
+            ProviderConfig(id: $0.instanceID, enabled: false)
+        }))
+        manager.loads.setValue(0)
+        #expect(await poll("/usage").status == .ok)
+        #expect(await poll("/dashboard/v1/snapshot").status == .ok)
+        #expect(await poll("/usage").status == .ok)
+        #expect(manager.loads.value == 1)
+
+        var bytes = try Data(contentsOf: url)
+        bytes[0] = 0
+        try bytes.write(to: url, options: .atomic)
+        #expect(await poll("/usage").status == .internalServerError)
+    }
+
     @Test
     func `raw server serializes status body and extra headers on the wire`() async throws {
         try await Self.withServer(handler: { _ in
@@ -504,7 +541,7 @@ struct CLIServeRawHTTPTests {
     @Test
     func `snapshot response preserves usage cache metadata`() async throws {
         let store = testConfigStore(suiteName: "CLIServeRawHTTPTests-\(UUID().uuidString)")
-        defer { try? store.deleteIfPresent() }
+        defer { try? FileManager.default.removeItem(at: store.fileURL) }
         try store.save(CodexBarConfig(providers: UsageProvider.allCases.map {
             ProviderConfig(id: $0.instanceID, enabled: false)
         }))
@@ -552,7 +589,7 @@ struct CLIServeRawHTTPTests {
         body: (UInt16) async throws -> Void) async throws
     {
         let store = testConfigStore(suiteName: "CLIServeRawHTTPTests-\(UUID().uuidString)")
-        defer { try? store.deleteIfPresent() }
+        defer { try? FileManager.default.removeItem(at: store.fileURL) }
         try store.save(config ?? CodexBarConfig(providers: UsageProvider.allCases.map {
             ProviderConfig(id: $0.instanceID, enabled: false)
         }))
@@ -587,7 +624,7 @@ struct CLIServeRawHTTPTests {
         handler: @escaping CLILocalHTTPServer.Handler,
         body: (UInt16) async throws -> Void) async throws
     {
-        let listening = ServeListeningSignal()
+        let listening = TestGate()
         let server = CLILocalHTTPServer(
             host: "127.0.0.1",
             port: 0,
@@ -595,11 +632,11 @@ struct CLIServeRawHTTPTests {
             handler: handler)
         let task = Task {
             try await server.run {
-                listening.signal()
+                listening.open()
             }
         }
 
-        await listening.wait()
+        await listening.waitForOpen()
         do {
             let port = try #require(server.listeningPort)
             try await body(port)
@@ -633,8 +670,7 @@ struct CLIServeRawHTTPTests {
     }
 
     /// Writes `request` bytes over a fresh TCP connection and reads the raw response to EOF.
-    /// Runs on a Dispatch thread so the blocking socket calls cannot starve the cooperative
-    /// pool the server's accept loop and handler tasks run on.
+    /// Keep blocking socket calls off the cooperative pool used by the client handlers.
     static func rawExchange(port: UInt16, request: String) async throws -> RawHTTPResponse {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global().async {
@@ -723,30 +759,11 @@ struct CLIServeRawHTTPTests {
     }
 }
 
-final class ServeListeningSignal: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var isSignaled = false
+private final class ConfigLoadCounter: FileManager, @unchecked Sendable {
+    let loads = LockIsolated(0)
 
-    func signal() {
-        let continuation = self.lock.withLock {
-            self.isSignaled = true
-            defer { self.continuation = nil }
-            return self.continuation
-        }
-        continuation?.resume()
-    }
-
-    func wait() async {
-        await withCheckedContinuation { continuation in
-            let shouldResume = self.lock.withLock {
-                guard !self.isSignaled else { return true }
-                self.continuation = continuation
-                return false
-            }
-            if shouldResume {
-                continuation.resume()
-            }
-        }
+    override func fileExists(atPath path: String) -> Bool {
+        self.loads.setValue(self.loads.value + 1)
+        return super.fileExists(atPath: path)
     }
 }

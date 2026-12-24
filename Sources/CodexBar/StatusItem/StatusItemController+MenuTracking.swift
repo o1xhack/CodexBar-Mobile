@@ -56,9 +56,7 @@ extension StatusItemController {
         deferOpenParentMenuRebuild: Bool = false,
         allowStaleContentDuringDataRefresh: Bool = false)
     {
-        #if DEBUG
-        guard !self.isReleasedForTesting else { return }
-        #endif
+        guard !self.hasPreparedForAppShutdown else { return }
         let preservesMergedSwitcherContentCaches = self.preservesMergedSwitcherContentCachesDuringInvalidation
         self.menuSession.invalidate(
             allowsStaleContent: allowStaleContentDuringDataRefresh,
@@ -465,24 +463,10 @@ extension StatusItemController {
         self.openMenus.values.contains { $0.supermenu != nil && !self.isHostedSubviewMenu($0) }
     }
 
-    func refreshOpenMenuIfStillVisible(_ menu: NSMenu, provider: UsageProvider?) {
-        let key = ObjectIdentifier(menu)
-        guard self.openMenus[key] != nil else { return }
-        if self.isHostedSubviewMenu(menu) {
-            self.scheduleOpenMenuRebuildIfStillVisible(menu, provider: provider)
-            return
-        }
-        self.invalidateMenus(
-            refreshOpenMenus: true,
-            deferOpenParentMenuRebuild: true,
-            allowStaleContentDuringDataRefresh: true)
-    }
-
     /// Marks the open root menu stale and schedules one in-place rebuild that is allowed to run now.
-    /// Unlike `refreshOpenMenuIfStillVisible`, the rebuild is not deferred for the whole tracking
-    /// session, so delayed updates (e.g. account-scoped refresh phases, #3709) reach the open menu;
-    /// unlike `rebuildOpenMenuIfStillVisible`, the content version is bumped so stale-state and
-    /// hosted-submenu close reconciliation still observe the change.
+    /// The rebuild is not deferred for the whole tracking session, so delayed updates (e.g. account-scoped
+    /// refresh phases, #3709) reach the open menu. Unlike `rebuildOpenMenuIfStillVisible`, the content version
+    /// is bumped so stale-state and hosted-submenu close reconciliation still observe the change.
     func scheduleOpenRootMenuDataRebuildIfStillVisible(
         _ menu: NSMenu,
         provider: UsageProvider,
@@ -554,10 +538,6 @@ extension StatusItemController {
             duringTracking: true)
     }
 
-    func refreshOpenMenusIfNeeded() {
-        self.refreshOpenMenusIfNeeded(allowsParentRebuild: false)
-    }
-
     func refreshOpenMenusAfterHostedSubviewClose() {
         guard self.isMenuRefreshEnabled else { return }
         guard !self.openMenus.isEmpty else { return }
@@ -612,8 +592,8 @@ extension StatusItemController {
         }
     }
 
-    private func refreshOpenMenusIfNeeded(
-        allowsParentRebuild: Bool,
+    func refreshOpenMenusIfNeeded(
+        allowsParentRebuild: Bool = false,
         duringTracking: Bool = false,
         deferParentRebuildDuringTracking: Bool = false)
     {

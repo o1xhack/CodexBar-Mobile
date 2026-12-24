@@ -97,31 +97,6 @@ public struct OpenAIDashboardSnapshot: Codable, Equatable, Sendable {
         self.updatedAt = updatedAt
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case signedInEmail
-        case accountID
-        case codeReviewRemainingPercent
-        case codeReviewLimit
-        case creditEvents
-        case dailyBreakdown
-        case usageBreakdown
-        case usageBreakdownUpdatedAt
-        case usageBreakdownTimeZoneIdentifier
-        case creditsPurchaseURL
-        case primaryLimit
-        case secondaryLimit
-        case extraRateWindows
-        case creditsRemaining
-        case creditsAvailable
-        case balanceIsWorkspace
-        case codexCreditLimit
-        case codexMonthlyCreditsUsed
-        case accountPlan
-        case subscriptionExpiresAt
-        case subscriptionRenewsAt
-        case updatedAt
-    }
-
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let decodedUpdatedAt = try container.decode(Date.self, forKey: .updatedAt)

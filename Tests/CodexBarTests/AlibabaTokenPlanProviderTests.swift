@@ -1533,6 +1533,7 @@ struct AlibabaTokenPlanCLIUsageTests {
     }
 }
 
+@Suite(.serialized)
 struct AlibabaTokenPlanPersonalUsageRetryTests {
     private static let emptySuccess = #"{"code":"SUCCESS","successResponse":true,"msg":"Success.","data":{}}"#
 
@@ -1627,6 +1628,61 @@ struct AlibabaTokenPlanPersonalUsageRetryTests {
                 }
             }
         }
+    }
+
+    @Test(arguments: [1, 2, 3, 5])
+    func `cancelled requests stop before any fallback or further metadata`(cancelAt: Int) async {
+        defer { AlibabaTokenPlanPersonalStubURLProtocol.handler = nil }
+        let calls = LockIsolated(0)
+        AlibabaTokenPlanPersonalStubURLProtocol.handler = { request in
+            calls.setValue(calls.value + 1)
+            if calls.value == cancelAt { throw URLError(.cancelled) }
+            return try AlibabaTokenPlanUsageParsingTests.makeResponse(
+                url: #require(request.url), body: "{}", statusCode: 200)
+        }
+        await #expect {
+            try await AlibabaTokenPlanUsageFetcher.fetchUsage(
+                apiCookieHeader: "a=b",
+                dashboardCookieHeader: "a=b",
+                rateLimitCookieHeader: nil,
+                region: .chinaMainlandPersonal,
+                environment: [:],
+                session: Self.stubSession())
+        } throws: { ($0 as? URLError)?.code == .cancelled }
+        #expect(calls.value == cancelAt)
+    }
+
+    @Test
+    func `cancelling an empty Personal response prevents another quota attempt`() async {
+        defer { AlibabaTokenPlanPersonalStubURLProtocol.handler = nil }
+        let calls = LockIsolated(0)
+        let (attempts, signal) = AsyncStream<Void>.makeStream()
+        AlibabaTokenPlanPersonalStubURLProtocol.handler = Self.personalHandler(
+            usageBodies: { _ in
+                signal.yield()
+                return Self.emptySuccess
+            },
+            subscription: "{}",
+            quota: "{}",
+            usageCalls: calls)
+        let task = Task {
+            defer { signal.finish() }
+            return try await AlibabaTokenPlanUsageFetcher.fetchUsage(
+                apiCookieHeader: "a=b",
+                dashboardCookieHeader: "a=b",
+                rateLimitCookieHeader: nil,
+                region: .chinaMainlandPersonal,
+                environment: [:],
+                session: Self.stubSession())
+        }
+        for await _ in attempts {
+            task.cancel()
+            break
+        }
+        await #expect {
+            _ = try await task.value
+        } throws: { $0 is CancellationError || ($0 as? URLError)?.code == .cancelled }
+        #expect(calls.value == 1)
     }
 
     private static func stubSession() -> URLSession {

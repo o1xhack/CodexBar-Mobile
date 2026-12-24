@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-public enum QwenCloudUsageError: LocalizedError, Equatable {
+public enum QwenCloudUsageError: LocalizedError, Equatable, ProviderAuthenticationFailure {
     case loginRequired
     case invalidCredentials
     case apiError(String)
@@ -22,6 +22,13 @@ public enum QwenCloudUsageError: LocalizedError, Equatable {
             "Qwen Cloud network error: \(message)"
         case let .parseFailed(message):
             "Failed to parse Qwen Cloud usage: \(message)"
+        }
+    }
+
+    package var isAuthenticationFailure: Bool {
+        switch self {
+        case .loginRequired, .invalidCredentials: true
+        default: false
         }
     }
 }
@@ -151,6 +158,7 @@ public struct QwenCloudUsageFetcher: Sendable {
         } catch OneConsoleSECTokenError.notFound {
             throw QwenCloudUsageError.loginRequired
         } catch {
+            try OneConsole.checkCancellation(error)
             throw QwenCloudUsageError.networkError(error.localizedDescription)
         }
         Self.log.info("Resolved Qwen Cloud sec_token from \(resolved.source.rawValue)")
@@ -169,13 +177,14 @@ public struct QwenCloudUsageFetcher: Sendable {
         } catch let error as QwenCloudUsageError {
             throw error
         } catch {
+            try OneConsole.checkCancellation(error)
             throw QwenCloudUsageError.networkError(error.localizedDescription)
         }
 
-        let subscriptionData = await client.fetchOptional(
+        let subscriptionData = try await client.fetchOptional(
             api: self.subscriptionAPI,
             dataParameters: ["commodityCode": self.productCode])
-        let quotaConfigData = await client.fetchOptional(api: self.quotaConfigAPI)
+        let quotaConfigData = try await client.fetchOptional(api: self.quotaConfigAPI)
 
         do {
             return try QwenCloudUsageParser.parse(

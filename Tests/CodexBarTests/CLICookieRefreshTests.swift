@@ -7,8 +7,20 @@ import SweetCookieKit
 @testable import CodexBarCLI
 @testable import CodexBarCore
 
-@Suite(.serialized, ProviderTransportRegressionFixtures())
+@Suite(.serialized, ProviderTransportRegressionFixtures(), BrowserCookiePromptFixtures())
 struct CLICookieRefreshTests {
+    @Test
+    func `invalid SiliconFlow origin keeps the safe configuration hint`() {
+        do {
+            try SiliconFlowSettingsReader.validate(environment: ["SILICONFLOW_BASE_URL": "https://invalid.example"])
+            Issue.record("Expected invalid origin")
+        } catch {
+            let result = CodexBarCLI.cookieRefreshFailure(provider: .siliconflow, error: error)
+            #expect(result.status == .failed)
+            #expect(result.message == SiliconFlowSettingsReader.invalidOriginMessage)
+        }
+    }
+
     @Test
     func `cookie refresh parses explicit keychain acknowledgement`() throws {
         let parser = CommandParser(signature: CommandSignature.describe(CookieOptions()))
@@ -51,6 +63,24 @@ struct CLICookieRefreshTests {
         #expect(all.contains(where: { $0.id == .typesafe }))
         #expect(typesafe.map(\.id) == [.typesafe])
         #expect(typesafe.first?.metadata.browserCookieOrder == ProviderBrowserCookieDefaults.defaultImportOrder)
+    }
+
+    @Test
+    func `app only imports skip CLI refresh before the prompt gate`() async throws {
+        let descriptors = [UsageProvider.longcat, .minimax].map { ProviderDescriptorRegistry.descriptor(for: $0) }
+        for descriptor in descriptors {
+            #expect {
+                try CodexBarCLI.cookieRefreshTargets(rawProvider: descriptor.cli.name, refreshAll: false)
+            } throws: { error in error.localizedDescription.contains("CodexBar app") }
+        }
+        let targets = try CodexBarCLI.cookieRefreshTargets(rawProvider: nil, refreshAll: true, descriptors: descriptors)
+        let results = await CodexBarCLI.performCookieRefreshes(targets: targets, allowKeychainPrompt: false) { _ in
+            Issue.record("Unexpected browser import")
+            return CookieRefreshResult(provider: "", status: .failed, message: "")
+        }
+        #expect(results.map(\.status) == [.skipped, .skipped])
+        #expect(results.allSatisfy { !$0.isFailure && $0.message.contains("CodexBar app") })
+        #expect(CodexBarCLI.cookieRefreshText(results).split(separator: "\n").count == 2)
     }
 
     @Test
@@ -115,6 +145,63 @@ struct CLICookieRefreshTests {
         let permitted = acknowledged || browserID == "safari"
         #expect(operationCalled == permitted)
         #expect(results.first?.status == (permitted ? .refreshed : .blocked))
+    }
+
+    @Test
+    func `Gemini usage and cookie refresh honor one Automatic browser without fallback`() async throws {
+        var entry = ProviderConfig(id: .gemini, source: .web, cookieSource: .auto)
+        entry.browserID = "brave"
+        let config = CodexBarConfig(providers: [entry])
+        let base = GeminiProviderDescriptor.descriptor
+        #expect(CodexBarCLI.cookieRefreshBrowserOrder(descriptor: base, config: nil) == Browser.defaultImportOrder)
+        #expect(CodexBarCLI.cookieRefreshBrowserOrder(descriptor: base, config: config) == [.brave])
+        let cli = try TokenAccountCLIContext(
+            selection: .init(label: nil, index: nil, allAccounts: false),
+            config: config,
+            verbose: false,
+            baseEnvironment: [:])
+        let detection = BrowserDetection(
+            homeDirectory: "/fixture/empty",
+            cacheTTL: 0,
+            now: Date.init,
+            fileExists: { _ in false },
+            directoryContents: { _ in nil },
+            applicationURLs: { [] },
+            profileAccessIssue: { _ in nil })
+        let context = ProviderFetchTestFixture.make(
+            runtime: .cli,
+            sourceMode: .web,
+            settings: cli.settingsSnapshot(for: .gemini, account: nil),
+            browserDetection: detection)
+        let descriptor = ProviderDescriptor(
+            id: base.id,
+            settingsSection: base.settingsSection,
+            metadata: base.metadata,
+            branding: base.branding,
+            tokenCost: base.tokenCost,
+            fetchPlan: .init(sourceModes: [.web], pipeline: .init { _ in [MissingBrowserSession()] }),
+            cli: base.cli)
+        let outcome = await descriptor.fetchOutcome(context: context)
+        guard case let .failure(error) = outcome.result else {
+            Issue.record("Expected a missing session")
+            return
+        }
+        #expect(error.localizedDescription.contains("Brave"))
+        #expect(CodexBarCLI.cookieRefreshFailure(provider: .gemini, error: error, config: config)
+            .message.contains("Brave"))
+    }
+
+    private struct MissingBrowserSession: ProviderFetchStrategy {
+        let id = "fixture.web"
+        let kind = ProviderFetchKind.web
+
+        func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
+            let order = BrowserCookieImportSupport.importOrder(for: .gemini)
+            BrowserCookieAccessGate.withShouldAttemptOverrideForTesting(true) {
+                #expect(order.cookieImportCandidates(using: context.browserDetection).isEmpty)
+            }
+            throw ProviderFetchClassifiedError(kind: .missingCredential, message: "Sign in again.")
+        }
     }
 
     @Test(arguments: ["firefox", "", "Chrome"])

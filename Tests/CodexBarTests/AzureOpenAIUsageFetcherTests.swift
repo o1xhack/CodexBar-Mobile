@@ -210,17 +210,8 @@ struct AzureOpenAIUsageFetcherTests {
 @MainActor
 struct AzureOpenAIProviderAvailabilityTests {
     @Test
-    func `configured invalid endpoint remains visible for actionable error`() throws {
-        let suite = "AzureOpenAIProviderAvailabilityTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-        defer { defaults.removePersistentDomain(forName: suite) }
-
-        let settings = SettingsStore(
-            userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suite),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
+    func `configured invalid endpoint remains visible for actionable error`() {
+        let settings = testSettingsStore(suiteName: "AzureOpenAIProviderAvailabilityTests")
         settings.azureOpenAIAPIKey = "AZURE_CANARY_KEY"
         settings.azureOpenAIEndpoint = "http://127.0.0.1:31337"
         settings.azureOpenAIDeploymentName = "canary-deployment"
@@ -324,10 +315,7 @@ struct AzureOpenAISettingsTests {
             settings: settings,
             store: store,
             statusText: { _ in nil },
-            setStatusText: { _, _ in },
-            lastAppActiveRunAt: { _ in nil },
-            setLastAppActiveRunAt: { _, _ in },
-            requestConfirmation: { _ in })
+            setStatusText: { _, _ in })
         let implementation = AzureOpenAIProviderImplementation()
         let picker = try #require(implementation.settingsPickers(context: context).first)
         #expect(picker.options.map(\.id) == ["", "v1"])

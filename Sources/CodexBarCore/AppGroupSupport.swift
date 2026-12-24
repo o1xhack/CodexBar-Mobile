@@ -39,7 +39,7 @@ public enum AppGroupSupport {
 
     public static func currentGroupID(for bundleID: String? = Bundle.main.bundleIdentifier) -> String {
         self.currentGroupID(
-            teamID: self.resolvedTeamID(),
+            teamID: self.teamID,
             bundleID: bundleID ?? self.containingAppBundleIdentifier(executableURL: Bundle.main.executableURL))
     }
 
@@ -48,12 +48,11 @@ public enum AppGroupSupport {
         return self.isDebugBundleID(bundleID) ? "\(base).debug" : base
     }
 
-    public static func resolvedTeamID(bundle: Bundle = .main) -> String {
-        self.resolvedTeamID(
-            infoDictionaryOverride: bundle.infoDictionary,
-            bundleURLOverride: bundle.bundleURL,
-            executableURLOverride: bundle.executableURL)
-    }
+    /// Reading the signature opens the executable. It cannot change while the process runs, so read it once.
+    private static let teamID = resolvedTeamID(
+        infoDictionaryOverride: Bundle.main.infoDictionary,
+        bundleURLOverride: Bundle.main.bundleURL,
+        executableURLOverride: Bundle.main.executableURL)
 
     static func resolvedTeamID(
         infoDictionaryOverride: [String: Any]?,
@@ -111,23 +110,14 @@ public enum AppGroupSupport {
 
     public static func snapshotURL(
         bundleID: String? = Bundle.main.bundleIdentifier,
-        fileManager: FileManager = .default,
-        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser)
-        -> URL
+        fileManager: FileManager = .default) -> URL
     {
-        if let container = self.currentContainerURL(bundleID: bundleID, fileManager: fileManager) {
-            return container.appendingPathComponent(self.widgetSnapshotFilename, isDirectory: false)
-        }
-
-        let directory = self.localFallbackDirectory(fileManager: fileManager, homeDirectory: homeDirectory)
+        let directory = self.currentContainerURL(bundleID: bundleID, fileManager: fileManager)
+            ?? self.localFallbackDirectory(fileManager: fileManager)
         return directory.appendingPathComponent(self.widgetSnapshotFilename, isDirectory: false)
     }
 
-    public static func localFallbackDirectory(
-        fileManager: FileManager = .default,
-        homeDirectory _: URL = FileManager.default.homeDirectoryForCurrentUser)
-        -> URL
-    {
+    public static func localFallbackDirectory(fileManager: FileManager = .default) -> URL {
         let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fileManager.temporaryDirectory
         let directory = base.appendingPathComponent("CodexBar", isDirectory: true)
@@ -180,21 +170,13 @@ public enum AppGroupSupport {
             self.copySnapshotIfNeeded(from: legacySnapshotURL, to: $0, fileManager: fileManager) == .copied
         } ?? false
 
-        let copiedDefaults = self.copyLegacySharedDefaults(
-            from: legacyDefaults,
-            to: currentDefaults)
-
-        let result = if copiedSnapshot || copiedDefaults > 0 {
-            MigrationResult(
-                status: .migrated,
-                copiedSnapshot: copiedSnapshot,
-                copiedDefaults: copiedDefaults)
-        } else {
-            MigrationResult(status: .noChangesNeeded)
-        }
+        let copiedDefaults = self.copyLegacySharedDefaults(from: legacyDefaults, to: currentDefaults)
 
         standardDefaults.set(self.migrationVersion, forKey: self.migrationVersionKey)
-        return result
+        return MigrationResult(
+            status: copiedSnapshot || copiedDefaults > 0 ? .migrated : .noChangesNeeded,
+            copiedSnapshot: copiedSnapshot,
+            copiedDefaults: copiedDefaults)
     }
 
     /// Recover app-local data used while the shared container was unavailable.
@@ -203,7 +185,6 @@ public enum AppGroupSupport {
         bundleID: String? = Bundle.main.bundleIdentifier,
         standardDefaults: UserDefaults = .standard,
         fileManager: FileManager = .default,
-        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         currentDefaultsOverride: UserDefaults? = nil,
         currentSnapshotURLOverride: URL? = nil,
         fallbackSnapshotURLOverride: URL? = nil) -> MigrationResult
@@ -218,8 +199,7 @@ public enum AppGroupSupport {
                 .appendingPathComponent(self.widgetSnapshotFilename)
         else { return MigrationResult(status: .targetUnavailable) }
 
-        let fallbackURL = fallbackSnapshotURLOverride ?? self.localFallbackDirectory(
-            fileManager: fileManager, homeDirectory: homeDirectory)
+        let fallbackURL = fallbackSnapshotURLOverride ?? self.localFallbackDirectory(fileManager: fileManager)
             .appendingPathComponent(self.widgetSnapshotFilename)
         let snapshotResult = self.copyFallbackSnapshotIfNeeded(
             from: fallbackURL, to: currentURL, fileManager: fileManager)

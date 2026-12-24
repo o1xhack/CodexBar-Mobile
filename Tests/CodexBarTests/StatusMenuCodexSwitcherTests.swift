@@ -12,18 +12,6 @@ struct StatusMenuCodexSwitcherTests {
         StatusItemController.setMenuRefreshEnabledForTesting(false)
     }
 
-    private func makeSettings() -> SettingsStore {
-        let suite = "StatusMenuCodexSwitcherTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        let configStore = testConfigStore(suiteName: suite)
-        return SettingsStore(
-            userDefaults: defaults,
-            configStore: configStore,
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
-    }
-
     private func makeStatusBarForTesting() -> NSStatusBar {
         .system
     }
@@ -84,7 +72,7 @@ struct StatusMenuCodexSwitcherTests {
         }
     }
 
-    private func installBlockingCodexProvider(on store: UsageStore, blocker: BlockingStatusMenuCodexFetchStrategy) {
+    private func installBlockingCodexProvider(on store: UsageStore, blocker: BlockingCodexFetchStrategy) {
         let baseSpec = store.providerSpecs[.codex]!
         store.providerSpecs[.codex] = Self.makeCodexProviderSpec(baseSpec: baseSpec) {
             try await blocker.awaitResult()
@@ -116,7 +104,7 @@ struct StatusMenuCodexSwitcherTests {
     @Test
     func `codex menu shows account switcher and add account action for multiple visible accounts`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -163,7 +151,7 @@ struct StatusMenuCodexSwitcherTests {
     @Test
     func `codex menu hides account switcher when only one visible account exists`() {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -189,7 +177,7 @@ struct StatusMenuCodexSwitcherTests {
     @Test
     func `codex segmented multi account layout shows account switcher`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -243,7 +231,7 @@ struct StatusMenuCodexSwitcherTests {
         StatusItemController.setMenuRefreshEnabledForTesting(true)
         defer { StatusItemController.setMenuRefreshEnabledForTesting(false) }
 
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
@@ -312,7 +300,7 @@ struct StatusMenuCodexSwitcherTests {
     @Test
     func `codex menu can select preserved switcher row during transient account projection`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -352,7 +340,7 @@ struct StatusMenuCodexSwitcherTests {
     @Test
     func `codex stacked multi account layout shows account cards`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -410,7 +398,7 @@ struct StatusMenuCodexSwitcherTests {
     @Test
     func `codex stacked multi account layout shows account cards before per account snapshots load`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -625,7 +613,7 @@ struct StatusMenuCodexSwitcherTests {
     @Test
     func `codex menu switcher selection activates the visible managed account`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -661,7 +649,7 @@ struct StatusMenuCodexSwitcherTests {
     @Test
     func `codex menu switcher clears stale account state on the first click`() async throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -710,7 +698,7 @@ struct StatusMenuCodexSwitcherTests {
         store.lastCodexAccountScopedRefreshGuard = store
             .currentCodexAccountScopedRefreshGuard(preferCurrentSnapshot: false)
 
-        let blocker = BlockingStatusMenuCodexFetchStrategy()
+        let blocker = BlockingCodexFetchStrategy()
         self.installBlockingCodexProvider(on: store, blocker: blocker)
 
         let refreshTask = try #require(
@@ -733,9 +721,7 @@ struct StatusMenuCodexSwitcherTests {
                     accountEmail: "managed@example.com",
                     accountOrganization: nil,
                     loginMethod: "Pro"))))
-        for _ in 0..<10 where store.snapshots[.codex]?.accountEmail(for: .codex) != "managed@example.com" {
-            try? await Task.sleep(for: .milliseconds(20))
-        }
+        await expectEventually { store.snapshots[.codex]?.accountEmail(for: .codex) == "managed@example.com" }
         await refreshTask.value
         #expect(store.snapshots[.codex]?.accountEmail(for: .codex) == "managed@example.com")
     }
@@ -743,7 +729,7 @@ struct StatusMenuCodexSwitcherTests {
     @Test
     func `codex account state disables add account while managed authentication is in flight`() async throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -757,7 +743,7 @@ struct StatusMenuCodexSwitcherTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
-        let runner = BlockingManagedCodexLoginRunnerForStatusMenuTests()
+        let runner = BlockingManagedCodexLoginRunner()
         let service = ManagedCodexAccountService(
             store: InMemoryManagedCodexAccountStoreForStatusMenuTests(),
             homeFactory: TestManagedCodexHomeFactoryForStatusMenuTests(root: root),
@@ -766,7 +752,7 @@ struct StatusMenuCodexSwitcherTests {
             workspaceResolver: StubManagedCodexWorkspaceResolverForStatusMenuTests())
         let coordinator = ManagedCodexAccountCoordinator(service: service)
         let authTask = Task { try await coordinator.authenticateManagedAccount() }
-        await runner.waitUntilStarted()
+        await runner.gate.waitForArrival()
 
         let fetcher = UsageFetcher()
         let store = UsageStore(fetcher: fetcher, browserDetection: BrowserDetection(cacheTTL: 0), settings: settings)
@@ -780,14 +766,14 @@ struct StatusMenuCodexSwitcherTests {
         #expect(state.isAuthenticatingManagedAccount)
         #expect(state.addAccountTitle == "Adding Account…")
 
-        await runner.resume()
+        runner.gate.open()
         _ = try await authTask.value
     }
 
     @Test
     func `codex account state disables add account when managed store is unreadable`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -814,7 +800,7 @@ struct StatusMenuCodexSwitcherTests {
     @Test(CodexCredentialFixtures())
     func `codex menu switcher can select managed row when same email rows split by identity`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -993,7 +979,7 @@ extension StatusMenuCodexSwitcherTests {
         StatusItemController.setMenuRefreshEnabledForTesting(true)
         defer { StatusItemController.setMenuRefreshEnabledForTesting(false) }
 
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
@@ -1029,7 +1015,7 @@ extension StatusMenuCodexSwitcherTests {
         store._setSnapshotForTesting(self.snapshot(email: "live@example.com", percent: 11), provider: .codex)
         store.lastCodexAccountScopedRefreshGuard = store.currentCodexAccountScopedRefreshGuard(
             preferCurrentSnapshot: false)
-        let blocker = BlockingStatusMenuCodexFetchStrategy()
+        let blocker = BlockingCodexFetchStrategy()
         self.installBlockingCodexProvider(on: store, blocker: blocker)
         let controller = StatusItemController(
             store: store,
@@ -1055,9 +1041,7 @@ extension StatusMenuCodexSwitcherTests {
         switcher._test_selectAccount(id: managedVisibleAccount.id)
 
         #expect(rebuildCount == 0)
-        for _ in 0..<20 where rebuildCount == 0 {
-            await Task.yield()
-        }
+        await expectEventually { rebuildCount != 0 }
         #expect(rebuildCount == 1)
 
         await blocker.waitUntilStarted()
@@ -1070,7 +1054,7 @@ extension StatusMenuCodexSwitcherTests {
         StatusItemController.setMenuRefreshEnabledForTesting(true)
         defer { StatusItemController.setMenuRefreshEnabledForTesting(false) }
 
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
@@ -1106,7 +1090,7 @@ extension StatusMenuCodexSwitcherTests {
         store._setSnapshotForTesting(self.snapshot(email: "live@example.com", percent: 11), provider: .codex)
         store.lastCodexAccountScopedRefreshGuard = store.currentCodexAccountScopedRefreshGuard(
             preferCurrentSnapshot: false)
-        let blocker = BlockingStatusMenuCodexFetchStrategy()
+        let blocker = BlockingCodexFetchStrategy()
         self.installBlockingCodexProvider(on: store, blocker: blocker)
 
         var controller: StatusItemController? = StatusItemController(
@@ -1132,10 +1116,7 @@ extension StatusMenuCodexSwitcherTests {
         await blocker.waitUntilStarted()
         controller?.releaseStatusItemsForTesting()
         controller = nil
-        for _ in 0..<20 where releasedController.value != nil {
-            await Task.yield()
-        }
-        #expect(releasedController.value == nil)
+        await expectEventually { releasedController.value == nil }
 
         await blocker.resume(with: .success(self.snapshot(email: "managed@example.com", percent: 17)))
     }
@@ -1143,7 +1124,7 @@ extension StatusMenuCodexSwitcherTests {
     @Test
     func `codex stacked refresh discards selected outcome when visible selection changes mid flight`() throws {
         self.disableMenuCardsForTesting()
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false
@@ -1269,71 +1250,6 @@ private struct StatusMenuTestCodexFetchStrategy: ProviderFetchStrategy {
 
     func shouldFallback(on _: Error, context _: ProviderFetchContext) -> Bool {
         false
-    }
-}
-
-private actor BlockingStatusMenuCodexFetchStrategy {
-    private var waiters: [CheckedContinuation<Result<UsageSnapshot, Error>, Never>] = []
-    private var startedWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
-    private var startCount = 0
-
-    func awaitResult() async throws -> UsageSnapshot {
-        let result = await withCheckedContinuation { continuation in
-            self.waiters.append(continuation)
-            self.startCount += 1
-            self.resumeStartedWaitersIfReady()
-        }
-        return try result.get()
-    }
-
-    func waitUntilStarted() async {
-        await self.waitForStartCount(1)
-    }
-
-    func waitForStartCount(_ count: Int) async {
-        if self.startCount >= count { return }
-        await withCheckedContinuation { continuation in
-            self.startedWaiters.append((count, continuation))
-        }
-    }
-
-    func resume(with result: Result<UsageSnapshot, Error>) {
-        self.waiters.forEach { $0.resume(returning: result) }
-        self.waiters.removeAll()
-    }
-
-    private func resumeStartedWaitersIfReady() {
-        let readyWaiters = self.startedWaiters.filter { self.startCount >= $0.count }
-        self.startedWaiters.removeAll { self.startCount >= $0.count }
-        readyWaiters.forEach { $0.continuation.resume() }
-    }
-}
-
-private actor BlockingManagedCodexLoginRunnerForStatusMenuTests: ManagedCodexLoginRunning {
-    private var waiters: [CheckedContinuation<CLILoginRunner.Result, Never>] = []
-    private var startedWaiters: [CheckedContinuation<Void, Never>] = []
-    private var didStart = false
-
-    func run(homePath _: String, timeout _: TimeInterval) async -> CLILoginRunner.Result {
-        await withCheckedContinuation { continuation in
-            self.waiters.append(continuation)
-            self.didStart = true
-            self.startedWaiters.forEach { $0.resume() }
-            self.startedWaiters.removeAll()
-        }
-    }
-
-    func waitUntilStarted() async {
-        if self.didStart { return }
-        await withCheckedContinuation { continuation in
-            self.startedWaiters.append(continuation)
-        }
-    }
-
-    func resume() {
-        let result = CLILoginRunner.Result(outcome: .success, output: "ok")
-        self.waiters.forEach { $0.resume(returning: result) }
-        self.waiters.removeAll()
     }
 }
 

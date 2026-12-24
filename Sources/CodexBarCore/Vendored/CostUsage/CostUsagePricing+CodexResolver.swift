@@ -4,22 +4,14 @@ extension CostUsagePricing {
     /// One synchronous report collection owns one immutable catalog and bounded exact-input memos.
     /// Dates, token thresholds, custom overlays and priority multipliers stay in the scalar pricing path.
     final class CodexResolver {
-        static let memoEntryLimit = 1024
-        static let memoKeyByteLimit = 512
-
-        private struct LookupResult {
-            let value: ModelsDevPricingLookup?
-        }
-
         private let catalog: ModelsDevCatalog
-        // Swift String equality folds canonically equivalent spellings; keep serialized model bytes exact.
-        private var normalizedModels: [[UInt8]: String] = [:]
-        private var lookups: [[UInt8]: LookupResult] = [:]
+        private var normalizedModels = CostUsageModelMemo<String>()
+        private var currentPrices = CostUsageModelMemo<CodexPricing?>()
+        private var exactPrices = CostUsageModelMemo<Bool>()
 
         #if DEBUG
         var memoizedKeyByteCountForTesting: Int {
-            self.normalizedModels.keys.reduce(0) { $0 + $1.count }
-                + self.lookups.keys.reduce(0) { $0 + $1.count }
+            self.normalizedModels.keyByteCount + self.currentPrices.keyByteCount + self.exactPrices.keyByteCount
         }
         #endif
 
@@ -28,29 +20,21 @@ extension CostUsagePricing {
         }
 
         func normalize(_ model: String) -> String {
-            let key = Self.memoKey(model)
-            if let key, let value = self.normalizedModels[key] { return value }
-            let value = CostUsagePricing.normalizeCodexModel(model)
-            if let key, self.normalizedModels.count < Self.memoEntryLimit {
-                self.normalizedModels[key] = value
-            }
-            return value
+            self.normalizedModels.value(for: model, resolve: CostUsagePricing.normalizeCodexModel)
         }
 
-        func lookup(_ model: String) -> ModelsDevPricingLookup? {
-            let key = Self.memoKey(model)
-            if let key, let result = self.lookups[key] { return result.value }
-            let value = CostUsagePricing.codexModelsDevLookup(model: model, catalog: self.catalog, cacheRoot: nil)
-            if let key, self.lookups.count < Self.memoEntryLimit {
-                self.lookups[key] = LookupResult(value: value)
+        func currentPricing(_ model: String) -> CodexPricing? {
+            self.currentPrices.value(for: model) {
+                CostUsagePricing.currentCodexPricing(
+                    model: $0, key: self.normalize($0), catalog: self.catalog, cacheRoot: nil)
             }
-            return value
         }
 
-        private static func memoKey(_ model: String) -> [UInt8]? {
-            // Count before allocating: transcript-controlled identifiers can be much larger than real model IDs.
-            guard model.utf8.count <= self.memoKeyByteLimit else { return nil }
-            return Array(model.utf8)
+        /// Whether the price comes from this catalog or the bundled table instead of a family estimate.
+        func hasExactPricing(_ model: String) -> Bool {
+            self.exactPrices.value(for: model) {
+                CostUsagePricing.hasExactCodexPricing($0, modelsDevCatalog: self.catalog)
+            }
         }
     }
 

@@ -43,16 +43,10 @@ public struct ClaudeStatusSnapshot: Sendable {
     }
 }
 
-public struct ClaudeAccountIdentity: Sendable {
-    public let accountEmail: String?
-    public let accountOrganization: String?
-    public let loginMethod: String?
-
-    public init(accountEmail: String?, accountOrganization: String?, loginMethod: String?) {
-        self.accountEmail = accountEmail
-        self.accountOrganization = accountOrganization
-        self.loginMethod = loginMethod
-    }
+private struct ClaudeAccountIdentity {
+    let accountEmail: String?
+    let accountOrganization: String?
+    let loginMethod: String?
 }
 
 public enum ClaudeStatusProbeError: LocalizedError, Sendable {
@@ -108,10 +102,6 @@ public struct ClaudeStatusProbe: Sendable {
     }
 
     #if DEBUG
-    public static var currentFetchOverrideForTesting: FetchOverride? {
-        self.fetchOverride
-    }
-
     public static func withFetchOverrideForTesting<T>(
         _ override: FetchOverride?,
         operation: () async throws -> T) async rethrows -> T
@@ -179,22 +169,15 @@ public struct ClaudeStatusProbe: Sendable {
                 "opusPercentLeft": "\(snap.opusPercentLeft ?? -1)",
             ])
             if !keepAlive {
-                await Self.resetTransientCLISessionAndCleanupProbeArtifacts(environment: self.environment)
+                await ClaudeCLISession.current.reset()
             }
             return snap
         } catch {
             if !keepAlive {
-                await Self.resetTransientCLISessionAndCleanupProbeArtifacts(environment: self.environment)
+                await ClaudeCLISession.current.reset()
             }
             throw error
         }
-    }
-
-    private static func resetTransientCLISessionAndCleanupProbeArtifacts(environment: [String: String]) async {
-        await ClaudeCLISession.current.reset()
-        let removed = ClaudeProbeSessionArtifactCleaner.cleanupProbeSessionArtifacts(environment: environment)
-        guard !removed.isEmpty else { return }
-        Self.log.debug("Claude probe session artifacts removed", metadata: ["count": "\(removed.count)"])
     }
 }
 
@@ -339,29 +322,6 @@ extension ClaudeStatusProbe {
             providerCost: providerCost)
     }
 
-    public static func parseIdentity(usageText: String?, statusText: String?) -> ClaudeAccountIdentity {
-        let usageClean = usageText.map(Self.cleanCapture) ?? ""
-        let statusClean = statusText.map(Self.cleanCapture)
-        return self.extractIdentity(usageText: usageClean, statusText: statusClean)
-    }
-
-    public static func fetchIdentity(
-        timeout: TimeInterval = 12.0,
-        environment: [String: String] = ProcessInfo.processInfo.environment) async throws -> ClaudeAccountIdentity
-    {
-        let resolved = self.resolvedBinaryPath(binaryName: "claude", environment: environment)
-        guard let resolved, self.isBinaryAvailable(resolved) else {
-            throw ClaudeStatusProbeError.claudeNotInstalled
-        }
-        let statusText = try await Self.capture(
-            subcommand: "/status",
-            binary: resolved,
-            accountScope: ClaudeAccountProfile.sessionScope(environment: environment),
-            timeout: timeout,
-            environment: environment)
-        return Self.parseIdentity(usageText: nil, statusText: statusText)
-    }
-
     public static func touchOAuthAuthPath(
         timeout: TimeInterval = 8,
         environment: [String: String] = ProcessInfo.processInfo.environment) async throws
@@ -370,32 +330,17 @@ extension ClaudeStatusProbe {
         guard let resolved, self.isBinaryAvailable(resolved) else {
             throw ClaudeStatusProbeError.claudeNotInstalled
         }
-        do {
-            // Use a more robust capture configuration than the standard `/status` scrape:
-            // - Avoid the short idle-timeout which can terminate the session while CLI auth checks are still running.
-            // - We intentionally do not parse output here; success is "the command ran without timing out".
-            _ = try await ClaudeCLISession.current.capture(
-                subcommand: "/status",
-                binary: resolved,
-                accountScope: ClaudeAccountProfile.sessionScope(environment: environment),
-                timeout: timeout,
-                environment: environment,
-                idleTimeout: nil,
-                stopOnSubstrings: [],
-                settleAfterStop: 0.8,
-                sendEnterEvery: 0.8)
-            await ClaudeCLISession.current.reset()
-        } catch {
-            await ClaudeCLISession.current.reset()
-            throw error
-        }
-    }
-
-    public static func isClaudeBinaryAvailable(
-        environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool
-    {
-        let resolved = self.resolvedBinaryPath(binaryName: "claude", environment: environment)
-        return self.isBinaryAvailable(resolved)
+        // Ignore the status text and let the child save credentials before the observation window starts.
+        _ = try await ClaudeCLISession.current.capture(
+            subcommand: "/status",
+            binary: resolved,
+            accountScope: ClaudeAccountProfile.sessionScope(environment: environment),
+            timeout: timeout,
+            environment: environment,
+            idleTimeout: nil,
+            settleAfterStop: 0.8,
+            sendEnterEvery: 0.8,
+            waitForExit: true)
     }
 
     /// Prefer exact labels to garbled duplicates, and never scan past another quota's heading.
@@ -1044,19 +989,36 @@ extension ClaudeStatusProbe {
             || TTYCommandRunner.which(binaryPathOrName) != nil
     }
 
+    private static let fallbackDirectory = CostUsageScanExecutor.LockedState<URL?>(nil)
+
     static func probeWorkingDirectoryURL() -> URL {
-        let fm = FileManager.default
-        let dir = self.dedicatedProbeWorkingDirectoryURL()
-        guard self.isDedicatedProbeWorkingDirectory(dir) else { return fm.temporaryDirectory }
-        do {
-            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-            return dir
-        } catch {
-            return fm.temporaryDirectory
+        let directory = self.dedicatedProbeWorkingDirectoryURL()
+        if self.isDedicatedProbeWorkingDirectory(directory),
+           (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil
+        {
+            return directory
+        }
+        // Claude reads project settings from its working directory, so a shared folder is no substitute.
+        return self.fallbackDirectory.withLock { cached in
+            self.privateProbeDirectory(in: FileManager.default.temporaryDirectory, cached: &cached)
         }
     }
 
-    /// CodexBar's own probe directory. `probeWorkingDirectoryURL()` falls back to the shared temporary directory when
+    static func privateProbeDirectory(in root: URL, cached: inout URL?) -> URL {
+        let fm = FileManager.default
+        if let cached, fm.fileExists(atPath: cached.path) { return cached }
+        let directory = root.appendingPathComponent("CodexBar-ClaudeProbe-\(UUID().uuidString)", isDirectory: true)
+        do {
+            try fm.createDirectory(
+                at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            cached = directory
+        } catch {
+            Self.log.warning("Could not create private Claude probe directory")
+        }
+        return directory
+    }
+
+    /// CodexBar's own probe directory. `probeWorkingDirectoryURL()` falls back to a new temporary directory when
     /// it cannot be created; only this directory may have Claude's workspace trust accepted on the user's behalf.
     static func dedicatedProbeWorkingDirectoryURL() -> URL {
         #if DEBUG
@@ -1064,11 +1026,7 @@ extension ClaudeStatusProbe {
             return override
         }
         #endif
-        let fm = FileManager.default
-        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
-        return base
-            .appendingPathComponent("CodexBar", isDirectory: true)
-            .appendingPathComponent("ClaudeProbe", isDirectory: true)
+        return ProviderSessionStoreFile.url(for: "ClaudeProbe", isDirectory: true)
     }
 
     static func isDedicatedProbeWorkingDirectory(_ directory: URL) -> Bool {
@@ -1095,29 +1053,16 @@ extension ClaudeStatusProbe {
     }
 
     static func prepareProbeWorkingDirectory(at directory: URL, fileManager fm: FileManager = .default) throws {
-        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         let claudeDirectory = directory.appendingPathComponent(".claude", isDirectory: true)
         try fm.createDirectory(at: claudeDirectory, withIntermediateDirectories: true)
 
         let settingsURL = claudeDirectory.appendingPathComponent("settings.local.json")
-        var settings = (try? self.readSettingsObject(from: settingsURL, fileManager: fm)) ?? [:]
+        var settings = (try? JSONSerialization.jsonObject(with: Data(contentsOf: settingsURL)) as? [String: Any]) ?? [:]
         settings["disableDeepLinkRegistration"] = "disable"
         let data = try JSONSerialization.data(
             withJSONObject: settings,
             options: [.prettyPrinted, .sortedKeys])
         try data.write(to: settingsURL, options: .atomic)
-    }
-
-    private static func readSettingsObject(from url: URL, fileManager fm: FileManager) throws -> [String: Any] {
-        guard fm.fileExists(atPath: url.path) else {
-            return [:]
-        }
-        let data = try Data(contentsOf: url)
-        guard !data.isEmpty else {
-            return [:]
-        }
-        let object = try JSONSerialization.jsonObject(with: data)
-        return object as? [String: Any] ?? [:]
     }
 
     /// Run claude CLI inside a PTY so we can respond to interactive permission prompts.

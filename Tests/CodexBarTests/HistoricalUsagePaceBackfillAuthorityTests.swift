@@ -113,12 +113,7 @@ extension HistoricalUsagePaceTests {
                 cleanup: []),
             attachedAccountEmail: "attached@example.com")
 
-        for _ in 0..<40 {
-            if (store.codexHistoricalDataset?.weeks.count ?? 0) >= 3 {
-                break
-            }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await requireEventually { (store.codexHistoricalDataset?.weeks.count ?? 0) >= 3 }
         #expect((store.codexHistoricalDataset?.weeks.count ?? 0) >= 3)
     }
 
@@ -160,12 +155,7 @@ extension HistoricalUsagePaceTests {
                 cleanup: []),
             attachedAccountEmail: "attached@example.com")
 
-        for _ in 0..<40 {
-            if (store.codexHistoricalDataset?.weeks.count ?? 0) >= 3 {
-                break
-            }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await requireEventually { (store.codexHistoricalDataset?.weeks.count ?? 0) >= 3 }
         #expect((store.codexHistoricalDataset?.weeks.count ?? 0) >= 3)
     }
 
@@ -209,12 +199,7 @@ extension HistoricalUsagePaceTests {
                 cleanup: []),
             attachedAccountEmail: "attached@example.com")
 
-        for _ in 0..<40 {
-            if store.codexHistoricalDatasetAccountKey != nil {
-                break
-            }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await requireEventually { store.codexHistoricalDatasetAccountKey != nil }
 
         #expect(
             store.codexHistoricalDatasetAccountKey ==
@@ -254,27 +239,8 @@ extension HistoricalUsagePaceTests {
 
     @MainActor
     @Test
-    func `usage store falls back to linear when Codex history is insufficient`() throws {
-        let suite = "HistoricalUsagePaceTests-usage-store"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-        let settings = SettingsStore(
-            userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suite),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore(),
-            codexCookieStore: InMemoryCookieHeaderStore(),
-            claudeCookieStore: InMemoryCookieHeaderStore(),
-            cursorCookieStore: InMemoryCookieHeaderStore(),
-            opencodeCookieStore: InMemoryCookieHeaderStore(),
-            factoryCookieStore: InMemoryCookieHeaderStore(),
-            minimaxCookieStore: InMemoryMiniMaxCookieStore(),
-            minimaxAPITokenStore: InMemoryMiniMaxAPITokenStore(),
-            kimiTokenStore: InMemoryKimiTokenStore(),
-            augmentCookieStore: InMemoryCookieHeaderStore(),
-            ampCookieStore: InMemoryCookieHeaderStore(),
-            copilotTokenStore: InMemoryCopilotTokenStore(),
-            tokenAccountStore: InMemoryTokenAccountStore())
+    func `usage store falls back to linear when Codex history is insufficient`() {
+        let settings = testSettingsStore(suiteName: "HistoricalUsagePaceTests-usage-store")
         settings.historicalTrackingEnabled = true
         settings.weeklyProgressWorkDays = nil
 

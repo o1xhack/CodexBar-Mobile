@@ -557,17 +557,17 @@ struct MiMoProviderTests {
 
     @Test(.timeLimit(.minutes(1)))
     func `required balance failure cancels optional mimo requests`() async throws {
-        let optionalStarted = MiMoOptionalRequestGate()
+        let optionalStarted = TestGate()
         let cancellations = AsyncStream<Void>.makeStream()
         defer { cancellations.continuation.finish() }
         let transport = ProviderHTTPTransportStub { request in
             let path = try #require(request.url?.path)
             if path.hasSuffix("/balance") {
-                await optionalStarted.wait()
+                await optionalStarted.waitForOpen()
                 throw URLError(.userAuthenticationRequired)
             }
 
-            await optionalStarted.open()
+            optionalStarted.open()
             do {
                 try await Task.sleep(for: .seconds(60))
                 Issue.record("Optional request reached its hang guard without cancellation")
@@ -594,12 +594,17 @@ struct MiMoProviderTests {
         #expect(await cancelled.next() != nil)
     }
 
-    @Test
-    func `fetch usage treats auth redirect as login required`() async throws {
+    @Test(arguments: [
+        (302, "application/json", ""),
+        (200, "text/html; charset=utf-8", "Sign in"),
+        (200, "application/json", "\u{FEFF}  <form>Login</form>"),
+    ])
+    func `login responses permit local fallback`(status: Int, type: String, body: String) async throws {
         let transport = ProviderHTTPTransportStub { request in
             let url = try #require(request.url)
-            let (response, data) = Self.makeResponse(url: url, body: "", statusCode: 302)
-            return (data, response)
+            let response = try #require(HTTPURLResponse(
+                url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": type]))
+            return (Data(body.utf8), response)
         }
 
         do {
@@ -607,30 +612,21 @@ struct MiMoProviderTests {
                 cookieHeader: "userId=123; mimo-mi-st_serviceToken=expired-token",
                 environment: ["MIMO_API_URL": "https://mimo.test/api/v1"],
                 session: transport)
-            Issue.record("Expected MiMo auth redirect to require login")
-        } catch MiMoUsageError.loginRequired {
-            // Expected.
-        }
-    }
-}
-
-private actor MiMoOptionalRequestGate {
-    private var isOpen = false
-    private var continuations: [CheckedContinuation<Void, Never>] = []
-
-    func wait() async {
-        guard !self.isOpen else { return }
-        await withCheckedContinuation { continuation in
-            self.continuations.append(continuation)
+            Issue.record("Expected MiMo to require login")
+        } catch let error as MiMoUsageError {
+            guard case .loginRequired = error else { throw error }
+            #expect(MiMoWebFetchStrategy.shouldFallbackToLocal(error: error))
         }
     }
 
-    func open() {
-        self.isOpen = true
-        let continuations = self.continuations
-        self.continuations.removeAll()
-        for continuation in continuations {
-            continuation.resume()
+    @Test
+    func `invalid balance JSON remains a parse failure without local fallback`() throws {
+        do {
+            _ = try MiMoUsageFetcher.parseUsageSnapshot(from: Data("{bad-json".utf8))
+            Issue.record("Expected a parse failure")
+        } catch let error as MiMoUsageError {
+            guard case .parseFailed = error else { throw error }
+            #expect(!MiMoWebFetchStrategy.shouldFallbackToLocal(error: error))
         }
     }
 }
@@ -833,8 +829,8 @@ extension MiMoProviderTests {
         }
     }
 
-    @Test
-    func `mimo web strategy retries imported sessions after decode failure`() async throws {
+    @Test(arguments: ["{invalid-json", "<html>Sign in</html>"])
+    func `mimo web strategy retries imported sessions after an unusable balance`(failedBody: String) async throws {
         KeychainCacheStore.setTestStoreForTesting(true)
         defer { KeychainCacheStore.setTestStoreForTesting(false) }
         let registered = URLProtocol.registerClass(MiMoStubURLProtocol.self)
@@ -869,12 +865,7 @@ extension MiMoProviderTests {
                 }
 
                 if cookie.contains("expired-token") {
-                    let response = HTTPURLResponse(
-                        url: url,
-                        statusCode: 200,
-                        httpVersion: "HTTP/1.1",
-                        headerFields: ["Content-Type": "text/html"])!
-                    return (response, Data("<html>login</html>".utf8))
+                    return Self.makeResponse(url: url, body: failedBody)
                 }
 
                 let body = """
@@ -1059,7 +1050,7 @@ extension MiMoProviderTests {
         """
         try self.mozillaLZ4LiteralFile(json).write(to: backups.appendingPathComponent("recovery.jsonlz4"))
 
-        let records = MiMoFirefoxSessionCookieImporter.records(profileDirectory: profile)
+        let records = self.loadedFirefoxRecords(profileDirectory: profile)
         let store = self.makeFirefoxCookieStore(profileDirectory: profile)
         let sessions = MiMoCookieImporter.sessionInfos(from: [
             BrowserCookieStoreRecords(store: store, records: records),
@@ -1089,7 +1080,7 @@ extension MiMoProviderTests {
         try self.mozillaLZ4LiteralFile(partial).write(to: backups.appendingPathComponent("recovery.jsonlz4"))
         try self.mozillaLZ4LiteralFile(complete).write(to: backups.appendingPathComponent("recovery.baklz4"))
 
-        let records = MiMoFirefoxSessionCookieImporter.records(profileDirectory: profile)
+        let records = self.loadedFirefoxRecords(profileDirectory: profile)
         let store = self.makeFirefoxCookieStore(profileDirectory: profile)
         let sessions = MiMoCookieImporter.sessionInfos(from: [
             BrowserCookieStoreRecords(store: store, records: records),
@@ -1113,7 +1104,7 @@ extension MiMoProviderTests {
         """
         try self.mozillaLZ4LiteralFile(complete).write(to: backups.appendingPathComponent("recovery.baklz4"))
 
-        let records = MiMoFirefoxSessionCookieImporter.records(profileDirectory: profile)
+        let records = self.loadedFirefoxRecords(profileDirectory: profile)
 
         #expect(Set(records.map(\.value)) == Set(["svc-token", "1863175063"]))
     }
@@ -1280,7 +1271,7 @@ extension MiMoProviderTests {
             directoryContents: { path in
                 path == profilesRoot.path ? [profile.lastPathComponent] : nil
             },
-            applicationURLs: { _ in [] },
+            applicationURLs: { [] },
             profileAccessIssue: { _ in nil })
         var queriedFirefoxStores = false
         let sessions = try MiMoCookieImporter.importSessions(
@@ -1415,6 +1406,15 @@ extension MiMoProviderTests {
         let backups = profile.appendingPathComponent("sessionstore-backups", isDirectory: true)
         try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
         return (temp: temp, profile: profile, backups: backups)
+    }
+
+    private func loadedFirefoxRecords(profileDirectory: URL) -> [BrowserCookieRecord] {
+        guard case let .loaded(records) = MiMoFirefoxSessionCookieImporter.load(profileDirectory: profileDirectory)
+        else {
+            Issue.record("Expected a readable Firefox session restore file")
+            return []
+        }
+        return records
     }
 
     private func makeFirefoxCookieStore(

@@ -1074,7 +1074,7 @@ struct MistralStrategyTests {
     }
 
     @Test
-    func `strategy never falls back (single strategy provider)`() {
+    func `web keeps its error without a configured key`() {
         let strategy = MistralWebFetchStrategy()
         let context = self.makeContext()
         let shouldFallback = strategy.shouldFallback(

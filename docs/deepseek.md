@@ -36,6 +36,8 @@ endpoints.
    - Daily buckets use Gregorian dates at the current fixed UTC offset in seconds, matching the API across daylight-saving transitions. Monthly fallback keeps
      Gregorian UTC month selection and date parsing, and is labeled **This month**, not **Last 30 days**.
    - Cancellation and rejected Platform credentials stop enrichment without starting monthly fallback requests.
+   - Per-key totals prefer USD when it has nonzero activity in the requested range. Refunds and offsetting
+     adjustments count as activity. Out-of-range and nonfinite amounts do not select a currency.
    - Monthly fallback skips empty currency blocks and retains signed adjustments, including zero-net months.
      When multiple currencies report costs, USD takes priority.
    - Request headers: `Authorization: Bearer <platform userToken>`, `Accept: application/json`, `x-client-platform: web`
@@ -122,7 +124,7 @@ Full Disk Access grants broad access to files on your Mac. It is not necessarily
   uses the neutral DeepSeek glyph instead of interpreting balance availability as quota progress. The provider-switcher
   tab likewise omits the percentage meter for balance-only readings, which have no quota denominator. Numeric balance,
   add-credits warnings, and the binary `primary` window in JSON remain unchanged.
-- Token-account selection injects the selected key into the fetch environment; otherwise CodexBar reads `DEEPSEEK_API_KEY` / `DEEPSEEK_KEY`.
+- The profile picker and refresh resolve the same key, including keys pasted with matching quotes. Token-account selection injects the selected key into the fetch environment; otherwise CodexBar reads `DEEPSEEK_API_KEY` / `DEEPSEEK_KEY`.
 
 ## Key files
 

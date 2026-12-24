@@ -50,43 +50,6 @@ private final class UpdateReadyUpdater: UpdaterProviding {
     func installUpdate() {}
 }
 
-@MainActor
-private final class ManualRefreshGate {
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var isOpen = false
-
-    func wait() async {
-        if self.isOpen {
-            self.isOpen = false
-            return
-        }
-        await withCheckedContinuation { continuation in
-            self.continuation = continuation
-        }
-    }
-
-    func resume() {
-        if let continuation = self.continuation {
-            continuation.resume()
-            self.continuation = nil
-        } else {
-            self.isOpen = true
-        }
-    }
-
-    func waitUntilSignaled(timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while !self.isOpen {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        self.isOpen = false
-        return true
-    }
-}
-
 enum BlockingEnrichmentStage: Sendable {
     case credits
     case dashboard
@@ -200,17 +163,15 @@ struct StatusMenuPersistentRefreshTests {
         #expect(controller.providerSwitcherShortcutMenuID == ObjectIdentifier(menu))
         #expect(refreshItem.keyEquivalent.isEmpty)
 
-        let gate = ManualRefreshGate()
+        let gate = TestGate()
         controller._test_manualRefreshOperation = { await gate.wait() }
         #expect(try controller.handleMenuTrackingShortcutEvent(self.keyEvent("r", keyCode: 15), menu: menu))
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
-            await Task.yield()
-        }
+        await expectEventually { controller.manualRefreshTasks[.provider(.codex)] != nil }
 
         let task = try #require(controller.manualRefreshTasks[.provider(.codex)])
         #expect(!refreshItem.isEnabled)
 
-        gate.resume()
+        gate.open()
         await task.value
 
         #expect(controller.manualRefreshTasks[.provider(.codex)] == nil)
@@ -974,7 +935,7 @@ extension StatusMenuPersistentRefreshTests {
 
         let controller = self.makeController(settings: settings)
 
-        let gate = ManualRefreshGate()
+        let gate = TestGate()
         var requestCount = 0
         controller._test_manualRefreshOperation = {
             requestCount += 1
@@ -990,7 +951,7 @@ extension StatusMenuPersistentRefreshTests {
         #expect(requestCount == 1)
         #expect(controller.menuCardRefreshMonitor.isManualRefreshInFlight)
 
-        gate.resume()
+        gate.open()
         await task.value
 
         #expect(controller.manualRefreshTasks[.global] == nil)
@@ -1014,32 +975,28 @@ extension StatusMenuPersistentRefreshTests {
             controller.menuDidClose(menu)
         }
 
-        let mouseGate = ManualRefreshGate()
+        let mouseGate = TestGate()
         controller._test_manualRefreshOperation = { await mouseGate.wait() }
         let refreshItem = try #require(menu.items.first { $0.title == "Refresh" })
         #expect(controller.isPersistentRefreshItem(refreshItem))
         let refreshView = try #require(refreshItem.view as? PersistentRefreshMenuView)
         #expect(refreshView.accessibilityPerformPress())
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.claude)] == nil {
-            await Task.yield()
-        }
+        await expectEventually { controller.manualRefreshTasks[.provider(.claude)] != nil }
         let mouseTask = try #require(controller.manualRefreshTasks[.provider(.claude)])
 
         // Refreshing Claude greys the Claude row but must leave the Codex row available.
         #expect(controller.isRefreshActionInFlight(for: menu))
         #expect(!controller.isRefreshActionInFlight(for: codexMenu))
 
-        mouseGate.resume()
+        mouseGate.open()
         await mouseTask.value
 
-        let keyboardGate = ManualRefreshGate()
+        let keyboardGate = TestGate()
         controller._test_manualRefreshOperation = { await keyboardGate.wait() }
         #expect(try menu.performKeyEquivalent(with: self.keyEvent("r", keyCode: 15)))
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.claude)] == nil {
-            await Task.yield()
-        }
+        await expectEventually { controller.manualRefreshTasks[.provider(.claude)] != nil }
         let keyboardTask = try #require(controller.manualRefreshTasks[.provider(.claude)])
-        keyboardGate.resume()
+        keyboardGate.open()
         await keyboardTask.value
     }
 
@@ -1063,9 +1020,7 @@ extension StatusMenuPersistentRefreshTests {
         #expect(controller.isPersistentRefreshItem(refreshItem))
         controller.performPersistentRefreshAction(in: ObjectIdentifier(menu))
         #expect(try menu.performKeyEquivalent(with: self.keyEvent("r", keyCode: 15)))
-        for _ in 0..<20 {
-            await Task.yield()
-        }
+        await yieldForPendingTasks(20)
 
         #expect(requestCount == 0)
         #expect(controller.manualRefreshTasks.isEmpty)
@@ -1085,28 +1040,24 @@ extension StatusMenuPersistentRefreshTests {
         controller.menuWillOpen(menu)
         defer { controller.menuDidClose(menu) }
 
-        let overviewGate = ManualRefreshGate()
+        let overviewGate = TestGate()
         controller._test_manualRefreshOperation = { await overviewGate.wait() }
         let refreshItem = try #require(menu.items.first { $0.title == "Refresh" })
         #expect(controller.isPersistentRefreshItem(refreshItem))
         controller.performPersistentRefreshAction(in: ObjectIdentifier(menu))
-        for _ in 0..<20 where controller.manualRefreshTasks[.global] == nil {
-            await Task.yield()
-        }
+        await expectEventually { controller.manualRefreshTasks[.global] != nil }
         let overviewTask = try #require(controller.manualRefreshTasks[.global])
-        overviewGate.resume()
+        overviewGate.open()
         await overviewTask.value
 
         settings.mergedMenuLastSelectedWasOverview = false
         controller.selectedMenuProvider = .claude
-        let providerGate = ManualRefreshGate()
+        let providerGate = TestGate()
         controller._test_manualRefreshOperation = { await providerGate.wait() }
         #expect(try menu.performKeyEquivalent(with: self.keyEvent("r", keyCode: 15)))
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.claude)] == nil {
-            await Task.yield()
-        }
+        await expectEventually { controller.manualRefreshTasks[.provider(.claude)] != nil }
         let providerTask = try #require(controller.manualRefreshTasks[.provider(.claude)])
-        providerGate.resume()
+        providerGate.open()
         await providerTask.value
     }
 
@@ -1148,7 +1099,7 @@ extension StatusMenuPersistentRefreshTests {
         let menu = controller.makeMenu(for: .codex)
         controller.menuWillOpen(menu)
         let refreshItem = try #require(menu.items.first { $0.title == "Refresh" })
-        let gate = ManualRefreshGate()
+        let gate = TestGate()
 
         controller._test_manualRefreshOperation = {
             await gate.wait()
@@ -1159,7 +1110,7 @@ extension StatusMenuPersistentRefreshTests {
         let task = try #require(controller.manualRefreshTasks[.global])
         #expect(!refreshItem.isEnabled)
 
-        gate.resume()
+        gate.open()
         await task.value
 
         #expect(controller.manualRefreshTasks[.global] == nil)
@@ -1323,31 +1274,27 @@ extension StatusMenuPersistentRefreshTests {
         settings.codexCookieSource = .off
         enableTestProviders([.claude, .codex], settings: settings)
         let controller = self.makeController(settings: settings)
-        let claudeStarted = ManualRefreshGate()
-        let releaseClaude = ManualRefreshGate()
+        let claudeStarted = TestGate()
+        let releaseClaude = TestGate()
         let monitor = controller.menuCardRefreshMonitor
         let fallback = MenuCardLiveSubtitle(text: "Idle", style: .info)
 
         controller.store._test_providerRefreshOverride = { provider in
             guard provider == .claude else { return }
-            claudeStarted.resume()
+            claudeStarted.open()
             await releaseClaude.wait()
         }
         defer { controller.store._test_providerRefreshOverride = nil }
 
         controller.refreshNow()
-        await claudeStarted.wait()
-        for _ in 0..<20 where controller.store.refreshingProviders != [.claude] {
-            await Task.yield()
-        }
-
-        #expect(controller.store.refreshingProviders == [.claude])
+        await claudeStarted.waitForOpen()
+        await expectEventually { controller.store.refreshingProviders == [.claude] }
         #expect(!monitor.isManualRefreshInFlight(for: .codex))
         #expect(monitor.isManualRefreshInFlight(for: .claude))
         #expect(monitor.subtitle(for: .codex, fallback: fallback).style == .info)
         #expect(monitor.subtitle(for: .claude, fallback: fallback).style == .loading)
 
-        releaseClaude.resume()
+        releaseClaude.open()
         await controller.manualRefreshTasks[.global]?.value
     }
 
@@ -1360,9 +1307,9 @@ extension StatusMenuPersistentRefreshTests {
         settings.codexCookieSource = .off
         enableTestProviders([.codex], settings: settings)
         let controller = self.makeController(settings: settings)
-        let tokenRefreshStarted = ManualRefreshGate()
-        let releaseTokenRefresh = ManualRefreshGate()
-        defer { releaseTokenRefresh.resume() }
+        let tokenRefreshStarted = TestGate()
+        let releaseTokenRefresh = TestGate()
+        defer { releaseTokenRefresh.open() }
         let monitor = controller.menuCardRefreshMonitor
         let fallback = MenuCardLiveSubtitle(text: "Idle", style: .info)
         let menu = controller.makeMenu()
@@ -1374,7 +1321,7 @@ extension StatusMenuPersistentRefreshTests {
         }
         controller.store._test_tokenUsageRefreshOverride = { _, force in
             tokenRefreshWasForced = force
-            tokenRefreshStarted.resume()
+            tokenRefreshStarted.open()
             await releaseTokenRefresh.wait()
         }
         defer {
@@ -1385,7 +1332,7 @@ extension StatusMenuPersistentRefreshTests {
 
         controller.refreshNow()
         let manualTask = controller.manualRefreshTasks[.global]
-        #expect(await tokenRefreshStarted.waitUntilSignaled())
+        await tokenRefreshStarted.waitForOpen()
         let manualCompletion = RefreshCompletionProbe()
         let manualCompletionTask = Task {
             await manualTask?.value
@@ -1403,7 +1350,7 @@ extension StatusMenuPersistentRefreshTests {
         #expect(!monitor.isManualRefreshInFlight(for: .codex))
         #expect(monitor.subtitle(for: .codex, fallback: fallback).style == .info)
 
-        releaseTokenRefresh.resume()
+        releaseTokenRefresh.open()
         await manualCompletionTask.value
         await tailTask?.value
         #expect(!controller.store.hasForcedRefreshEnrichmentInFlight)
@@ -1439,10 +1386,10 @@ extension StatusMenuPersistentRefreshTests {
             account: account,
             configRevision: settings.configRevision,
             expiresAt: .distantFuture)
-        let stageStarted = ManualRefreshGate()
-        let releaseStage = ManualRefreshGate()
+        let stageStarted = TestGate()
+        let releaseStage = TestGate()
         defer {
-            releaseStage.resume()
+            releaseStage.open()
             controller.prepareForAppShutdown()
             settings._test_liveSystemCodexAccount = nil
         }
@@ -1456,7 +1403,7 @@ extension StatusMenuPersistentRefreshTests {
         controller.store._test_codexCreditsLoaderOverride = {
             creditsLoaderCalls += 1
             if stage == .credits, creditsLoaderCalls == 1 {
-                stageStarted.resume()
+                stageStarted.open()
                 await releaseStage.wait()
             }
             return CreditsSnapshot(remaining: 25, events: [], updatedAt: Date())
@@ -1464,7 +1411,7 @@ extension StatusMenuPersistentRefreshTests {
         controller.store._test_openAIDashboardLoaderOverride = { _, _, _, _ in
             dashboardLoaderCalls += 1
             if stage == .dashboard, dashboardLoaderCalls == 1 {
-                stageStarted.resume()
+                stageStarted.open()
                 await releaseStage.wait()
             }
             return OpenAIDashboardSnapshot(
@@ -1486,7 +1433,7 @@ extension StatusMenuPersistentRefreshTests {
 
         controller.refreshNow()
         let manualTask = controller.manualRefreshTasks[.global]
-        let didStartStage = await stageStarted.waitUntilSignaled()
+        let didStartStage = await pollUntil { stageStarted.isOpen }
         #expect(didStartStage)
         guard didStartStage else { return }
         let manualCompletion = RefreshCompletionProbe()
@@ -1507,7 +1454,7 @@ extension StatusMenuPersistentRefreshTests {
         #expect(!monitor.isManualRefreshInFlight(for: .codex))
         #expect(monitor.subtitle(for: .codex, fallback: fallback).style == .info)
 
-        releaseStage.resume()
+        releaseStage.open()
         await manualCompletionTask.value
         let tailCompletion = RefreshCompletionProbe()
         let tailCompletionTask = Task {
@@ -1534,10 +1481,10 @@ extension StatusMenuPersistentRefreshTests {
         settings.codexCookieSource = .off
         enableTestProviders([.codex], settings: settings)
         let controller = self.makeController(settings: settings)
-        let tokenRefreshStarted = ManualRefreshGate()
-        let releaseTokenRefresh = ManualRefreshGate()
-        let scopedWaitStarted = ManualRefreshGate()
-        defer { releaseTokenRefresh.resume() }
+        let tokenRefreshStarted = TestGate()
+        let releaseTokenRefresh = TestGate()
+        let scopedWaitStarted = TestGate()
+        defer { releaseTokenRefresh.open() }
         var providerRefreshCalls = 0
         var tokenRefreshCalls = 0
 
@@ -1550,12 +1497,12 @@ extension StatusMenuPersistentRefreshTests {
         controller.store._test_tokenUsageRefreshOverride = { _, _ in
             tokenRefreshCalls += 1
             if tokenRefreshCalls == 1 {
-                tokenRefreshStarted.resume()
+                tokenRefreshStarted.open()
                 await releaseTokenRefresh.wait()
             }
         }
         controller.store._test_forcedRefreshEnrichmentWaitObserver = {
-            scopedWaitStarted.resume()
+            scopedWaitStarted.open()
         }
         defer {
             controller.store._test_providerRefreshOverride = nil
@@ -1566,7 +1513,7 @@ extension StatusMenuPersistentRefreshTests {
 
         controller.refreshNow()
         let globalTask = controller.manualRefreshTasks[.global]
-        #expect(await tokenRefreshStarted.waitUntilSignaled())
+        await tokenRefreshStarted.waitForOpen()
         let globalCompletion = RefreshCompletionProbe()
         let globalCompletionTask = Task {
             await globalTask?.value
@@ -1581,10 +1528,10 @@ extension StatusMenuPersistentRefreshTests {
                 refreshOpenMenusWhenComplete: false,
                 interaction: .userInitiated)
         }
-        #expect(await scopedWaitStarted.waitUntilSignaled())
+        await scopedWaitStarted.waitForOpen()
         #expect(providerRefreshCalls == 1)
 
-        releaseTokenRefresh.resume()
+        releaseTokenRefresh.open()
         await globalCompletionTask.value
         await scopedTask.value
         #expect(providerRefreshCalls == 2)
@@ -1660,18 +1607,16 @@ extension StatusMenuPersistentRefreshTests {
             controller.manualRefreshTasks[.provider(.claude)] = nil
         }
 
-        let gate = ManualRefreshGate()
+        let gate = TestGate()
         controller._test_manualRefreshOperation = { await gate.wait() }
 
         // A Codex refresh must still start rather than being blocked by the in-flight Claude one.
         controller.performPersistentRefreshAction(in: ObjectIdentifier(codexMenu))
-        for _ in 0..<20 where controller.manualRefreshTasks[.provider(.codex)] == nil {
-            await Task.yield()
-        }
+        await expectEventually { controller.manualRefreshTasks[.provider(.codex)] != nil }
         let codexTask = try #require(controller.manualRefreshTasks[.provider(.codex)])
         #expect(controller.isRefreshActionInFlight(for: codexMenu))
 
-        gate.resume()
+        gate.open()
         await codexTask.value
     }
 
@@ -1705,9 +1650,7 @@ extension StatusMenuPersistentRefreshTests {
         var requestCount = 0
         controller._test_manualRefreshOperation = { requestCount += 1 }
         controller.performPersistentRefreshAction(in: ObjectIdentifier(menu))
-        for _ in 0..<20 {
-            await Task.yield()
-        }
+        await yieldForPendingTasks(20)
         #expect(requestCount == 0)
         #expect(controller.manualRefreshTasks[.global] == nil)
     }

@@ -85,7 +85,7 @@ struct BrowserCookiePromptContractTests {
                     || FileManager.default.fileExists(atPath: path)
             },
             directoryContents: { try? FileManager.default.contentsOfDirectory(atPath: $0) },
-            applicationURLs: { _ in [] },
+            applicationURLs: { [] },
             profileAccessIssue: { _ in nil })
         let keychain = FakeKeychain()
         try self.withFakeKeychain {
@@ -306,7 +306,7 @@ struct BrowserCookiePromptContractTests {
                         || (path.hasPrefix(home.path) && FileManager.default.fileExists(atPath: path))
                 },
                 directoryContents: { try? FileManager.default.contentsOfDirectory(atPath: $0) },
-                applicationURLs: { _ in [] },
+                applicationURLs: { [] },
                 profileAccessIssue: { _ in nil })
         }
 
@@ -821,8 +821,8 @@ struct BrowserCookiePromptContractTests {
     }
 }
 
-/// Cooldown resets in this suite must not erase another suite's denial state.
-private struct BrowserCookiePromptFixtures: TestTrait, SuiteTrait, TestScoping {
+/// Cooldown resets in one suite must not erase another suite's denial state.
+struct BrowserCookiePromptFixtures: TestTrait, SuiteTrait, TestScoping {
     var isRecursive: Bool {
         true
     }

@@ -36,6 +36,7 @@ struct BurnDownCapabilityTests {
                 .meshy,
                 .higgsfield,
                 .googleaiultra,
+                .lumo,
             ]
                 .contains(provider) ? [] : [provider]
             for minutes in [90, 300, 1440, 10080, 43200] {
@@ -134,8 +135,8 @@ struct BurnDownCapabilityTests {
         #expect(state.title(for: .secondary) == "Weekly")
         #expect(state.window(for: .secondary) == weekly)
         #expect(state.combinedSelections == [.primary, .secondary])
-        #expect(burnCompactWindowLabel(1440, fallback: "") == "24H")
-        #expect(burnCompactWindowLabel(10080, fallback: "") == "7D")
+        #expect(burnCompactWindowLabel(1440) == "24H")
+        #expect(burnCompactWindowLabel(10080) == "7D")
         #expect(!state.blankPrimaryChart)
 
         let missing = try #require(BurnDownState(
@@ -271,9 +272,9 @@ struct BurnDownCapabilityTests {
     @Test
     func `unusual quota durations are never rounded down in labels`() {
         #expect(burnWindowLabel(90) == "90-minute limit")
-        #expect(burnCompactWindowLabel(90, fallback: "") == "90M")
+        #expect(burnCompactWindowLabel(90) == "90M")
         #expect(burnWindowLabel(1500) == "25-hour limit")
-        #expect(burnCompactWindowLabel(1500, fallback: "") == "25H")
+        #expect(burnCompactWindowLabel(1500) == "25H")
     }
 
     private static func window(minutes: Int?, used: Double = 20) -> RateWindow {

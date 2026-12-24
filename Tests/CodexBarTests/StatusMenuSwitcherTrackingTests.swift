@@ -34,7 +34,7 @@ struct StatusMenuSwitcherTrackingTests {
             StatusItemController.setMenuRefreshEnabledForTesting(previousMenuRefresh)
         }
 
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
@@ -76,25 +76,16 @@ struct StatusMenuSwitcherTrackingTests {
         }
         defer { controller._test_openMenuRebuildObserver = nil }
 
-        #expect(controller.handleProviderSwitcherTrackingEvent(mouseDown, menu: menu))
+        #expect(switcher.handleMenuTrackingMouseDown(mouseDown))
         #expect(settings.selectedMenuProvider == .codex)
-        #expect(controller.providerSwitcherPointerInteractionMenuID == ObjectIdentifier(menu))
-        #expect(controller.pendingProviderSwitcherPointerRebuild == nil)
 
-        for _ in 0..<20 {
-            await Task.yield()
-        }
+        await yieldForPendingTasks(20)
         #expect(rebuildCount == 0)
 
-        #expect(controller.handleProviderSwitcherTrackingEvent(mouseUp, menu: menu))
+        #expect(switcher.handleMenuTrackingMouseUp(mouseUp))
         #expect(settings.selectedMenuProvider == .claude)
-        for _ in 0..<100 where rebuildCount == 0 {
-            await Task.yield()
-            try? await Task.sleep(for: .milliseconds(5))
-        }
+        await expectEventually { rebuildCount != 0 }
         #expect(rebuildCount == 1)
-        #expect(controller.providerSwitcherPointerInteractionMenuID == nil)
-        #expect(controller.pendingProviderSwitcherPointerRebuild == nil)
     }
 
     @Test
@@ -108,7 +99,7 @@ struct StatusMenuSwitcherTrackingTests {
             StatusItemController.setMenuRefreshEnabledForTesting(previousMenuRefresh)
         }
 
-        let settings = self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
@@ -150,35 +141,14 @@ struct StatusMenuSwitcherTrackingTests {
         }
         defer { controller._test_openMenuRebuildObserver = nil }
 
-        #expect(controller.handleProviderSwitcherTrackingEvent(mouseDown, menu: menu))
-        #expect(controller.handleProviderSwitcherTrackingEvent(mouseUpElsewhere, menu: menu))
+        #expect(switcher.handleMenuTrackingMouseDown(mouseDown))
+        #expect(switcher.handleMenuTrackingMouseUp(mouseUpElsewhere))
         #expect(settings.selectedMenuProvider == .codex)
         #expect(rebuildCount == 0)
-        #expect(controller.providerSwitcherPointerInteractionMenuID == nil)
-        #expect(controller.pendingProviderSwitcherPointerRebuild == nil)
     }
 
     @Test
     func `unrelated mouse up remains available to normal menu items`() throws {
-        let settings = self.makeSettings()
-        settings.statusChecksEnabled = false
-        settings.refreshFrequency = .manual
-        settings.mergeIcons = true
-
-        let fetcher = UsageFetcher()
-        let controller = StatusItemController(
-            store: UsageStore(
-                fetcher: fetcher,
-                browserDetection: BrowserDetection(cacheTTL: 0),
-                settings: settings),
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: .system)
-        defer { controller.releaseStatusItemsForTesting() }
-
-        let menu = NSMenu()
         let switcher = ProviderSwitcherView(
             providers: [.codex, .claude],
             selected: .provider(.codex),
@@ -188,22 +158,8 @@ struct StatusMenuSwitcherTrackingTests {
             iconProvider: { _ in NSImage() },
             weeklyRemainingProvider: { _ in nil },
             onSelect: { _ in })
-        let item = NSMenuItem()
-        item.view = switcher
-        menu.addItem(item)
         let unrelatedMouseUp = try #require(switcher._test_mouseUpEvent(buttonTag: 1))
 
-        #expect(!controller.handleProviderSwitcherTrackingEvent(unrelatedMouseUp, menu: menu))
-    }
-
-    private func makeSettings() -> SettingsStore {
-        let suite = "StatusMenuSwitcherTrackingTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        return SettingsStore(
-            userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suite),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
+        #expect(!switcher.handleMenuTrackingMouseUp(unrelatedMouseUp))
     }
 }

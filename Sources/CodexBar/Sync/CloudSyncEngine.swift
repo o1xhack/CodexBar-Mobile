@@ -1019,7 +1019,12 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
     private let state: CloudSyncState
     private let persistence: CloudSyncPersistence
     private nonisolated let delegateEventQueue = CloudSyncDelegateEventQueue()
-    private var persistenceEnvelope: CloudSyncPersistence.Envelope
+    // Fetched record metadata can still need saving when no provider or preference is dirty.
+    private var envelopeNeedsSave = false
+    private var persistenceEnvelope: CloudSyncPersistence.Envelope {
+        didSet { self.envelopeNeedsSave = true }
+    }
+
     private var engine: CKSyncEngine?
     private var engineLease: CloudSyncEngineLease?
     private var desiredRecords: [CKRecord.ID: CKRecord] = [:]
@@ -1811,6 +1816,7 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
     private func persistEnvelope() {
         do {
             try self.persistence.save(self.persistenceEnvelope)
+            self.envelopeNeedsSave = false
         } catch {
             self.logger.error("Failed to persist CloudKit sync state: \(error)")
         }

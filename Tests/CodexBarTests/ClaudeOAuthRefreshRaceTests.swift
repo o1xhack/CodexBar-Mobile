@@ -68,14 +68,6 @@ struct ClaudeOAuthRefreshRaceTests {
         return (Data(body.utf8), response)
     }
 
-    private func wait(until ready: () async -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while await !ready() {
-            try #require(ContinuousClock.now < deadline)
-            try await Task.sleep(for: .milliseconds(2))
-        }
-    }
-
     private actor Requests {
         var count = 0
 
@@ -91,15 +83,15 @@ struct ClaudeOAuthRefreshRaceTests {
             let requests = Requests()
             let transport = ProviderHTTPTransportStub { request in
                 if await requests.begin() == 1 {
-                    try await self.wait { self.operations.operations.count >= 2 }
+                    try await requireEventually { self.operations.operations.count >= 2 }
                     return try self.response(request)
                 }
-                try await self.wait { self.operations.operations.contains(.store) }
+                try await requireEventually { self.operations.operations.contains(.store) }
                 return try self.response(request, status: secondStatus)
             }
             try await Store.$refreshTransport.withValue(transport) {
                 let first = Task { try await self.load() }
-                try await self.wait { await transport.requests().count == 1 }
+                try await requireEventually { await transport.requests().count == 1 }
                 let second = Task { try await self.load() }
                 let results = await [first.result, second.result]
                 for result in results {
@@ -117,12 +109,12 @@ struct ClaudeOAuthRefreshRaceTests {
     func `cancelling the initiating waiter leaves the shared refresh running`() async throws {
         try await self.withCache {
             let transport = ProviderHTTPTransportStub { request in
-                try await self.wait { self.operations.operations.count == 2 }
+                try await requireEventually { self.operations.operations.count == 2 }
                 return try self.response(request)
             }
             try await Store.$refreshTransport.withValue(transport) {
                 let first = Task { try await self.load() }
-                try await self.wait { await transport.requests().count == 1 }
+                try await requireEventually { await transport.requests().count == 1 }
                 first.cancel()
                 #expect(try await self.load() == "rotated-one")
                 await #expect(throws: CancellationError.self) { try await first.value }
@@ -136,7 +128,7 @@ struct ClaudeOAuthRefreshRaceTests {
     func `a shared failure reaches both callers and allows another attempt`() async throws {
         try await self.withCache {
             let transport = ProviderHTTPTransportStub { request in
-                try await self.wait { self.operations.operations.count >= 2 }
+                try await requireEventually { self.operations.operations.count >= 2 }
                 return try self.response(request, status: self.operations.operations.count == 2 ? 500 : 200)
             }
             try await Store.$refreshTransport.withValue(transport) {
@@ -165,7 +157,7 @@ struct ClaudeOAuthRefreshRaceTests {
             let requests = Requests()
             let transport = ProviderHTTPTransportStub { request in
                 _ = await requests.begin()
-                try await self.wait { await requests.count == 2 }
+                try await requireEventually { await requests.count == 2 }
                 return try self.response(request)
             }
             try await Store.$refreshTransport.withValue(transport) {
@@ -213,7 +205,6 @@ struct ClaudeOAuthRefreshRaceTests {
         try await self.withCache {
             let memory = Store.MemoryCacheStore()
             let environment = self.environment("one")
-            let profile = Store.credentialsProfileIdentifier(environment: environment)
             let transport = ProviderHTTPTransportStub { request in
                 let fields = try FormBodyTestSupport.decode(#require(request.httpBody))
                 return try self.response(request, status: fields["refresh_token"] == "one" ? 200 : 400)
@@ -226,17 +217,13 @@ struct ClaudeOAuthRefreshRaceTests {
                             allowKeychainPrompt: false,
                             allowClaudeKeychainRepairWithoutPrompt: false)
                     }
-                    let token = try #require(memory.record?.credentials.refreshToken)
-                    #expect(token == "rotated-one")
+                    let record = try #require(memory.record)
+                    #expect(record.credentials.refreshToken == "rotated-one")
                     #expect(memory.rejectedWrite != nil)
-                    await Store.withCredentialsURLOverrideForTesting(self.root.appendingPathComponent("missing")) {
-                        await Store.withCredentialsProfileIdentifierOverrideAsyncForTesting(profile) {
-                            _ = await #expect(throws: ClaudeOAuthCredentialsError.self) {
-                                try await Store.refreshAccessToken(
-                                    refreshToken: token, existingScopes: [], existingRateLimitTier: nil)
-                            }
-                        }
-                    }
+                    let refresher = Store.Refresher(environment: environment)
+                    refresher.beginLoad()
+                    defer { refresher.endLoad() }
+                    await #expect(throws: ClaudeOAuthCredentialsError.self) { try await refresher.refresh(record) }
                     #expect(await transport.requests().count == 2)
                     #expect(memory.record == nil)
                     #expect(memory.rejectedWrite == nil)
@@ -252,66 +239,44 @@ struct ClaudeOAuthRefreshRaceTests {
         replacement: String?) async throws
     {
         try await self.withCache {
-            let profile = Store.credentialsProfileIdentifier(environment: self.environment("one"))
+            let environment = self.environment("one")
             let transport = ProviderHTTPTransportStub { request in
-                try await self.wait { self.operations.operations.contains(.load) }
+                try await requireEventually { self.operations.operations.contains(.load) }
                 if let replacement { self.seed("one", replacement: replacement) }
                 return try self.response(request, status: 400)
             }
-            try await Store.withCredentialsURLOverrideForTesting(self.root.appendingPathComponent("missing")) {
-                try await Store.withCredentialsProfileIdentifierOverrideAsyncForTesting(profile) {
-                    let memory = Store.MemoryCacheStore()
-                    memory.profileIdentifier = profile
-                    memory.record = ClaudeOAuthCredentialRecord(
-                        credentials: .init(
-                            accessToken: "access-external",
-                            refreshToken: "unrelated",
-                            expiresAt: nil,
-                            scopes: [],
-                            rateLimitTier: nil),
-                        owner: .codexbar,
-                        source: .memoryCache)
-                    try await Store.$taskMemoryCacheStoreOverride.withValue(memory) {
-                        try await Store.$refreshTransport.withValue(transport) {
-                            let raw = Task {
-                                try await Store.refreshAccessToken(
-                                    refreshToken: "one", existingScopes: [], existingRateLimitTier: nil)
-                            }
-                            try await self.wait { await transport.requests().count == 1 }
-                            if let replacement {
-                                let observed = try await self.load()
-                                #expect(observed == replacement)
-                            } else {
-                                await #expect(throws: ClaudeOAuthCredentialsError.self) { try await self.load() }
-                                #expect(ClaudeOAuthRefreshFailureGate.currentBlockStatus(
-                                    environment: self.environment("one")) != nil)
-                            }
-                            #expect(await transport.requests().count == 1)
-                            do {
-                                let result = try await raw.value
-                                #expect(replacement == "one")
-                                #expect(result.accessToken == "access-external")
-                            } catch let ClaudeOAuthCredentialsError.refreshFailed(message) {
-                                #expect(replacement != "one")
-                                #expect(message.contains("invalid_grant"))
-                            }
-                            #expect(self.operations.operations.contains(.clear) == (replacement == nil))
-                        }
-                    }
+            try await Store.$refreshTransport.withValue(transport) {
+                // The first reader saw an older access token on the same refresh chain.
+                let stale = ClaudeOAuthCredentialRecord(
+                    credentials: .init(
+                        accessToken: "older", refreshToken: "one", expiresAt: nil, scopes: [], rateLimitTier: nil),
+                    owner: .codexbar,
+                    source: .memoryCache)
+                let refresher = Store.Refresher(environment: environment)
+                refresher.beginLoad()
+                defer { refresher.endLoad() }
+                let first = Task { try await refresher.refresh(stale) }
+                try await requireEventually { await transport.requests().count == 1 }
+                if let replacement {
+                    #expect(try await self.load() == replacement)
+                    #expect(try await first.value.credentials.refreshToken == replacement)
+                } else {
+                    await #expect(throws: ClaudeOAuthCredentialsError.self) { try await self.load() }
+                    await #expect(throws: ClaudeOAuthCredentialsError.self) { try await first.value }
+                    #expect(ClaudeOAuthRefreshFailureGate.currentBlockStatus(environment: environment) != nil)
                 }
+                #expect(await transport.requests().count == 1)
+                #expect(self.operations.operations.contains(.clear) == (replacement == nil))
             }
         }
     }
 
     @Test
     func `an unavailable lock cannot queue deletion of an unverified rotation`() async throws {
-        let domain = UUID().uuidString
+        let domain = self.root.appendingPathComponent("preferences").path
         let lock = self.root.appendingPathComponent("cache.lock")
         let pending = ClaudeOAuthPendingCacheClearUserDefaultsStore(domain: domain, key: "pending", lockURL: lock)
-        defer {
-            UserDefaults(suiteName: domain)?.removePersistentDomain(forName: domain)
-            try? FileManager.default.removeItem(at: self.root)
-        }
+        defer { try? FileManager.default.removeItem(at: self.root) }
         try await self.withCache {
             let transport = ProviderHTTPTransportStub { request in
                 self.seed("one", replacement: "external")

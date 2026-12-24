@@ -42,7 +42,9 @@ Common building blocks already exist:
 Browser discovery policy belongs to the provider. Use `ChromiumLocalStorageDiscovery.defaultBrowsers` for
 catalog-derived Chromium storage discovery; the shared traversal handles localStorage, sessionStorage, and
 origin-filtered IndexedDB. Cookie imports use `ProviderBrowserCookieDefaults.defaultImportOrder`, the shared catalog
-order. Keep that metadata non-nil on macOS so web providers participate in `codexbar cookie refresh` and `--all`.
+order. Keep that metadata non-nil on macOS so web providers can participate in `codexbar cookie refresh` and `--all`.
+For app-only imports, have `cli.allowsBrowserCookieImport` consult the same policy as the web strategy. The CLI
+reports these providers as skipped under `--all` and rejects explicit requests before the browser access gate.
 `BrowserCookieAccessGate` keeps background and settings-triggered refreshes noninteractive. Chromium imports check
 for cookies matching the provider's hosts before requesting Safe Storage; a manual action shares at most one
 interactive Keychain read across all providers and browsers. Denials retain the six-hour browser and Chromium-family
@@ -88,6 +90,13 @@ support from a web source, because that source may only consume a selected profi
 Alibaba Coding Plan, Alibaba Token Plan and MiniMax treat a blocked redirect to a known HTTPS login host
 as a rejected web session. Automatic lookup can discard the stale cache and retry. Explicit cookies stay
 authoritative. Unrelated redirects and API-key calls keep their HTTP errors.
+
+An explicitly selected Automatic cookie source leaves saved cookie accounts inactive in the app and CLI.
+Omitting the source in configuration preserves the selected account. Selecting an account in Settings or
+requesting it explicitly in the CLI still uses that account. API keys, OAuth and config folders are independent.
+
+Provider errors opt into credential-expiry notifications through `ProviderAuthenticationFailure` in CodexBarCore.
+Only the terminal failure begins an episode. Repeated failures stay silent until the same account recovers.
 
 Automatic cookie traversal reads one browser at a time in the provider's existing order. Fetchers validate
 its candidate sessions before requesting another browser; missing or rejected sessions retain fallback.

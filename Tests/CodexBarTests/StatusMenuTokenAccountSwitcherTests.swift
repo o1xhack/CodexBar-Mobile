@@ -148,9 +148,7 @@ final class StatusMenuTokenAccountSwitcherTests: XCTestCase {
 
         let selectionTask = try XCTUnwrap(switcher._test_select(index: 1))
         XCTAssertEqual(settings.tokenAccountsData(for: .claude)?.clampedActiveIndex(), 1)
-        for _ in 0..<40 {
-            await Task.yield()
-        }
+        await yieldForPendingTasks(40)
         let startedBeforeDrain = await blocker.startedCallCount()
         XCTAssertGreaterThanOrEqual(startedBeforeDrain, 1)
 
@@ -603,17 +601,15 @@ final class StatusMenuTokenAccountSwitcherTests: XCTestCase {
         let selectionTask = try XCTUnwrap(switcher._test_select(index: 1))
 
         XCTAssertEqual(rebuildCount, 0)
-        for _ in 0..<20 where rebuildCount == 0 {
-            await Task.yield()
-        }
+        let firstRebuild = await pollUntil { rebuildCount > 0 }
+        XCTAssertTrue(firstRebuild)
         XCTAssertEqual(rebuildCount, 1)
 
         await blocker.waitUntilStarted(count: 1)
         await blocker.resumeAll(with: .success(self.snapshot(percent: 17)))
         await selectionTask.value
-        for _ in 0..<20 where rebuildCount < 2 {
-            await Task.yield()
-        }
+        let secondRebuild = await pollUntil { rebuildCount >= 2 }
+        XCTAssertTrue(secondRebuild)
         XCTAssertEqual(rebuildCount, 2)
     }
 
@@ -1065,47 +1061,24 @@ private enum RotatingTokenAccountTestError: Error {
 }
 
 private actor BlockingTokenAccountFetchStrategy {
-    private var waiters: [CheckedContinuation<Result<UsageSnapshot, Error>, Never>] = []
-    private var startedWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
-    private var resolvedResult: Result<UsageSnapshot, Error>?
-    private var startedCount = 0
+    private let gate = TestGate()
+    private var result: Result<UsageSnapshot, Error>?
 
     func awaitResult() async throws -> UsageSnapshot {
-        if let resolvedResult {
-            self.startedCount += 1
-            self.resumeStartedWaiters()
-            return try resolvedResult.get()
-        }
-        let result = await withCheckedContinuation { continuation in
-            self.waiters.append(continuation)
-            self.startedCount += 1
-            self.resumeStartedWaiters()
-        }
-        return try result.get()
+        await self.gate.wait()
+        let result = self.result
+        return try XCTUnwrap(result).get()
     }
 
-    func waitUntilStarted(count: Int) async {
-        if self.startedCount >= count {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            self.startedWaiters.append((count: count, continuation: continuation))
-        }
+    func waitUntilStarted(count: Int, file: StaticString = #filePath, line: UInt = #line) async {
+        let arrived = await pollUntil { self.gate.arrivals >= count }
+        XCTAssertTrue(arrived, "Expected \(count) token fetches", file: file, line: line)
     }
 
-    func startedCallCount() -> Int {
-        self.startedCount
-    }
+    func startedCallCount() -> Int { self.gate.arrivals }
 
     func resumeAll(with result: Result<UsageSnapshot, Error>) {
-        self.resolvedResult = result
-        self.waiters.forEach { $0.resume(returning: result) }
-        self.waiters.removeAll()
-    }
-
-    private func resumeStartedWaiters() {
-        let ready = self.startedWaiters.filter { self.startedCount >= $0.count }
-        self.startedWaiters.removeAll { self.startedCount >= $0.count }
-        ready.forEach { $0.continuation.resume() }
+        self.result = result
+        self.gate.open()
     }
 }

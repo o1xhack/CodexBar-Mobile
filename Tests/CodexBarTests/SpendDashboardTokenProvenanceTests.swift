@@ -24,7 +24,7 @@ struct SpendDashboardTokenProvenanceTests {
         await gate.releaseFirst()
         await refresh.value
         await gate.waitForCalls(2)
-        await Self.waitUntil {
+        await expectEventually {
             store.tokenSnapshotForCurrentProviderConfig(for: .bedrock)?.snapshot.last30DaysCostUSD == 2
         }
 
@@ -50,7 +50,7 @@ struct SpendDashboardTokenProvenanceTests {
         await gate.releaseFirst()
         await refresh.value
         await gate.waitForCalls(2)
-        await Self.waitUntil {
+        await expectEventually {
             store.tokenSnapshotForCurrentProviderConfig(for: .bedrock)?.snapshot.last30DaysCostUSD == 2
         }
 
@@ -126,11 +126,11 @@ struct SpendDashboardTokenProvenanceTests {
         store._test_providerRefreshOverride = { _ in }
         let controller = Self.dashboardController(settings: settings, store: store, now: now)
         controller.update(configuration: SpendDashboardSource.configuration(settings: settings, store: store))
-        await Self.waitUntil { !controller.isRefreshing }
+        await expectEventually { !controller.isRefreshing }
         #expect(controller.model.groups.first?.totalCost == 3)
 
         controller.refresh()
-        await Self.waitUntil { !controller.isRefreshing }
+        await expectEventually { !controller.isRefreshing }
 
         #expect(controller.model.groups.first?.totalCost == 3)
         #expect(controller.failedSourceCount == 1)
@@ -149,11 +149,11 @@ struct SpendDashboardTokenProvenanceTests {
         await store.refreshSpendDashboardTokenUsageNow(for: .bedrock, force: true)
         let controller = Self.dashboardController(settings: settings, store: store, now: now)
         controller.update(configuration: SpendDashboardSource.configuration(settings: settings, store: store))
-        await Self.waitUntil { !controller.isRefreshing }
+        await expectEventually { !controller.isRefreshing }
         #expect(controller.model.groups.first?.totalCost == 4)
 
         controller.refresh()
-        await Self.waitUntil { !controller.isRefreshing }
+        await expectEventually { !controller.isRefreshing }
 
         #expect(loadCount == 3)
         #expect(controller.model.groups.isEmpty)
@@ -178,7 +178,7 @@ struct SpendDashboardTokenProvenanceTests {
         let controller = Self.dashboardController(settings: settings, store: store, now: Self.fixtureNow)
 
         controller.update(configuration: SpendDashboardSource.configuration(settings: settings, store: store))
-        await Self.waitUntil { !controller.isRefreshing }
+        await expectEventually { !controller.isRefreshing }
 
         #expect(loadCount == 2)
         #expect(controller.model.groups.isEmpty)
@@ -395,51 +395,22 @@ struct SpendDashboardTokenProvenanceTests {
                 strategyKind: .apiToken)),
             attempts: [])
     }
-
-    private static func waitUntil(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<1000 {
-            if condition() {
-                return
-            }
-            await Task.yield()
-        }
-        Issue.record("Timed out waiting for provenance state")
-    }
 }
 
 private actor SpendDashboardProvenanceGate {
     private var callCount = 0
-    private var firstReleased = false
-    private var releaseContinuations: [CheckedContinuation<Void, Never>] = []
-    private var callWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+    private let first = TestGate()
 
     func enter() async -> Int {
         self.callCount += 1
         let call = self.callCount
-        let ready = self.callWaiters.filter { self.callCount >= $0.count }
-        self.callWaiters.removeAll { self.callCount >= $0.count }
-        ready.forEach { $0.continuation.resume() }
-        if call == 1, !self.firstReleased {
-            await withCheckedContinuation { continuation in
-                self.releaseContinuations.append(continuation)
-            }
-        }
+        if call == 1 { await self.first.wait() }
         return call
     }
 
-    func waitForCalls(_ count: Int) async {
-        if self.callCount >= count {
-            return
-        }
-        await withCheckedContinuation { continuation in
-            self.callWaiters.append((count, continuation))
-        }
+    func waitForCalls(_ count: Int, sourceLocation: SourceLocation = #_sourceLocation) async {
+        await expectEventually(sourceLocation: sourceLocation) { self.callCount >= count }
     }
 
-    func releaseFirst() {
-        self.firstReleased = true
-        let continuations = self.releaseContinuations
-        self.releaseContinuations.removeAll()
-        continuations.forEach { $0.resume() }
-    }
+    func releaseFirst() { self.first.open() }
 }

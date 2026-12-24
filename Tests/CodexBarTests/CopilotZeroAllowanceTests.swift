@@ -31,7 +31,7 @@ enum CopilotZeroAllowanceProof {
         receipt["zeroSurvivesPersistence"] = saved.copilotMeteredZeroCredits
         fixture.store.snapshots[.copilot] = saved
         fixture.store.lastKnownResetSnapshots[.copilot] = saved
-        let gate = CopilotAllowanceResponseGate()
+        let gate = TestGate()
         fixture.store._test_providerFetchOutcomeOverride = { _ in
             await gate.wait()
             return ProviderFetchOutcome(
@@ -44,11 +44,9 @@ enum CopilotZeroAllowanceProof {
                     strategyKind: .web)), attempts: [])
         }
         let refresh = Task { await fixture.store.refreshProvider(.copilot, allowDisabled: true) }
-        while !gate.started {
-            await Task.yield()
-        }
+        await gate.waitForArrival()
         fixture.store.setCopilotSeatCreditEntitlement("3000")
-        gate.resume()
+        gate.open()
         await refresh.value
         fixture.store._test_providerFetchOutcomeOverride = { _ in
             ProviderFetchOutcome(result: .failure(URLError(.notConnectedToInternet)), attempts: [])

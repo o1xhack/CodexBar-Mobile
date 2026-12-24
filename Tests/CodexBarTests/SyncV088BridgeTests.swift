@@ -122,4 +122,71 @@ struct SyncV088BridgeTests {
         #expect(known.accountRecordKey == nil)
         #expect(known.utilizationHistory?.isEmpty == false)
     }
+
+    @Test
+    func `iPhone receives monthly credit amounts and the Kiro plan instead of its sign-in method`() async throws {
+        let settings = testSettingsStore(
+            suiteName: "SyncV0883Bridge-\(UUID().uuidString)", userDefaults: InMemoryUserDefaults())
+        settings.iCloudSyncEnabled = true
+        for provider in [UsageProvider.qwencloud, .vercel, .kiro] {
+            try settings.setProviderEnabled(
+                provider: provider, metadata: #require(ProviderDefaults.metadata[provider]), enabled: true)
+        }
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings)
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        let reset = now.addingTimeInterval(86400)
+        let monthly = RateWindow(
+            usedPercent: 25, windowMinutes: 43200, resetsAt: reset, resetDescription: "1,250 / 5,000 credits used")
+        store._setSnapshotForTesting(
+            UsageSnapshot(
+                primary: RateWindow(usedPercent: 10, windowMinutes: 300, resetsAt: reset, resetDescription: nil),
+                secondary: nil,
+                extraRateWindows: [NamedRateWindow(id: "monthly", title: "Monthly", window: monthly)],
+                updatedAt: now),
+            provider: .qwencloud)
+        store._setSnapshotForTesting(
+            UsageSnapshot(
+                primary: nil,
+                secondary: nil,
+                extraRateWindows: [NamedRateWindow(
+                    id: "token-pass-monthly",
+                    title: "Token Pass monthly",
+                    window: RateWindow(
+                        usedPercent: 40, windowMinutes: nil, resetsAt: reset, resetDescription: "$2.00 / $5.00"))],
+                updatedAt: now),
+            provider: .vercel)
+        func kiro(plan: String?) -> UsageSnapshot {
+            UsageSnapshot(
+                primary: nil,
+                secondary: nil,
+                details: plan.map { [.makeSection(rows: [.makeRow(label: "Plan", value: $0)])] } ?? [],
+                updatedAt: now,
+                identity: ProviderIdentitySnapshot(
+                    providerID: .kiro, accountEmail: "a@example.com", accountOrganization: nil,
+                    loginMethod: "Google"))
+        }
+        store._setSnapshotForTesting(kiro(plan: "KIRO PRO"), provider: .kiro)
+        let pusher = MockSyncPusher()
+        let sync = SyncCoordinator(store: store, settings: settings, syncManager: pusher)
+        func provider(_ id: String) throws -> ProviderUsageSnapshot {
+            try #require(pusher.lastSnapshot?.providers.first { $0.providerID == id })
+        }
+        await sync.pushCurrentSnapshot()
+
+        let qwen = try #require(provider("qwencloud").rateWindows.first { $0.id == "monthly" })
+        #expect(qwen.balanceDescription == "1,250 / 5,000 credits used")
+        #expect(qwen.resetsAt == reset)
+        // Vercel already lists these amounts as a detail row, so the window does not repeat them.
+        let vercel = try #require(provider("vercel").rateWindows.first { $0.id == "token-pass-monthly" })
+        #expect(vercel.usedPercent == 40)
+        #expect(vercel.balanceDescription == nil)
+        #expect(try provider("kiro").loginMethod == "KIRO PRO")
+
+        store._setSnapshotForTesting(kiro(plan: nil), provider: .kiro)
+        await sync.pushCurrentSnapshot()
+        #expect(try provider("kiro").loginMethod == "Google")
+    }
 }

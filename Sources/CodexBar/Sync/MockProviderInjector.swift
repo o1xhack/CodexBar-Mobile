@@ -248,7 +248,7 @@ enum MockProviderInjector {
         "fal", "flora", "parallel", "claudeplatform", "futureagi", "munito",
         "soniox", "traecn", "abliteration", "chatbox", "opendesign",
         "siliconflow", "tripo", "googledeveloper", "trustedrouter", "morse",
-        "meshy", "higgsfield", "googleaiultra",
+        "meshy", "higgsfield", "googleaiultra", "lumo",
     ]
 
     /// Synthetic providerIDs unique to mocks. Always prefixed `_mock_`.
@@ -2094,6 +2094,12 @@ enum MockProviderInjector {
             primaryUsage: 35, primaryLabel: "Monthly allowance",
             primaryWindowMinutes: 43200, primaryResetsInSeconds: 604_800,
             primaryResetDescription: "", secondary: nil, thirtyDayCostUSD: nil, sessionCostUSD: nil),
+        .init(
+            providerID: "lumo", providerName: "Proton Lumo",
+            accountLocal: "fixture", loginMethod: "Lumo Code",
+            primaryUsage: nil, primaryLabel: "Balance",
+            primaryWindowMinutes: 0, primaryResetsInSeconds: 0,
+            primaryResetDescription: "", secondary: nil, thirtyDayCostUSD: nil, sessionCostUSD: nil),
         // Phase G — multi-account second-tab mocks. Each entry below
         // produces a SECOND ProviderUsageSnapshot for an already-
         // present providerID (same provider, different accountLocal
@@ -2379,6 +2385,10 @@ enum MockProviderInjector {
         case "meshy", "higgsfield":
             return V026MockExtras(details: [.init(title: "Credits", rows: [
                 .init(label: "Balance", value: "1,240.5"),
+            ])])
+        case "lumo":
+            return V026MockExtras(details: [.init(title: "API balance", rows: [
+                .init(label: "Balance", value: "12.5 credits"),
             ])])
         case "zoommate":
             return V026MockExtras(zoomMateCredits: SyncZoomMateCredits(

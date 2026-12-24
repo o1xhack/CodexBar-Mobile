@@ -263,7 +263,7 @@ struct PopupLocalizationTests {
 
     @Test
     func `provider organization entries preserve provider supplied text`() throws {
-        let settings = try Self.makeSettingsStore(suite: "PopupLocalizationTests-organizations")
+        let settings = Self.makeSettingsStore(suite: "PopupLocalizationTests-organizations")
         settings.kiloKnownOrganizations = [
             KiloOrganization(id: "org_cost", name: "Cost", role: "Today"),
         ]
@@ -277,10 +277,7 @@ struct PopupLocalizationTests {
             settings: settings,
             store: store,
             statusText: { _ in nil },
-            setStatusText: { _, _ in },
-            lastAppActiveRunAt: { _ in nil },
-            setLastAppActiveRunAt: { _, _ in },
-            requestConfirmation: { _ in })
+            setStatusText: { _, _ in })
         let descriptor = try #require(KiloProviderImplementation().settingsOrganizations(context: context))
         let orgEntry = try #require(descriptor.entries().first { $0.id == "org_cost" })
 
@@ -290,14 +287,8 @@ struct PopupLocalizationTests {
         #expect(orgEntry.localizesSubtitle == false)
     }
 
-    private static func makeSettingsStore(suite: String) throws -> SettingsStore {
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-        let settings = SettingsStore(
-            userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suite),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
+    private static func makeSettingsStore(suite: String) -> SettingsStore {
+        let settings = testSettingsStore(suiteName: suite)
         settings.statusChecksEnabled = false
         return settings
     }

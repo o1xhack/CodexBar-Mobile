@@ -3,6 +3,7 @@ import SQLite3
 import Testing
 @testable import CodexBarCore
 
+@Suite(OpenCodeHistoryFixtureBudget())
 struct OpenCodeLocalHistoryPublicationTests {
     @Test
     // swiftlint:disable:next function_body_length

@@ -50,7 +50,7 @@ final class MemoryPressureMonitor {
     init(
         trimAppCaches: @escaping CacheTrimHandler = { MemoryPressureCacheTrimSummary() },
         releaseMemory: @escaping @Sendable () async -> Void = {
-            await MemoryPressureRelief.release()
+            await CostUsageStoreAccess.releaseIdleScans()
         })
     {
         self.trimAppCaches = trimAppCaches
@@ -126,6 +126,7 @@ final class MemoryPressureMonitor {
         #if DEBUG
         let cachedWebViewsBefore = OpenAIDashboardFetcher.cachedWebViewCountForTesting()
         #endif
+        CostUsageFetcher.discardPausedCodexArchive()
         OpenAIDashboardFetcher.evictIdleCachedWebViews()
         #if DEBUG
         let cachedWebViewsAfter = OpenAIDashboardFetcher.cachedWebViewCountForTesting()

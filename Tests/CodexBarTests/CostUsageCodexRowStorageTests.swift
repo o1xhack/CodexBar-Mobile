@@ -5,7 +5,7 @@ import Testing
 @Suite(.serialized)
 struct CostUsageCodexRowStorageTests {
     enum ReadMode: CaseIterable {
-        case report, scan, cache, snapshot
+        case scan, cache, snapshot
     }
 
     @Test(arguments: ReadMode.allCases)
@@ -43,10 +43,6 @@ struct CostUsageCodexRowStorageTests {
         #expect(!fixture.save(cache).catchUpRequired)
         let loaded: CostUsageCache
         switch mode {
-        case .report:
-            let view = fixture.store.syncLoadCodexReadView(calendar: fixture.calendar, purpose: .report)
-            loaded = try #require(Mirror(reflecting: view).children.first { $0.label == "cache" }?.value
-                as? CostUsageCache)
         case .scan:
             let scan = fixture.store.syncLoadCodexScan(calendar: fixture.calendar)
             loaded = scan.cache
@@ -67,6 +63,12 @@ struct CostUsageCodexRowStorageTests {
         #expect(Set(strings.map { Data($0.utf8) }) == Set(turns.compactMap(\.self).map { Data($0.utf8) }))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        #expect(try encoder.encode(actual) == encoder.encode(rows))
+        let expected = rows.map { original in
+            var row = original
+            row.responseID = row.responseID.map(CostUsageIdentity.compact)
+            row.requestMirrorKeys = row.requestMirrorKeys?.map(CostUsageIdentity.compact)
+            return row
+        }
+        #expect(try encoder.encode(actual) == encoder.encode(expected))
     }
 }

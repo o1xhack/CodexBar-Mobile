@@ -17,12 +17,17 @@ struct CostUsageClaudeFragmentTests {
             .standardizedFileURL.resolvingSymlinksInPath()
         let (header, files) = try cache.split()
         #expect(try memo.save(header: header, values: files, at: target) != nil)
-        let loaded = try memo.load(at: target) { data in
-            try JSONDecoder().decode(CostUsageClaudeCache.self, from: data).split()
+        // The saving instance answers from memory; a fresh one has to read the stored shards.
+        let results = try [memo, CostUsageClaudeFragments()].map { fragments in
+            let loaded = try fragments.load(at: target) { data in
+                try JSONDecoder().decode(CostUsageClaudeCache.self, from: data).split()
+            }
+            var result: CostUsageClaudeCache = loaded.0
+            result.join(loaded.1)
+            return try self.encoder.encode(result)
         }
-        var result: CostUsageClaudeCache = loaded.0
-        result.join(loaded.1)
-        return try self.encoder.encode(result)
+        #expect(results[0] == results[1])
+        return results[1]
     }
 
     private let encoder: JSONEncoder = {
@@ -33,7 +38,7 @@ struct CostUsageClaudeFragmentTests {
 
     private static let strings = [
         "", "caf\u{e9}", "cafe\u{301}", "e\u{301}z", "z", "\u{e000}", "😀", "a10", "a2", "A", "a",
-        "quote\"slash/\\\n\t\u{0}", "files", "{\"files\":{}}", "👩🏽‍💻",
+        "quot\"slash/\\\n\t\u{0}", "files", "{\"files\":{}}", "👩🏽‍💻",
     ]
 
     private func file(_ number: Int) -> CostUsageFileUsage {
@@ -167,6 +172,47 @@ struct CostUsageClaudeFragmentTests {
     }
 
     @Test
+    func `packed rows are smaller and every damaged shard is rejected`() throws {
+        var cache = CostUsageClaudeCache()
+        for (index, key) in Self.strings.enumerated() {
+            cache.usage.files[key] = self.file(index)
+        }
+        let (_, files) = try cache.split()
+        let shard = try CostUsageClaudeCache.File.encodeShard(files, encoder: self.encoder)
+        #expect(try CostUsageClaudeCache.File.decodeShard(shard, decoder: JSONDecoder()) == files)
+        for count in 0..<shard.count {
+            #expect(throws: (any Error).self) {
+                try CostUsageClaudeCache.File.decodeShard(shard.prefix(count), decoder: JSONDecoder())
+            }
+        }
+        #expect(throws: (any Error).self) {
+            try CostUsageClaudeCache.File.decodeShard(shard + [0], decoder: JSONDecoder())
+        }
+        let response = CostUsageScanner.ClaudeUsageRow(
+            dayKey: "2026-01-01",
+            model: "claude-sonnet-4-5",
+            sessionId: UUID().uuidString,
+            messageId: "msg_01AbCdEfGhIjKlMnOpQrStUv",
+            requestId: "req_011AbCdEfGhIjKlMnOpQrStUv",
+            timestampUnixMs: 1_780_000_000_000,
+            isSidechain: false,
+            pathRole: .parent,
+            input: 12,
+            cacheRead: 84211,
+            cacheCreate: 1204,
+            cacheCreate1h: 0,
+            output: 512,
+            costNanos: 34_120_000,
+            costPriced: true)
+        let usage = CostUsageFileUsage(
+            mtimeUnixMs: 1, size: 1, days: [:], claudeRows: Array(repeating: response, count: 1000))
+        let file = try CostUsageClaudeCache.File(
+            usage: usage, sourceID: "1", sourceKey: "a", encoder: self.encoder)
+        let packed = try CostUsageClaudeCache.File.encodeShard(["a": file], encoder: self.encoder)
+        #expect(try packed.count * 5 < self.encoder.encode(["a": file]).count * 2)
+    }
+
+    @Test
     func `encoder supplies adversarial key order and escaping`() throws {
         let memo = CostUsageClaudeFragments()
         var cache = CostUsageClaudeCache()
@@ -190,7 +236,8 @@ extension CostUsageClaudeFragmentTests {
         let storage = HeaderStorage()
         let trackHeader: @Sendable (Data) -> Data = { storage.track($0) }
         let header = String(repeating: "fixture-🦞", count: 4096)
-        let values = ["/synthetic/project/session": 1]
+        let values = ["/synthetic/project/session": CostUsageClaudeFileStamp(
+            fileID: "1", size: 1, modifiedSeconds: 1, modifiedNanoseconds: 0)]
         let headerBytes = try self.encoder.encode(header)
         let stamp = try autoreleasepool {
             try CostUsageClaudeFragments.$encodedHeaderStorageForTesting.withValue(trackHeader) {
@@ -203,9 +250,10 @@ extension CostUsageClaudeFragmentTests {
         let before = try Data(contentsOf: url)
 
         let work = CostUsageScanner.ClaudeScanWorkRecorder()
-        let cached: (String, [String: Int]) = try CostUsageScanner.withClaudeScanWorkRecorderForTesting(work) {
-            try fragments.load(at: url) { _ in throw CocoaError(.fileReadCorruptFile) }
-        }
+        let cached: (String, [String: CostUsageClaudeFileStamp]) = try CostUsageScanner
+            .withClaudeScanWorkRecorderForTesting(work) {
+                try fragments.load(at: url) { _ in throw CocoaError(.fileReadCorruptFile) }
+            }
         #expect(cached.0.utf8.elementsEqual(header.utf8))
         #expect(cached.1 == values)
         #expect(work.persistenceSnapshot().reads == 0)
@@ -224,6 +272,102 @@ extension CostUsageClaudeFragmentTests {
         #expect(work.snapshot().fragmentEncodes == 0)
         #expect(CostUsageClaudeFileStamp.read(at: url) == stamp)
         #expect(try Data(contentsOf: url) == before)
+    }
+
+    /// A file list as saved up to 0.88.2, with a shard per folder.
+    private struct FolderStamp: CostUsageClaudeShardValue {
+        let fileID: String
+        let size: Int64
+        let modifiedSeconds: Int64
+        let modifiedNanoseconds: Int64
+    }
+
+    @Test
+    func `file lists of many folders take few files`() throws {
+        try FileManager.default.createDirectory(at: self.directory.url, withIntermediateDirectories: true)
+        let url = self.directory.url.appendingPathComponent("list.json").standardizedFileURL.resolvingSymlinksInPath()
+        func stamp(_ size: Int) -> CostUsageClaudeFileStamp {
+            CostUsageClaudeFileStamp(fileID: "1", size: Int64(size), modifiedSeconds: 1, modifiedNanoseconds: 0)
+        }
+        func shards() throws -> Set<String> {
+            try Set(FileManager.default.contentsOfDirectory(atPath: url.path + ".fragments")).subtracting(["lock"])
+        }
+        func stored() throws -> [String: CostUsageClaudeFileStamp] {
+            let loaded: (String, [String: CostUsageClaudeFileStamp]) = try CostUsageClaudeFragments()
+                .load(at: url) { _ in throw CocoaError(.fileReadCorruptFile) }
+            return loaded.1
+        }
+        var list = Dictionary(uniqueKeysWithValues: (0..<200).map { ("/p/\($0)/a.jsonl", stamp($0)) })
+        let old = list.mapValues { _ in
+            FolderStamp(fileID: "1", size: 7, modifiedSeconds: 1, modifiedNanoseconds: 0)
+        }
+        _ = try CostUsageClaudeFragments().save(header: "", values: old, at: url)
+        #expect(try shards().count == 200)
+        #expect(try stored() == list.mapValues { _ in stamp(7) })
+
+        let fragments = CostUsageClaudeFragments()
+        let _: (String, [String: CostUsageClaudeFileStamp]) = try fragments
+            .load(at: url) { _ in throw CocoaError(.fileReadCorruptFile) }
+        _ = try fragments.save(header: "", values: list, at: url)
+        #expect(try shards().count == 1)
+        #expect(try stored() == list)
+
+        for number in 200..<3000 {
+            list["/p/\(number)/a.jsonl"] = stamp(number)
+        }
+        _ = try fragments.save(header: "", values: list, at: url)
+        let before = try shards()
+        #expect(before.count == 16)
+        #expect(try stored() == list)
+
+        list["/p/5/a.jsonl"] = stamp(-1)
+        _ = try fragments.save(header: "", values: list, at: url)
+        #expect(try shards().subtracting(before).count == 1)
+        #expect(try stored() == list)
+    }
+
+    @Test
+    func `a stored report reads just the newest file list`() throws {
+        try FileManager.default.createDirectory(at: self.directory.url, withIntermediateDirectories: true)
+        let path = self.directory.url.appendingPathComponent("claude.json").standardizedFileURL
+            .resolvingSymlinksInPath().path
+        let key = CostUsageClaudeReportMemoKey(
+            provider: .claude,
+            providerFilter: "",
+            sinceKey: "",
+            untilKey: "",
+            scanSinceKey: "",
+            scanUntilKey: "",
+            timeZoneIdentifier: "",
+            roots: [],
+            pricingArtifactStamp: nil)
+        func store(_ size: Int64, _ memo: CostUsageClaudeReportMemo) {
+            memo.store(
+                provider: .claude,
+                canonicalCachePath: path,
+                sourceInventory: ["/p/a.jsonl": CostUsageClaudeFileStamp(
+                    fileID: "1", size: size, modifiedSeconds: 1, modifiedNanoseconds: 0)],
+                reportKey: key,
+                report: CostUsageDailyReport(data: [], summary: nil))
+        }
+        func load() throws -> (size: Int64?, reads: Int) {
+            let work = CostUsageScanner.ClaudeScanWorkRecorder()
+            let entry = CostUsageClaudeFragments.$shared.withValue(CostUsageClaudeFragments()) {
+                CostUsageScanner.withClaudeScanWorkRecorderForTesting(work) {
+                    CostUsageClaudeReportMemo().entry(provider: .claude, canonicalCachePath: path)
+                }
+            }
+            return try (#require(entry).sourceInventory["/p/a.jsonl"]?.size, work.persistenceSnapshot().reads)
+        }
+        let memo = CostUsageClaudeReportMemo()
+        store(1, memo)
+        #expect(try load() == (1, 2))
+        store(2, memo)
+        #expect(try load() == (2, 3))
+        // A record of another report does not count.
+        try FileManager.default.removeItem(atPath: path.replacing(".json", with: ".report-memo.json"))
+        store(3, CostUsageClaudeReportMemo())
+        #expect(try load().size == 3)
     }
 
     private final class HeaderStorage: @unchecked Sendable {

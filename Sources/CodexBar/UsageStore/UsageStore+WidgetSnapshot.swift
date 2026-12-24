@@ -404,14 +404,19 @@ extension UsageStore {
             return nil
         }
 
+        // A launch reads the histories last. Until then the widget keeps the cost it already shows.
+        let costBeforeLaunch = self.launchHistories != .read
+            && self.tokenSnapshotPublications[provider.instanceID] == nil
+            && self.settings.isCostUsageEffectivelyEnabled(for: provider) ? previousEntry : nil
         let dailyUsage = tokenSnapshot?.daily.map { entry in
             WidgetSnapshot.DailyUsagePoint(
                 dayKey: entry.date,
                 totalTokens: entry.totalTokens,
                 costUSD: entry.costUSD)
-        } ?? []
+        } ?? costBeforeLaunch?.dailyUsage ?? []
 
         let tokenUsage = Self.widgetTokenUsageSummary(from: tokenSnapshot, provider: provider)
+            ?? costBeforeLaunch?.tokenUsage
         let usageRows: [WidgetSnapshot.WidgetUsageRowSnapshot]
         let extras: CodexConsumerProjection?
         if provider == .codex, let snapshot {
@@ -450,13 +455,14 @@ extension UsageStore {
 
         // Provider-specific by design: Pi's local strategy has no quota measurement; age belongs to its history.
         let historyUpdatedAt = provider == .pi ? tokenSnapshot?.updatedAt : nil
+        let quotas = snapshot.map(ProviderDescriptorRegistry.descriptor(for: provider).presentation.quotaSnapshot)
         return WidgetSnapshot.ProviderEntry(
             provider: provider,
             updatedAt: historyUpdatedAt ?? snapshot?.updatedAt ?? preservedClaudeUsage?.updatedAt
                 ?? tokenSnapshot?.updatedAt ?? now,
-            primary: snapshot?.primary ?? preservedClaudeUsage?.primary,
-            secondary: snapshot?.secondary ?? preservedClaudeUsage?.secondary,
-            tertiary: snapshot?.tertiary ?? preservedClaudeUsage?.tertiary,
+            primary: quotas?.primary ?? preservedClaudeUsage?.primary,
+            secondary: quotas?.secondary ?? preservedClaudeUsage?.secondary,
+            tertiary: quotas?.tertiary ?? preservedClaudeUsage?.tertiary,
             usageRows: usageRows,
             creditsRemaining: extras?.credits?.remaining,
             codeReviewRemainingPercent: extras?.remainingPercent(for: .codeReview),

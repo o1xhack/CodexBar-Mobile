@@ -5,8 +5,6 @@ import Testing
 
 struct UsagePaceTextTests {
     private static let localizedKeys: [String] = [
-        "Pace: %@",
-        "Pace: %@ · %@",
         "On pace",
         "%d%% in deficit",
         "%d%% in reserve",
@@ -22,7 +20,6 @@ struct UsagePaceTextTests {
         "session quotas",
         "session_quota_estimate_value_format",
         "≈%d full 5h windows of weekly left · %d windows until reset",
-        "Weekly can run out ≈%d windows early",
         "Estimated: %@",
         "%@ · %@",
     ]
@@ -70,17 +67,6 @@ struct UsagePaceTextTests {
 
         #expect(detail.leftLabel == "33% in reserve")
         #expect(detail.rightLabel == "Lasts until reset · 1.5× headroom")
-    }
-
-    @Test
-    func `weekly pace summary formats single line text`() throws {
-        let now = Date(timeIntervalSince1970: 0)
-        let window = paceWindow(50, minutes: 10080, resetsAt: now.addingTimeInterval(4 * 24 * 3600))
-        let pace = try #require(UsagePace.weekly(window: window, now: now))
-
-        let summary = UsagePaceText.weeklySummary(provider: .codex, pace: pace, now: now)
-
-        #expect(summary == "Pace: 7% in deficit · Runs out in 3d")
     }
 
     @Test
@@ -255,16 +241,6 @@ struct UsagePaceTextTests {
         #expect(UsagePaceText.sessionPace(provider: .codex, window: window(minutes: 540), now: now) != nil)
         #expect(UsagePaceText.sessionPace(provider: .codex, window: window(minutes: nil), now: now) != nil)
         #expect(UsagePaceText.sessionPace(provider: .codex, window: window(minutes: 300), now: now) != nil)
-    }
-
-    @Test
-    func `session pace summary formats single line text`() {
-        let now = Date(timeIntervalSince1970: 0)
-        let window = paceWindow(80, minutes: 300, resetsAt: now.addingTimeInterval(2 * 3600))
-
-        let summary = UsagePaceText.sessionSummary(provider: .claude, window: window, now: now)
-
-        #expect(summary == "Pace: 20% in deficit · Projected empty in 45m")
     }
 
     @Test(arguments: [UsageProvider.ollama, .antigravity])

@@ -279,11 +279,8 @@ struct UsageUpdatedHookTests {
         let olderGeneration = try #require(
             store.providerRefreshCoordinator.coalescingState(for: UsageProvider.deepseek.instanceID)?.generation)
         let newerTask = Task { await store.refreshProvider(.deepseek, allowDisabled: true) }
-        for _ in 0..<100 where store.providerRefreshCoordinator.isCurrent(
-            olderGeneration,
-            for: UsageProvider.deepseek.instanceID)
-        {
-            await Task.yield()
+        await expectEventually {
+            !store.providerRefreshCoordinator.isCurrent(olderGeneration, for: UsageProvider.deepseek.instanceID)
         }
         #expect(!store.providerRefreshCoordinator.isCurrent(
             olderGeneration,
@@ -397,62 +394,42 @@ struct UsageUpdatedHookTests {
     }
 
     private static func waitForPayload(at output: URL) async throws -> [String: Any] {
-        for _ in 0..<100 where (try? Data(contentsOf: output).isEmpty) != false {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        guard let data = try? Data(contentsOf: output), !data.isEmpty else {
-            throw CaptureError.hookDidNotRun
-        }
+        try await requireEventually { (try? Data(contentsOf: output).isEmpty) == false }
+        let data = try Data(contentsOf: output)
         return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
     private static func waitForContents(at output: URL, count: Int) async throws -> String {
-        for _ in 0..<100 where (try? Data(contentsOf: output).count) != count {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await requireEventually { (try? Data(contentsOf: output).count) == count }
         return try String(contentsOf: output, encoding: .utf8)
     }
 
     private enum CaptureError: Error {
-        case hookDidNotRun
         case providerFailed
     }
 }
 
 private actor OrderedUsageUpdatedOutcomes {
-    private var started = 0
-    private var startWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
-    private var continuations: [Int: CheckedContinuation<ProviderFetchOutcome, Never>] = [:]
+    private(set) var startCount = 0
+    private var pending: [Int: CheckedContinuation<ProviderFetchOutcome, Never>] = [:]
+    private var results: [Int: ProviderFetchOutcome] = [:]
 
     func next() async -> ProviderFetchOutcome {
-        self.started += 1
-        let call = self.started
-        self.resumeReadyStartWaiters()
-        return await withCheckedContinuation { continuation in
-            self.continuations[call] = continuation
-        }
+        self.startCount += 1
+        let call = self.startCount
+        if let result = self.results.removeValue(forKey: call) { return result }
+        return await withCheckedContinuation { self.pending[call] = $0 }
     }
 
-    func waitUntilStarted(count: Int) async {
-        if self.started >= count { return }
-        await withCheckedContinuation { continuation in
-            self.startWaiters.append((count: count, continuation: continuation))
-        }
+    func waitUntilStarted(count: Int, sourceLocation: SourceLocation = #_sourceLocation) async {
+        await expectEventually(sourceLocation: sourceLocation) { self.startCount >= count }
     }
 
     func resume(call: Int, outcome: ProviderFetchOutcome) {
-        self.continuations.removeValue(forKey: call)?.resume(returning: outcome)
-    }
-
-    private func resumeReadyStartWaiters() {
-        var remaining: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
-        for waiter in self.startWaiters {
-            if self.started >= waiter.count {
-                waiter.continuation.resume()
-            } else {
-                remaining.append(waiter)
-            }
+        if let waiter = self.pending.removeValue(forKey: call) {
+            waiter.resume(returning: outcome)
+        } else {
+            self.results[call] = outcome
         }
-        self.startWaiters = remaining
     }
 }

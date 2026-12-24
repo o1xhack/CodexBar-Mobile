@@ -31,6 +31,36 @@ struct AlibabaTokenPlanMenuCardModelTests {
     }
 
     @Test
+    func `Personal rolling windows show their credits`() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let snapshot = AlibabaTokenPlanUsageSnapshot(
+            planName: "Pro",
+            usedQuota: nil,
+            totalQuota: nil,
+            remainingQuota: nil,
+            resetsAt: nil,
+            fiveHourUsedPercent: 0,
+            fiveHourTotalQuota: 100,
+            weeklyUsedPercent: 10,
+            weeklyTotalQuota: 200,
+            updatedAt: now)
+            .toUsageSnapshot()
+        let metadata = try #require(ProviderDefaults.metadata[.alibabatokenplan])
+
+        let model = ProviderMenuCardTestFixture.make(
+            provider: .alibabatokenplan,
+            metadata: metadata,
+            snapshot: snapshot,
+            usageBarsShowUsed: true,
+            hidePersonalInfo: false,
+            now: now)
+
+        #expect(model.metrics.compactMap(\.detailText) == ["0 / 100 credits used", "20 / 200 credits used"])
+        #expect(model.metrics.compactMap(\.resetText).isEmpty)
+        #expect(model.metrics.map(\.title) == ["5-hour", "Weekly"])
+    }
+
+    @Test
     func `rate limits use five hour and weekly labels`() throws {
         let now = Date(timeIntervalSince1970: 10_368_000)
         let snapshot = AlibabaTokenPlanUsageSnapshot(

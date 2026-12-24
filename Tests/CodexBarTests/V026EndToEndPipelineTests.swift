@@ -52,7 +52,6 @@ struct V026EndToEndPipelineTests {
             monthlyBudget: 50.0,
             inputTokens: 4_200_000,
             outputTokens: 1_100_000,
-            region: "us-east-1",
             updatedAt: Self.now)
         let upstreamSnapshot = bedrock.toUsageSnapshot()
 
@@ -103,7 +102,6 @@ struct V026EndToEndPipelineTests {
         let bedrock = BedrockUsageSnapshot(
             monthlySpend: 3.50, monthlyBudget: nil,
             inputTokens: nil, outputTokens: nil,
-            region: "ap-northeast-1",
             updatedAt: Self.now)
         let upstreamSnapshot = bedrock.toUsageSnapshot()
         let mapped = SyncCoordinator.mapBedrockCost(

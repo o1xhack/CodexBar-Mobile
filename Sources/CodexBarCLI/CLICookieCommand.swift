@@ -100,6 +100,9 @@ extension CodexBarCLI {
         guard let descriptor = supported.first(where: { $0.id == provider }) else {
             throw CookieRefreshCommandError.unsupportedProvider(rawProvider)
         }
+        guard descriptor.cli.allowsBrowserCookieImport() else {
+            throw CookieRefreshCommandError.appOnly(descriptor.cli.name)
+        }
         return [descriptor]
     }
 
@@ -114,6 +117,13 @@ extension CodexBarCLI {
             var results: [CookieRefreshResult] = []
             results.reserveCapacity(targets.count)
             for descriptor in targets {
+                guard descriptor.cli.allowsBrowserCookieImport() else {
+                    results.append(CookieRefreshResult(
+                        provider: descriptor.cli.name,
+                        status: .skipped,
+                        message: CookieRefreshCommandError.appOnlyHint))
+                    continue
+                }
                 if let result = preflight(descriptor) {
                     results.append(result)
                     continue
@@ -147,9 +157,12 @@ extension CodexBarCLI {
         config: CodexBarConfig?) -> BrowserCookieImportOrder
     {
         let browsers = descriptor.metadata.browserCookieOrder ?? []
-        guard let selectedBrowsers = descriptor.settingsSection.selectedProfileBrowsers else { return browsers }
-        guard let profile = ProviderBrowserProfile.selected(
-            in: config?.providerConfig(for: descriptor.id.instanceID), browsers: selectedBrowsers)
+        let entry = config?.providerConfig(for: descriptor.id.instanceID)
+        guard let selectedBrowsers = descriptor.settingsSection.selectedProfileBrowsers else {
+            return browsers.restrictedToBrowser(descriptor.automaticCookieBrowser(
+                id: entry?.browserID, source: entry?.cookieSource ?? .auto))
+        }
+        guard let profile = ProviderBrowserProfile.selected(in: entry, browsers: selectedBrowsers)
         else { return [] }
         return browsers.filter { $0.rawValue == profile.browserID }
     }
@@ -164,7 +177,12 @@ extension CodexBarCLI {
             .filter { BrowserCookieAccessGate.requiresKeychainPromptAcknowledgement(for: [$0]) }
         let classifiedError = ((error as? ProviderBrowserSessionFailure)?.underlyingError ?? error)
             as? ProviderFetchClassifiedError
-        let message: String = if let browser = promptCapableBrowsers.first, KeychainAccessGate.isDisabled {
+        // Provider-specific by design: SiliconFlow validates the origin before import. Only its fixed hint is safe.
+        let message: String = if provider == .siliconflow, classifiedError?.kind == .apiFailure,
+                                 classifiedError?.message == SiliconFlowSettingsReader.invalidOriginMessage
+        {
+            SiliconFlowSettingsReader.invalidOriginMessage
+        } else if let browser = promptCapableBrowsers.first, KeychainAccessGate.isDisabled {
             "\(browser.displayName) cookie decryption is disabled in CodexBar; " +
                 "enable Keychain access and refresh."
         } else if let browser = promptCapableBrowsers
@@ -186,7 +204,10 @@ extension CodexBarCLI {
                 promptCapableBrowsers.isEmpty ? Self.browserSessionFailureHint : Self.browserCookieAccessFailureHint
             }
         }
-        return CookieRefreshResult(provider: descriptor.cli.name, status: .failed, message: message)
+        let entry = config?.providerConfig(for: provider.instanceID)
+        let browser = descriptor.automaticCookieBrowser(id: entry?.browserID, source: entry?.cookieSource ?? .auto)
+        let prefix = browser.map { "Browser: \($0.displayName). " } ?? ""
+        return CookieRefreshResult(provider: descriptor.cli.name, status: .failed, message: prefix + message)
     }
 
     static func cookieRefreshText(_ results: [CookieRefreshResult]) -> String {
@@ -320,6 +341,10 @@ private enum CookieRefreshCommandError: LocalizedError {
     case noSupportedProviders
     case unknownProvider(String)
     case unsupportedProvider(String)
+    case appOnly(String)
+
+    static let appOnlyHint =
+        "Browser import requires the CodexBar app. For CLI usage, set a manual cookie."
 
     var errorDescription: String? {
         switch self {
@@ -327,6 +352,8 @@ private enum CookieRefreshCommandError: LocalizedError {
             "No providers support browser cookie refresh on this platform."
         case let .unknownProvider(provider):
             "Unknown provider: \(provider)"
+        case let .appOnly(provider):
+            "\(provider) does not support CLI cookie refresh. \(Self.appOnlyHint)"
         case let .unsupportedProvider(provider):
             "\(provider) does not support browser cookie refresh."
         }
