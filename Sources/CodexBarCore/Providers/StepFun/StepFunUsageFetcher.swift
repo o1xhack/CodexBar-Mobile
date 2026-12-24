@@ -12,10 +12,16 @@ public struct StepFunFlexibleNumber: Decodable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
-        self.value = (try? container.decode(Int.self)).map(Double.init)
-            ?? (try? container.decode(Double.self))
-            ?? (try? container.decode(String.self)).flatMap(Double.init)
-            ?? 0
+        // Swift 6.2 cannot type-check these fallbacks as one `??` chain.
+        if let integer = try? container.decode(Int.self) {
+            self.value = Double(integer)
+        } else if let number = try? container.decode(Double.self) {
+            self.value = number
+        } else if let text = try? container.decode(String.self), let number = Double(text) {
+            self.value = number
+        } else {
+            self.value = 0
+        }
     }
 
     public init(_ value: Double) {
