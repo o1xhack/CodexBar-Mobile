@@ -46,15 +46,15 @@
 
 ## 4. 版本号（决策树见 `docs/versioning.md`）
 - [ ] `version.env`（MARKETING / BUILD / MOBILE / UPSTREAM）
-- [ ] `CodexBarMobile/project.yml`（×3 target 的 MARKETING + CURRENT_PROJECT_VERSION）+ `xcodegen generate`
+- [ ] `CodexBarMobile/project.yml`（所有带版本号的 target，目前 5 个，MARKETING + CURRENT_PROJECT_VERSION 一起改）+ `xcodegen generate`
 - [ ] iOS `CHANGELOG.md`（技术）+ 根 `CHANGELOG.md` fork 叙述段（= Sparkle 用户文案，用 `bash Scripts/changelog-to-html.sh <MARKETING>` 验证提取的是 fork 段不是上游技术段）
 
 ## 5. CloudKit
 - [ ] 跑 `docs/cloudkit-deploy-audit.md` 审计 → 判断是否要 Dashboard deploy 到 Production。新 provider = runtime zone 复用 `QuotaTransition` record type → 通常**不**需要；新 record type / field / index → **需要**
 
 ## 6. CR（每一大轮）
-- [ ] 首次 push/PR 前及每次修复后 push 前，按 Git skill 完成本地自查、独立 Codex review 和适用复测；保存覆盖完整当前候选的报告。本地 review 不替代下面的 PR review
-- [ ] merge 轮 / bridge 轮 / iOS 轮先自查 diff，再执行下述 Codex Code Review，循环到 clean，findings 全修（含 stale 注释 / @Test 标题）；不要求 Claude / Opus 或其登录凭证
+- [ ] 首次 push/PR 前及每次修复后 push 前，按 Git skill 完成本地自查、独立的本地 review（模型由用户指定，默认 Opus 5.6）和适用复测；保存覆盖完整当前候选的报告。本地 review 不替代开 PR 后的 GitHub Codex review
+- [ ] merge 轮 / bridge 轮 / iOS 轮先自查 diff，再做独立的本地 review（模型由用户指定，默认 Opus 5.6）；开 PR 后执行下述 GitHub Codex Code Review。两者都循环到 clean，findings 全修（含 stale 注释 / @Test 标题）
 - [ ] 每个 GitHub PR（含 docs/review-fix/release-closeout PR）必须在**当前 `headRefOid`** 上完成 Codex Code Review；Fast Checks 绿不代表 review 完成
 - [ ] 每个 finding：修复并复测 → 在线程回复 commit/证据 → 明确 Resolve conversation → push → 再次 `@codex review`
 - [ ] merge 前运行 `Scripts/check_pr_review_gate.sh <pr>`：当前 head 必须收到 connector 的 `Didn't find any major issues`，或按 [独立子线程审查](independent-subthread-review.md) 保存明确获用户授权的真实完整审查；所有 thread（含 outdated）必须 `isResolved=true`

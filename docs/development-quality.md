@@ -12,9 +12,11 @@ outcome, task-specific scope, and any narrower authorization.
    An already-confirmed request/Goal does not require another design approval.
 2. Complete implementation, applicable documentation/versioning and local
    validation. Self-review the complete diff against the task's base branch.
-3. Have an independent local Codex review agent inspect the full candidate diff
+3. Have an independent local review agent inspect the full candidate diff
    and relevant callers, tests, configuration, and release inputs. Fix findings,
-   rerun affected checks, and repeat review until no findings remain.
+   rerun affected checks, and repeat review until no findings remain. The user
+   chooses the review model; the default is Claude Opus 5.6. GitHub Codex
+   reviews the PR in the next step.
 4. Only after that local gate, push the task branch to `origin`, create/update
    a PR, and request GitHub Codex Code Review. Fix and retest every finding,
    reply with evidence, explicitly resolve threads, recheck locally before each
