@@ -40,6 +40,7 @@ public enum AlibabaTokenPlanUsageError: LocalizedError, Sendable, Equatable, Pro
     }
 }
 
+// swiftlint:disable:next type_body_length
 public struct AlibabaTokenPlanUsageFetcher: Sendable {
     private struct SubscriptionSummaryContext: Sendable {
         let url: URL

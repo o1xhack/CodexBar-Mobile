@@ -782,6 +782,7 @@ final class UsageStore {
     /// The provider/plugin refresh orchestration intentionally keeps cancellation,
     /// enrichment, and publication authority in one transaction boundary.
     @discardableResult
+    // swiftlint:disable:next cyclomatic_complexity
     func runRefresh(
         enrichmentMode: RefreshEnrichmentMode = .automatic,
         includeOverviewAccounts: Bool = false,

@@ -962,11 +962,9 @@ enum CostUsagePricing {
         if let pricingResolver { return pricingResolver.hasExactPricing(raw) }
         let key = self.normalizeCodexModel(raw)
         guard key != self.codexUnattributedModel else { return false }
+        if self.codex[key] != nil { return true }
         let immutableCatalog = modelsDevCatalog ?? ModelsDevCatalog(providers: [:])
-        if self.codexModelsDevLookup(model: raw, catalog: immutableCatalog, cacheRoot: nil) != nil {
-            return true
-        }
-        return self.codex[key] != nil
+        return self.codexModelsDevLookup(model: raw, catalog: immutableCatalog, cacheRoot: nil) != nil
     }
 
     private static func resolveCodexPricing(model: String) -> CodexPricing? {

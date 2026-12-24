@@ -95,8 +95,7 @@ struct SyncV077ResetCreditInventoryTests {
     @Test
     func `Claude push carries the inventory while the legacy detail row stays filtered`() async throws {
         let suite = "SyncV077ResetCreditInventoryTests-claude"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let settings = SettingsStore(
             userDefaults: defaults,
             configStore: testConfigStore(suiteName: suite),

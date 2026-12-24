@@ -9,8 +9,7 @@ struct AlibabaTokenPlanSyncTests {
     @Test
     func `sync preserves duration labels for iOS`() async throws {
         let suite = "AlibabaTokenPlanSyncTests-labels"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let settings = SettingsStore(
             userDefaults: defaults,
             configStore: testConfigStore(suiteName: suite),
@@ -52,8 +51,7 @@ struct AlibabaTokenPlanSyncTests {
     @Test
     func `sync preserves weekly semantic lane for partial responses`() async throws {
         let suite = "AlibabaTokenPlanSyncTests-weekly-lane"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let settings = SettingsStore(
             userDefaults: defaults,
             configStore: testConfigStore(suiteName: suite),
@@ -95,8 +93,7 @@ struct AlibabaTokenPlanSyncTests {
     @Test
     func `sync retains monthly rate window alongside subscription credits`() async throws {
         let suite = "AlibabaTokenPlanSyncTests-monthly-credits"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let settings = SettingsStore(
             userDefaults: defaults,
             configStore: testConfigStore(suiteName: suite),

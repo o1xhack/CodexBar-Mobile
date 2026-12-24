@@ -25,8 +25,7 @@ import Testing
 @Suite(.serialized)
 struct SyncCodexMultiAccountIntegrationTests {
     private func makeSettingsStore(suite: String) -> SettingsStore {
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         // Reset mock-provider state — see same comment in
         // SyncMultiAccountEdgeCasesTests.makeSettingsStore.
         UserDefaults.standard.removeObject(

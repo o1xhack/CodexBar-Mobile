@@ -89,8 +89,7 @@ struct UsageStoreWidgetSnapshotTests {
     @Test
     func `widget snapshot preserves Alibaba rate windows and credits`() async throws {
         let suite = "UsageStoreWidgetSnapshotTests-alibaba-rate-windows"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
 
         let settings = SettingsStore(
             userDefaults: defaults,

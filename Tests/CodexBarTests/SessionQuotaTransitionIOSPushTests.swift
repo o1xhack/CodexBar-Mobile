@@ -16,8 +16,7 @@ struct SessionQuotaTransitionIOSPushTests {
         resetNotifications: Bool,
         writer: WriterSpy) -> UsageStore
     {
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
+        let defaults = InMemoryUserDefaults()
         let settings = SettingsStore(
             userDefaults: defaults,
             configStore: testConfigStore(suiteName: suiteName),

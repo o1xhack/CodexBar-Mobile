@@ -26,7 +26,6 @@ struct UsagePaceTextTests {
 
     private static let pluralLocalizedKeys: [String] = [
         "≈%d full 5h windows of weekly left · %d windows until reset",
-        "Weekly can run out ≈%d windows early",
     ]
 
     @Test

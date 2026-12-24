@@ -226,7 +226,11 @@ struct AlibabaTokenPlanWebFetchStrategy: ProviderFetchStrategy {
             scope: region.cookieCacheScope,
             resolve: {
                 let session = try Self.resolveCookieHeaders(context: context, allowCached: $0, region: region)
-                propagatesCredentialFailures = if case .cached = session.source { true } else { false }
+                propagatesCredentialFailures = if case .cached = session.source {
+                    true
+                } else {
+                    false
+                }
                 return session
             },
             fetch: { headers in

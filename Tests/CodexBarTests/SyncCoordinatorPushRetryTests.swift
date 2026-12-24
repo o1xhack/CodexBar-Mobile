@@ -26,8 +26,7 @@ private actor ScriptedSyncPusher: SyncPushing {
 @Suite(.serialized)
 struct SyncCoordinatorPushRetryTests {
     private func makeCoordinator(suite: String, pusher: any SyncPushing) -> SyncCoordinator {
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let settings = SettingsStore(
             userDefaults: defaults,
             configStore: testConfigStore(suiteName: suite),

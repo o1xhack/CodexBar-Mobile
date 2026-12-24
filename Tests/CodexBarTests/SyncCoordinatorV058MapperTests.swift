@@ -29,8 +29,7 @@ struct SyncCoordinatorV058MapperTests {
     @Test
     func `credits-only refresh publishes and clears the active purchased balance`() async throws {
         let suite = "SyncCoord-v058-credits-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = InMemoryUserDefaults()
         let settings = SettingsStore(
             userDefaults: defaults,
             configStore: testConfigStore(suiteName: suite),

@@ -29,8 +29,7 @@ struct ShouldFetchAllTokenAccountsTests {
         provider: UsageProvider? = .openai,
         accounts: [ProviderTokenAccount] = []) -> UsageStore
     {
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let configStore = testConfigStore(suiteName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,

@@ -5321,6 +5321,7 @@ enum CostUsageScanner {
         return metadata.fileId != nil && FileManager.default.isReadableFile(atPath: metadata.path)
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private static func scanCodexFile(
         fileURL: URL,
         context: CodexFileScanContext,

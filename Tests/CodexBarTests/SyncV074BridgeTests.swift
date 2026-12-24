@@ -16,8 +16,7 @@ struct SyncV074BridgeTests {
     }
 
     private static func makeStore(suite: String, provider: UsageProvider) throws -> (SettingsStore, UsageStore) {
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let settings = SettingsStore(
             userDefaults: defaults,
             configStore: testConfigStore(suiteName: suite),
@@ -109,7 +108,8 @@ struct SyncV074BridgeTests {
                 usedPercent: 40,
                 windowMinutes: nil,
                 resetsAt: self.observed.addingTimeInterval(86400),
-                resetDescription: "Team"), "Team"),
+                resetDescription: nil,
+                title: "Team"), "Team"),
             (RateWindow(
                 usedPercent: 25,
                 windowMinutes: 30 * 24 * 60,

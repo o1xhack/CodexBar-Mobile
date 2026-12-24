@@ -16,8 +16,7 @@ import Testing
 @Suite(.serialized)
 struct SyncMultiAccountEdgeCasesTests {
     private func makeSettingsStore(suite: String) -> SettingsStore {
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         // Ensure mock-provider injection is off — MockProviderInjector
         // reads UserDefaults.standard (process-wide) so a parallel test
         // suite that flipped the flag could leak into our SyncCoordinator

@@ -38,8 +38,7 @@ struct MockProviderInjectorIntegrationTests {
     }
 
     private func makeSettingsStore(suite: String) -> SettingsStore {
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let configStore = testConfigStore(suiteName: suite)
         return SettingsStore(
             userDefaults: defaults,
@@ -438,8 +437,7 @@ struct MockProviderInjectorIntegrationTests {
     /// defaults across test cases).
     private func transientDefaults(setEnabled: Bool?) -> UserDefaults {
         let suiteName = "MR5-test-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
+        let defaults = InMemoryUserDefaults()
         if let value = setEnabled {
             defaults.set(value, forKey: MockProviderInjector.userDefaultsKey)
         }

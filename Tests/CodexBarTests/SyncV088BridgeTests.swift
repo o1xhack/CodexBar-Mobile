@@ -165,7 +165,9 @@ struct SyncV088BridgeTests {
                 details: plan.map { [.makeSection(rows: [.makeRow(label: "Plan", value: $0)])] } ?? [],
                 updatedAt: now,
                 identity: ProviderIdentitySnapshot(
-                    providerID: .kiro, accountEmail: "a@example.com", accountOrganization: nil,
+                    providerID: .kiro,
+                    accountEmail: "a@example.com",
+                    accountOrganization: nil,
                     loginMethod: "Google"))
         }
         store._setSnapshotForTesting(kiro(plan: "KIRO PRO"), provider: .kiro)
