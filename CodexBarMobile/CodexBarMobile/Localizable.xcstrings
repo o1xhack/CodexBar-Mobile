@@ -28964,13 +28964,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以查看阿里云 Token Plan 和 Qwen Cloud 的每月额度，以及 Vercel Token Pass 的本月用量。Kiro 现在显示你的套餐；套餐没有总额时，也会显示已用额度。"
+            "value": "可以查看 Alibaba Token Plan 和 Qwen Cloud 的每月额度，以及 Vercel Token Pass 的本月用量。Kiro 现在显示你的套餐；套餐没有总额时，也会显示已用额度。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以查看阿里雲 Token Plan 和 Qwen Cloud 的每月額度，以及 Vercel Token Pass 的本月用量。Kiro 現在顯示你的方案；方案沒有總額時，也會顯示已用額度。"
+            "value": "可以查看 Alibaba Token Plan 和 Qwen Cloud 的每月額度，以及 Vercel Token Pass 的本月用量。Kiro 現在顯示你的方案；方案沒有總額時，也會顯示已用額度。"
           }
         },
         "ja": {

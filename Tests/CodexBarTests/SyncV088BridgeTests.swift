@@ -191,4 +191,67 @@ struct SyncV088BridgeTests {
         await sync.pushCurrentSnapshot()
         #expect(try provider("kiro").loginMethod == "Google")
     }
+
+    /// A launch reads the cost histories last, and a read can fail, so pushes can lack the Claude cost.
+    @Test
+    func `the Claude cost record stays until Claude cost has been read`() async throws {
+        let settings = testSettingsStore(
+            suiteName: "SyncV0883LocalCost-\(UUID().uuidString)", userDefaults: InMemoryUserDefaults())
+        settings.iCloudSyncEnabled = true
+        settings.costUsageEnabled = true
+        settings.claudeSwapEnabled = true
+        settings.claudeSwapShowSingleAccount = true
+        try settings.setProviderEnabled(
+            provider: .claude, metadata: #require(ProviderDefaults.metadata[.claude]), enabled: true)
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing)
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        let usage = UsageSnapshot(
+            primary: RateWindow(usedPercent: 20, windowMinutes: 300, resetsAt: nil, resetDescription: nil),
+            secondary: nil,
+            updatedAt: now)
+        store._setSnapshotForTesting(usage, provider: .claude)
+        let account = ProviderAccountUsageSnapshot(
+            id: .init(source: "claude-swap", opaqueID: "1"),
+            provider: .claude,
+            displayLabel: "Fixture",
+            isActive: true,
+            snapshot: usage,
+            error: nil,
+            sourceLabel: "claude-swap")
+        store.claudeSwapAccountSnapshots = [account]
+        store.hasCompletedInitialRefresh = true
+        let accountKey = SyncCoordinator.adapterAccountRecordKey(account, deviceID: "cost-mac")
+        let costRecord = "cost-mac|claude|claude-local-cost:cost-mac"
+        let pusher = MockSyncPusher()
+        pusher.nextFetchRecordNamesResult = ["cost-mac|claude|\(accountKey)", costRecord]
+        let sync = SyncCoordinator(store: store, settings: settings, syncManager: pusher, deviceID: "cost-mac")
+
+        for _ in 0..<3 {
+            await sync.pushCurrentSnapshot()
+        }
+        #expect(pusher.deleteCallCount == 0)
+
+        // A read that finds no cost keeps the record and tells the iPhone to clear the amount.
+        store.publishTokenSnapshot(nil, for: .claude)
+        for _ in 0..<3 {
+            await sync.pushCurrentSnapshot()
+        }
+        let cost = try #require(pusher.lastSnapshot?.providers.first {
+            $0.accountRecordKey == "claude-local-cost:cost-mac"
+        })
+        #expect(cost.costSummaryCleared == true)
+        #expect(pusher.deleteCallCount == 0)
+
+        // Turning cost off removes the record after the usual two cycles.
+        settings.costUsageEnabled = false
+        store.tokenSnapshotPublications[.claude] = nil
+        for _ in 0..<3 {
+            await sync.pushCurrentSnapshot()
+        }
+        #expect(pusher.deletedRecordNamesAcrossCalls == [[costRecord]])
+    }
 }

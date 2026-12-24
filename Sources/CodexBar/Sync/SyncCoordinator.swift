@@ -633,11 +633,17 @@ final class SyncCoordinator {
         }
     }
 
+    private var claudeLocalCostRecordKey: String {
+        "claude-local-cost:\(self.deviceID)"
+    }
+
     /// Known records that cleanup must not judge yet. Disabled providers are never retained.
     /// - During the first refresh pass: every enabled provider that has not loaded, plus accounts
     ///   missing from a loaded provider that currently reports fewer accounts than before.
     /// - Afterwards: an enabled provider that has reported neither usage nor an error yet. An
     ///   error publishes its own card, which replaces the old record as usual.
+    /// - Until Claude cost is read, which happens late in a launch and can fail: this Mac's own
+    ///   Claude cost record. A read that finds no cost sends the record marked as cleared.
     private func startupRetainedRecordNames(
         currentRecordNames: Set<String>,
         isStartingUp: Bool) -> Set<String>
@@ -647,10 +653,20 @@ final class SyncCoordinator {
                 : self.store.enabledProviders()).map(\.rawValue))
         let currentCounts = Self.composeCountsByProvider(from: currentRecordNames)
         let previousCounts = Self.composeCountsByProvider(from: self.lastPushedRecordNames)
+        // Provider-specific by design: only Claude account adapters publish local cost as a separate record.
+        let unreadClaudeCostRecord = self.store.tokenSnapshotPublications[UsageProvider.claude.instanceID] == nil
+            && self.settings.isCostUsageEffectivelyEnabled(for: .claude)
+            ? CloudSyncManager.perProviderRecordName(
+                deviceID: self.deviceID,
+                providerID: UsageProvider.claude.rawValue,
+                accountEmail: nil,
+                accountRecordKey: self.claudeLocalCostRecordKey)
+            : nil
         return self.lastPushedRecordNames.subtracting(currentRecordNames).filter { record in
             guard let providerID = Self.extractProviderID(from: record),
                   enabledProviderIDs.contains(providerID)
             else { return false }
+            if record == unreadClaudeCostRecord { return true }
             let currentCount = currentCounts[providerID] ?? 0
             if !self.loadedProviderIDs.contains(providerID) {
                 return isStartingUp || currentCount == 0
@@ -2330,7 +2346,7 @@ final class SyncCoordinator {
                     metadata: self.store.providerMetadata[.claude],
                     sharedCostSummary: sharedCost,
                     sharedUtilizationHistory: nil,
-                    accountRecordKey: "claude-local-cost:\(self.deviceID)"))
+                    accountRecordKey: self.claudeLocalCostRecordKey))
             }
         }
 

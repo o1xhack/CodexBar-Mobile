@@ -17,6 +17,7 @@
 - Count compressed Codex sessions and sessions linked from another disk in your costs, and price every Claude effort level used in Antigravity.
 - Give Claude Code time to save a renewed login after a usage check, which could otherwise sign you out.
 - Show credits used by members of a Kiro organization's credit pool, and show the Kiro plan instead of the sign-in method on the iPhone.
+- Keep this Mac's Claude cost on the iPhone while CodexBar starts, if claude-swap or tcr manages your accounts.
 - Recover expired Alibaba, Qwen Cloud, Manus, MiMo, Qoder, and Trae CN sessions more reliably.
 
 ## 0.88.1.1 — 2026-12-23

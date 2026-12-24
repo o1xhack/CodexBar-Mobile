@@ -16,7 +16,7 @@ Everything below requires Mac 0.88.3.1 or later.
 - Translate Alibaba Token Plan credit amounts.
 - Include compressed Codex sessions and every Claude effort level used in Antigravity in the costs from the paired Mac.
 
-## 3.8.0 (267) — Unreleased
+## 3.8.0 (267) — 2026-12-24
 
 ### Added
 - Show Meshy and Higgsfield credit balances and the Google AI Ultra monthly allowance. Register Google AI Ultra quota notifications.
