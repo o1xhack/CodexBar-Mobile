@@ -3,6 +3,36 @@
     <channel>
         <title>CodexBar</title>
         <item>
+            <title>0.88.3.1</title>
+            <pubDate>Thu, 24 Dec 2026 17:47:58 -0800</pubDate>
+            <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
+            <sparkle:version>184.1.3.8.0</sparkle:version>
+            <sparkle:shortVersionString>0.88.3.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h2>CodexBar 0.88.3.1-Mobile 3.8.0</h2>
+<h3>Added</h3>
+<ul>
+<li>See remaining Proton Lumo API credits, use Google AI Ultra through the OMP CLI, and use CodexBar in Czech.</li>
+<li>Keep several WorkBuddy accounts, and choose which browser supplies automatic cookies for most cookie providers.</li>
+<li>Send CodexBar Mobile the Lumo balance, monthly Alibaba and Qwen Cloud credit totals, and monthly Vercel Token Pass usage.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Start with much less CPU and memory when you have a long cost history. Costs are read about ten seconds after launch, or when you open the menu.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Count compressed Codex sessions and sessions linked from another disk in your costs, and price every Claude effort level used in Antigravity.</li>
+<li>Give Claude Code time to save a renewed login after a usage check, which could otherwise sign you out.</li>
+<li>Show credits used by members of a Kiro organization's credit pool, and show the Kiro plan instead of the sign-in method on the iPhone.</li>
+<li>Keep this Mac's Claude cost on the iPhone while CodexBar starts, if claude-swap or tcr manages your accounts.</li>
+<li>Recover expired Alibaba, Qwen Cloud, Manus, MiMo, Qoder, and Trae CN sessions more reliably.</li>
+</ul>
+<p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
+]]></description>
+            <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.88.3.1-mobile.3.8.0/CodexBar-0.88.3.1-mobile.3.8.0.zip" length="97204359" type="application/octet-stream" sparkle:edSignature="nfCrF1W75ZK1sqUiFsdEtIn19Wd1QZfGi1upKvk0iSzgclZh5712jCiVU5vzdFDznhFEViZBDQP4N3XAOcHMCQ=="/>
+        </item>
+        <item>
             <title>0.88.1.1</title>
             <pubDate>Wed, 23 Dec 2026 23:28:03 -0800</pubDate>
             <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
@@ -47,37 +77,6 @@
 <p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
 ]]></description>
             <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.87.0.2-mobile.3.7.0/CodexBar-0.87.0.2-mobile.3.7.0.zip" length="95920231" type="application/octet-stream" sparkle:edSignature="MZCYvcqoGiIW0uyNJp0+In+q6QKxmvlfhj6n4toRo51Wcm4cBlrAw3cEbuv0uJRzD3AUIG8X0Zvee9yg6Dr4CA=="/>
-        </item>
-        <item>
-            <title>0.87.0.1</title>
-            <pubDate>Mon, 21 Dec 2026 13:49:27 -0800</pubDate>
-            <link>https://raw.githubusercontent.com/o1xhack/CodexBar-Mobile/mobile-dev/appcast.xml</link>
-            <sparkle:version>180.1.3.6.0</sparkle:version>
-            <sparkle:shortVersionString>0.87.0.1</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<h2>CodexBar 0.87.0.1-Mobile 3.6.0</h2>
-<h3>Added</h3>
-<ul>
-<li>Fit up to four providers into one menu bar icon and optionally cycle providers with a shortcut.</li>
-<li>View Morse balances, Nous Portal allowances, and Grok Bot charges and request counts. Mistral allowances can now use an API key without browser cookies.</li>
-</ul>
-<h3>Changed</h3>
-<ul>
-<li>Use Antigravity's documented CLI, an optional status-line snapshot, or offline conversation counts instead of in-app OAuth login and live account switching.</li>
-<li>Refresh local Codex and Claude spending reports with less CPU and disk activity. Local pricing now includes GPT-6.3 Astra.</li>
-<li>Sync Morse credit details to CodexBar Mobile and preserve identity and settings when Cursor becomes Grok Build.</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>Restore the previous confirmation rules for early Codex weekly resets.</li>
-<li>Recover Grok weekly usage when the CLI billing method is unavailable.</li>
-<li>Restore Gemini app usage, recognize more Kiro bonus credits, and correct local Codex and Claude usage totals.</li>
-<li>Avoid protected-folder prompts while grouping Codex sessions and contain a Keychain memory leak on affected macOS versions.</li>
-<li>Package the standalone macOS CLI downloads from the signed, notarized app for Apple Silicon and Intel.</li>
-</ul>
-<p><a href="https://github.com/o1xhack/CodexBar-Mobile/blob/mobile-dev/CHANGELOG.md">View full changelog</a></p>
-]]></description>
-            <enclosure url="https://github.com/o1xhack/CodexBar-Mobile/releases/download/v0.87.0.1-mobile.3.6.0/CodexBar-0.87.0.1-mobile.3.6.0.zip" length="95723917" type="application/octet-stream" sparkle:edSignature="pO7+3cdb9Yn40w4RhLuxOKvxVQm4An1UPFOZNRiBeUpuneyrwahCg0UcQ5TzFCvA+xOqT9zUUPY8sN3dWTlAAg=="/>
         </item>
         <item>
             <title>0.14.0</title>
