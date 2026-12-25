@@ -98,7 +98,14 @@
 | `CodexBar-0.88.3.1-mobile.3.8.0.dSYM.zip` | `c21a5ab49ec6fb53a7f1fa0a1e31a92d977c0e74123b7c677c1c32a9842ba1f4` |
 
 - iOS：Apple Distribution 签名，CloudKit 和推送都是 Production，App 与三个扩展的版本一致。2026-12-24 上传 TestFlight，内部测试可用，四语测试说明已填。268 也在 TestFlight，已被 269 取代，不用于送审。
-- Mac：arm64 和 x86_64，Developer ID 签名，已公证并装订，CloudKit 为 Production，隔离启动自检通过。没有创建 draft release。
+- Mac：arm64 和 x86_64，Developer ID 签名，已公证并装订，CloudKit 为 Production，隔离启动自检通过。
+
+## 发布
+
+- PR #257 合并为 `ed36edfa95aff6a463f634048337e89371e5196c`，与审过的 `3f2f7c633` 内容一致。完整 CI 13 项全部通过（run 51695866463）。
+- Mac 0.88.3.1 于 2026-12-24（PST）发布：<https://github.com/o1xhack/CodexBar-Mobile/releases/tag/v0.88.3.1-mobile.3.8.0>。tag 指向合并提交，用的是上表的公证包，没有重打。从公开链接重新下载后，SHA-256、签名、公证和装订都通过。appcast 提交为 `394cdb2d7`，更新源已指向 0.88.3.1。
+- iOS 3.9.0 (269) 于 2026-12-24（PST）提交审核，状态 `WAITING_FOR_REVIEW`，过审后手动发布。3.8.0 当时已上架，没有撤审。
+- issue #255、#256 已关闭。CloudKit 不需要部署 schema。
 
 ## 未验证的风险
 
