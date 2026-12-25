@@ -109,22 +109,20 @@ struct CodexWorkspacesInspectorModelTests {
     @Test
     func `cancelling a refresh preserves last good content`() async {
         let cached = Self.snapshot(marker: 1, projects: [Self.project(id: "project-a")])
-        let gate = BlockingLoader()
+        let loader = BlockingLoader(Self.snapshot(marker: 2, projects: [Self.project(id: "new")]))
         let model = self.model(
             cachedLoader: { _ in cached },
             snapshotLoader: { configuration, forceRefresh, progress in
-                try await gate.load(configuration: configuration, forceRefresh: forceRefresh, progress: progress)
+                try await loader.load(configuration: configuration, forceRefresh: forceRefresh, progress: progress)
             })
 
         model.load()
         await model.waitForCurrentLoad()
         model.refresh()
-        await self.wait(forNormalLoads: 1, from: gate)
+        await loader.gate.waitForArrival()
         model.cancelLoading()
-        await gate.resumeNext(with: Self.snapshot(marker: 2, projects: [Self.project(id: "new")]))
-        for _ in 0..<8 {
-            await Task.yield()
-        }
+        loader.gate.open()
+        await yieldForPendingTasks(8)
 
         #expect(model.snapshot?.indexedFileCount == 1)
         #expect(!model.hasLoadFailure)
@@ -133,23 +131,23 @@ struct CodexWorkspacesInspectorModelTests {
 
     @Test
     func `duplicate load shares one request and cancelled stale load cannot overwrite refresh`() async {
-        let gate = BlockingLoader()
+        let loader = BlockingLoader(Self.snapshot(marker: 1, projects: [Self.project(id: "current")]))
         let model = self.model(
             cachedLoader: { _ in nil },
             snapshotLoader: { configuration, forceRefresh, progress in
-                try await gate.load(configuration: configuration, forceRefresh: forceRefresh, progress: progress)
+                try await loader.load(configuration: configuration, forceRefresh: forceRefresh, progress: progress)
             })
 
         model.load()
         model.load()
-        await self.wait(forNormalLoads: 1, from: gate)
+        await loader.gate.waitForArrival()
         model.refresh()
-        #expect(await gate.forceRefreshes() == [false])
+        #expect(await loader.forceRefreshes() == [false])
 
-        await gate.resumeNext(with: Self.snapshot(marker: 1, projects: [Self.project(id: "current")]))
+        loader.gate.open()
         await model.waitForCurrentLoad()
 
-        #expect(await gate.forceRefreshes() == [false])
+        #expect(await loader.forceRefreshes() == [false])
         #expect(model.snapshot?.indexedFileCount == 1)
         #expect(model.progress == nil)
         #expect(!model.isLoading)
@@ -158,23 +156,23 @@ struct CodexWorkspacesInspectorModelTests {
     @Test
     func `reopening valid content and repeated refresh do not start equivalent work`() async {
         let cached = Self.snapshot(marker: 1, projects: [Self.project(id: "project-a")])
-        let gate = BlockingLoader()
+        let loader = BlockingLoader(Self.snapshot(marker: 2, projects: [Self.project(id: "project-a")]))
         let model = self.model(
             cachedLoader: { _ in cached },
             snapshotLoader: { configuration, forceRefresh, progress in
-                try await gate.load(configuration: configuration, forceRefresh: forceRefresh, progress: progress)
+                try await loader.load(configuration: configuration, forceRefresh: forceRefresh, progress: progress)
             })
 
         model.load()
         await model.waitForCurrentLoad()
         model.load()
-        #expect(await gate.forceRefreshes() == [])
+        #expect(await loader.forceRefreshes() == [])
 
         model.refresh()
         model.refresh()
-        await self.wait(forNormalLoads: 1, from: gate)
-        #expect(await gate.forceRefreshes() == [true])
-        await gate.resumeNext(with: Self.snapshot(marker: 2, projects: [Self.project(id: "project-a")]))
+        await loader.gate.waitForArrival()
+        #expect(await loader.forceRefreshes() == [true])
+        loader.gate.open()
         await model.waitForCurrentLoad()
     }
 
@@ -185,7 +183,7 @@ struct CodexWorkspacesInspectorModelTests {
             marker: 2,
             projects: [Self.project(id: "private")],
             scope: "private")
-        let gate = BlockingLoader()
+        let loader = BlockingLoader(oldSnapshot)
         let oldConfiguration = Self.configuration(scope: "old", hidePersonalInfo: false)
         let newConfiguration = Self.configuration(scope: "private", hidePersonalInfo: true)
         let model = CodexWorkspacesInspectorModel(
@@ -194,7 +192,7 @@ struct CodexWorkspacesInspectorModelTests {
                 configuration.scopeSignature == "old" ? oldSnapshot : privateSnapshot
             },
             snapshotLoader: { configuration, forceRefresh, progress in
-                try await gate.load(configuration: configuration, forceRefresh: forceRefresh, progress: progress)
+                try await loader.load(configuration: configuration, forceRefresh: forceRefresh, progress: progress)
             })
 
         model.load()
@@ -202,7 +200,7 @@ struct CodexWorkspacesInspectorModelTests {
         #expect(model.snapshot?.indexedFileCount == 1)
 
         model.refresh()
-        await self.wait(forNormalLoads: 1, from: gate)
+        await loader.gate.waitForArrival()
         model.updateConfiguration(newConfiguration)
         #expect(model.snapshot == nil)
         #expect(model.selectedProjectID == nil)
@@ -212,10 +210,8 @@ struct CodexWorkspacesInspectorModelTests {
         model.load()
         await model.waitForCurrentLoad()
         #expect(model.snapshot?.indexedFileCount == 2)
-        await gate.resumeNext(with: oldSnapshot)
-        for _ in 0..<8 {
-            await Task.yield()
-        }
+        loader.gate.open()
+        await yieldForPendingTasks(8)
 
         #expect(model.snapshot?.indexedFileCount == 2)
         #expect(model.snapshot?.scopeSignature == "private")
@@ -283,14 +279,6 @@ struct CodexWorkspacesInspectorModelTests {
             cachedSnapshotLoader: cachedLoader,
             snapshotLoader: snapshotLoader,
             projectIDRanker: ranker)
-    }
-
-    private func wait(forNormalLoads expected: Int, from loader: BlockingLoader) async {
-        for _ in 0..<100 {
-            if await loader.normalLoadCount() >= expected { return }
-            await Task.yield()
-        }
-        #expect(await loader.normalLoadCount() >= expected)
     }
 
     private static func configuration(scope: String, hidePersonalInfo: Bool) -> CodexWorkspacesInspectorModel
@@ -408,7 +396,12 @@ private actor ImmediateLoader {
 
 private actor BlockingLoader {
     private var forceRefreshRequests: [Bool] = []
-    private var continuations: [CheckedContinuation<CodexLocalProjectUsageSnapshot, Never>] = []
+    let gate = TestGate()
+    let snapshot: CodexLocalProjectUsageSnapshot
+
+    init(_ snapshot: CodexLocalProjectUsageSnapshot) {
+        self.snapshot = snapshot
+    }
 
     func load(
         configuration _: CodexWorkspacesInspectorModel.Configuration,
@@ -418,22 +411,12 @@ private actor BlockingLoader {
     {
         self.forceRefreshRequests.append(forceRefresh)
         progress(CodexLocalProjectUsageIndexProgress(phase: .scanningLogs, indexedFileCount: 1))
-        return await withCheckedContinuation { continuation in
-            self.continuations.append(continuation)
-        }
-    }
-
-    func normalLoadCount() -> Int {
-        self.forceRefreshRequests.count
+        await self.gate.wait()
+        return self.snapshot
     }
 
     func forceRefreshes() -> [Bool] {
         self.forceRefreshRequests
-    }
-
-    func resumeNext(with snapshot: CodexLocalProjectUsageSnapshot) {
-        guard !self.continuations.isEmpty else { return }
-        self.continuations.removeFirst().resume(returning: snapshot)
     }
 }
 

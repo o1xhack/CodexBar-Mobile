@@ -7,14 +7,7 @@ import Testing
 @Suite(.serialized)
 struct GeminiProviderMigrationSettingsTests {
     private func makeSettings() -> SettingsStore {
-        let suite = "GeminiProviderMigrationSettingsTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        let settings = SettingsStore(
-            userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suite),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
+        let settings = testSettingsStore(suiteName: "GeminiProviderMigrationSettingsTests")
         settings.providerDetectionCompleted = true
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
@@ -35,9 +28,6 @@ struct GeminiProviderMigrationSettingsTests {
             store: store,
             statusText: { _ in nil },
             setStatusText: { _, _ in },
-            lastAppActiveRunAt: { _ in nil },
-            setLastAppActiveRunAt: { _, _ in },
-            requestConfirmation: { _ in },
             runLoginFlow: {})
     }
 

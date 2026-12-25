@@ -8,7 +8,7 @@ read_when:
 
 # Providers
 
-CodexBar currently registers 119 provider IDs. Some companies expose multiple surfaces, such as Codex vs OpenAI API or
+CodexBar currently registers 120 provider IDs. Some companies expose multiple surfaces, such as Codex vs OpenAI API or
 OpenCode vs OpenCode Go, because the auth source and quota shape differ.
 
 ## Fetch strategies (current)
@@ -128,7 +128,7 @@ complete when the available scan window covers fewer days.
 | Doubao | API key from config/env → Volcengine Ark chat-completions probe (`api`). |
 | Sakana AI | Sakana Code subscription limits and optional balance via a manual Cookie or API key (`web`, `api`). |
 | Abacus AI | Browser cookies → compute points + billing API (`web`). |
-| Mistral | Console billing, credit balance, and Vibe subscription usage via browser cookies (`web`). |
+| Mistral | Console billing, credit balance, and Vibe subscription usage via browser cookies (`web`), with API key fallback for allowances in Auto. |
 | DeepSeek | API key from env or token accounts → balance endpoint (`api`). |
 | [Fireworks](fireworks.md) | API key + account slug → 30-day spend from the billing summary API (`api`). |
 | [Charm Hyper](hyper.md) | Bundled plugin: browser/manual dashboard session → API key from config or `HYPER_API_KEY` → native HC balance; no inferred quota or reset (`auto`, `web`, `api`). |
@@ -201,7 +201,8 @@ Additional providers, generated from each provider's documentation:
 | [Morse](morse.md) | API key for the account's credit balance, or a limited key's remaining spend and limit. |
 | [Meshy](meshy.md) | API key for available account or shared team credits from the official balance endpoint. |
 | [Higgsfield](higgsfield.md) | Higgsfield CLI session for the selected workspace’s remaining credits and plan. |
-| [Google AI Ultra](googleaiultra.md) | Shared monthly coding-agent allowance and reset from the signed-in Hermes Agent CLI. |
+| [Google AI Ultra](googleaiultra.md) | Shared monthly coding-agent allowance and reset from the signed-in Hermes Agent or OMP CLI. |
+| [Proton Lumo](lumo.md) | Remaining Lumo API credit balance from the read-only Lumo Code file login or a manual AUTH cookie. |
 
 <!-- End generated provider additions -->
 
@@ -211,7 +212,7 @@ Additional providers, generated from each provider's documentation:
 - Battery saver toggle (currently off by default): reduces routine OpenAI web refreshes but still allows explicit manual refreshes.
 - CLI RPC default: `codex ... app-server` JSON-RPC (`account/read`, `account/rateLimits/read`).
 - CLI PTY: manual diagnostics/parser coverage only; automatic refresh does not launch bare Codex TUI.
-- Local cost usage: scans `CODEX_HOME` (or `~/.codex`) `sessions` and sibling `archived_sessions` JSONL files for the configured history window.
+- Local cost usage: scans `CODEX_HOME` (or `~/.codex`) `sessions` and sibling `archived_sessions` for plain JSONL files and `rollout-*.jsonl.zst` archives in the configured history window.
 - Completed cost catch-up publishes validated cached history without starting another scan. Native and included Pi/OMP caches must cover the requested window; unavailable or incompatible history preserves existing totals until a later refresh. Token timestamps retain the actual cache scan time. This does not resolve catch-up that remains pending while an active log continuously grows.
 - Status: Statuspage.io (OpenAI).
 - Details: `docs/codex.md`.
@@ -560,6 +561,7 @@ provider-specific cookie validation, endpoints, login detection, and error trans
 - Details: `docs/abacus.md`.
 
 ## Mistral
+- Auto prefers web, then tries `MISTRAL_API_KEY` or the configured `apiKey` for allowances alone unless a saved cookie account is selected. Explicit `api` skips the browser.
 - Session cookie (`ory_session_*`) from browser auto-import or manual `Cookie:` header.
 - Cookie import follows the shared supported-browser order and access gate. Safari may require Full Disk Access. Automatic import reads only unexpired cookies from the documented Mistral domains.
 - CSRF token (`csrftoken` cookie) sent as `X-CSRFTOKEN` for billing and fallback Vibe requests.

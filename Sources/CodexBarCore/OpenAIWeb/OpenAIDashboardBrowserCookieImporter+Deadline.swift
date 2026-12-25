@@ -44,31 +44,10 @@ extension OpenAIDashboardBrowserCookieImporter {
         timeoutObserver: (@Sendable () -> Void)? = nil,
         operation: @escaping @Sendable () throws -> T) async throws -> T
     {
-        // The detached/GCD loader does not inherit TaskLocal prompt policy or retry selection.
+        // The GCD loader does not inherit TaskLocal prompt policy or retry selection.
         let contextualOperation = BrowserCookieAccessGate.operationPreservingAccessContext(operation)
-        guard let deadline else {
-            return try await Task.detached(priority: .userInitiated, operation: contextualOperation).value
-        }
-        let timeout = try self.remainingTimeout(until: deadline)
-        let completion = CookieLoadCompletion()
-        return try await withCheckedThrowingContinuation { continuation in
-            let timeoutTimer = WallClockTimeout(
-                timeInterval: timeout,
-                threadName: "CodexBar cookie load timeout",
-                handler: {
-                    completion.finish {
-                        timeoutObserver?()
-                        continuation.resume(throwing: URLError(.timedOut))
-                    }
-                })
-            DispatchQueue.global(qos: .userInitiated).async {
-                let result = Result(catching: contextualOperation)
-                completion.finish {
-                    timeoutTimer.cancel()
-                    continuation.resume(with: result)
-                }
-            }
-            timeoutTimer.start()
+        return try await self.runBounded(deadline: deadline, timeoutObserver: timeoutObserver) { finish in
+            DispatchQueue.global(qos: .userInitiated).async { finish(Result(catching: contextualOperation)) }
         }
     }
 
@@ -76,33 +55,8 @@ extension OpenAIDashboardBrowserCookieImporter {
         deadline: Date?,
         operation: @escaping @Sendable () throws -> T) async throws -> T
     {
-        guard let deadline else {
-            return try await withCheckedThrowingContinuation { continuation in
-                self.cookieCacheQueue.async {
-                    continuation.resume(with: Result(catching: operation))
-                }
-            }
-        }
-
-        let timeout = try self.remainingTimeout(until: deadline)
-        let completion = CookieLoadCompletion()
-        return try await withCheckedThrowingContinuation { continuation in
-            let timeoutTimer = WallClockTimeout(
-                timeInterval: timeout,
-                threadName: "CodexBar cookie cache timeout",
-                handler: {
-                    completion.finish {
-                        continuation.resume(throwing: URLError(.timedOut))
-                    }
-                })
-            self.cookieCacheQueue.async {
-                let result = Result(catching: operation)
-                completion.finish {
-                    timeoutTimer.cancel()
-                    continuation.resume(with: result)
-                }
-            }
-            timeoutTimer.start()
+        try await self.runBounded(deadline: deadline) { finish in
+            self.cookieCacheQueue.async { finish(Result(catching: operation)) }
         }
     }
 
@@ -111,33 +65,38 @@ extension OpenAIDashboardBrowserCookieImporter {
         timeoutObserver: (@Sendable () -> Void)? = nil,
         start: (@escaping @Sendable (T) -> Void) -> Void) async throws -> T
     {
-        let completion = CookieLoadCompletion()
-        guard let deadline else {
-            return await withCheckedContinuation { continuation in
-                start { value in
-                    completion.finish { continuation.resume(returning: value) }
-                }
-            }
+        try await self.runBounded(deadline: deadline, timeoutObserver: timeoutObserver) { finish in
+            start { finish(.success($0)) }
         }
+    }
 
-        let timeout = try self.remainingTimeout(until: deadline)
+    /// Resumes once, with whichever comes first: the started work or the deadline.
+    private nonisolated(nonsending) static func runBounded<T: Sendable>(
+        deadline: Date?,
+        timeoutObserver: (@Sendable () -> Void)? = nil,
+        start: (@escaping @Sendable (Result<T, any Error>) -> Void) -> Void) async throws -> T
+    {
+        let timeout = try deadline.map { try self.remainingTimeout(until: $0) }
+        let completion = CookieLoadCompletion()
         return try await withCheckedThrowingContinuation { continuation in
-            let timeoutTimer = WallClockTimeout(
-                timeInterval: timeout,
-                threadName: "CodexBar value callback timeout",
-                handler: {
-                    completion.finish {
-                        timeoutObserver?()
-                        continuation.resume(throwing: URLError(.timedOut))
-                    }
-                })
-            start { value in
+            let timeoutTimer = timeout.map { timeout in
+                WallClockTimeout(
+                    timeInterval: timeout,
+                    threadName: "CodexBar cookie work timeout",
+                    handler: {
+                        completion.finish {
+                            timeoutObserver?()
+                            continuation.resume(throwing: URLError(.timedOut))
+                        }
+                    })
+            }
+            start { result in
                 completion.finish {
-                    timeoutTimer.cancel()
-                    continuation.resume(returning: value)
+                    timeoutTimer?.cancel()
+                    continuation.resume(with: result)
                 }
             }
-            timeoutTimer.start()
+            timeoutTimer?.start()
         }
     }
 

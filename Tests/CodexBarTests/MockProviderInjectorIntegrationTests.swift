@@ -38,8 +38,7 @@ struct MockProviderInjectorIntegrationTests {
     }
 
     private func makeSettingsStore(suite: String) -> SettingsStore {
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let configStore = testConfigStore(suiteName: suite)
         return SettingsStore(
             userDefaults: defaults,
@@ -74,7 +73,7 @@ struct MockProviderInjectorIntegrationTests {
     // MARK: - MR2 Extensibility / determinism
 
     @Test
-    func `MR2.1: enabled count is exactly 134 after the v0.88 catch-up`() {
+    func `MR2.1: enabled count is exactly 135 after the v0.88 catch-up`() {
         self.enableMock()
         defer { self.resetActivationState() }
         // iOS 1.5.0: 32 mocks (29 IDs). iOS 1.6.0 catch-up: +11 simple
@@ -93,7 +92,7 @@ struct MockProviderInjectorIntegrationTests {
         // iOS 2.9.0 adds fal, FLORA, Parallel, and Claude Platform → 119.
         // iOS 3.1.0 adds Future AGI and Munito → 121.
         // iOS 3.3.0 adds Soniox, Trae CN, abliteration.ai, and Chatbox AI → 126.
-        #expect(MockProviderInjector.allMocks().count == 134)
+        #expect(MockProviderInjector.allMocks().count == 135)
     }
 
     /// Phase G multi-account additions REUSE existing providerIDs
@@ -101,7 +100,7 @@ struct MockProviderInjectorIntegrationTests {
     /// entry), so unique providerID count only changes when a new real
     /// provider is appended.
     @Test
-    func `MR2.2: 124 distinct providerIDs match the published allowlists`() {
+    func `MR2.2: 125 distinct providerIDs match the published allowlists`() {
         self.enableMock()
         defer { self.resetActivationState() }
         let snapshots = MockProviderInjector.allMocks()
@@ -116,8 +115,8 @@ struct MockProviderInjectorIntegrationTests {
         // then v0.36 added four more first-class provider IDs, and
         // v0.38/v0.39 added four more.
         #expect(
-            uniqueIDs.count == 124,
-            "should be 124 distinct mock provider IDs (119 current + 3 legacy + 2 synthetic)")
+            uniqueIDs.count == 125,
+            "should be 125 distinct mock provider IDs (120 current + 3 legacy + 2 synthetic)")
         let expected: Set<String> = MockProviderInjector.realProviderIDsBorrowedByMocks
             .union(MockProviderInjector.legacyCompatibilityProviderIDs)
             .union(MockProviderInjector.syntheticProviderIDs)
@@ -167,7 +166,7 @@ struct MockProviderInjectorIntegrationTests {
     // MARK: - MR3 SyncCoordinator integration
 
     @Test
-    func `MR3.1: enabled mock causes 134 mock providers in lastSnapshot`() async throws {
+    func `MR3.1: enabled mock causes 135 mock providers in lastSnapshot`() async throws {
         self.enableMock()
         defer { self.resetActivationState() }
         let settings = self.makeSettingsStore(suite: "MR3-1-Enable")
@@ -195,7 +194,7 @@ struct MockProviderInjectorIntegrationTests {
         // iOS 1.20.0: +4 v0.46-v0.47 providers → 81.
         // iOS 1.21.0: +Fireworks and IBM Bob → 83. v0.67.0 adds xKiro,
         // Raycast, and Aixy → 102; v0.72 Muse (muse.ai), LithosAI, and WorkBuddy → 105.
-        #expect(mockProviders.count == 134)
+        #expect(mockProviders.count == 135)
     }
 
     @Test
@@ -248,8 +247,8 @@ struct MockProviderInjectorIntegrationTests {
         // iOS 1.8/1.9/1.12/1.13/1.17/1.19/1.20:
         // 45 → 57 → 60 → 61 → 65 → 69 → 77 → 81 → 83 → 102 → 105 → 106 → 115 → 119 → 121 → 126.
         #expect(
-            mockEnvelopes.count == 134,
-            "iOS expects all 134 mock envelopes, including the v0.88 providers.")
+            mockEnvelopes.count == 135,
+            "iOS expects all 135 mock envelopes, including the v0.88 providers.")
     }
 
     /// Reference wrapper so tests can flip the mock activation state
@@ -363,7 +362,7 @@ struct MockProviderInjectorIntegrationTests {
         #expect(realCodex.first?.accountEmail == "real@example.com")
         // iOS 1.7.0: 43 → 45 (moonshot + bedrock).
         // Phase G: 45 → 52 (+7 second-tab mocks).
-        #expect(mockProviders.count == 134, "all 134 mock providers also emit")
+        #expect(mockProviders.count == 135, "all 135 mock providers also emit")
         // Real and mock CAN share providerID under mix design, but
         // they must NEVER share accountEmail.
         let realEmails = Set(realCodex.compactMap(\.accountEmail))
@@ -438,8 +437,7 @@ struct MockProviderInjectorIntegrationTests {
     /// defaults across test cases).
     private func transientDefaults(setEnabled: Bool?) -> UserDefaults {
         let suiteName = "MR5-test-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
+        let defaults = InMemoryUserDefaults()
         if let value = setEnabled {
             defaults.set(value, forKey: MockProviderInjector.userDefaultsKey)
         }

@@ -12,7 +12,7 @@ final class InMemoryUserDefaults: UserDefaults, @unchecked Sendable {
 
     init(values: [String: Any] = [:]) {
         self.values = values
-        super.init(suiteName: "InMemoryUserDefaults-\(UUID().uuidString)")!
+        super.init(suiteName: nil)!
     }
 
     override func object(forKey defaultName: String) -> Any? {
@@ -85,6 +85,10 @@ final class InMemoryUserDefaults: UserDefaults, @unchecked Sendable {
 
     override func set(_ url: URL?, forKey defaultName: String) {
         self.set(url as Any?, forKey: defaultName)
+    }
+
+    override func synchronize() -> Bool {
+        true
     }
 
     override func dictionaryRepresentation() -> [String: Any] {
@@ -174,24 +178,9 @@ final class InMemoryCopilotTokenStore: CopilotTokenStoring, @unchecked Sendable 
 
 final class InMemoryTokenAccountStore: ProviderTokenAccountStoring, @unchecked Sendable {
     var accounts: [UsageProvider: ProviderTokenAccountData] = [:]
-    private let fileURL: URL
-
-    init(fileURL: URL = FileManager.default.temporaryDirectory.appendingPathComponent(
-        "token-accounts-\(UUID().uuidString).json"))
-    {
-        self.fileURL = fileURL
-    }
 
     func loadAccounts() throws -> [UsageProvider: ProviderTokenAccountData] {
         self.accounts
-    }
-
-    func storeAccounts(_ accounts: [UsageProvider: ProviderTokenAccountData]) throws {
-        self.accounts = accounts
-    }
-
-    func ensureFileExists() throws -> URL {
-        self.fileURL
     }
 }
 
@@ -232,10 +221,7 @@ func testSettingsStore(
     prepareDefaults: ((UserDefaults) -> Void)? = nil) -> SettingsStore
 {
     let isolatedSuiteName = "\(suiteName)-\(UUID().uuidString)"
-    guard let defaults = userDefaults ?? UserDefaults(suiteName: isolatedSuiteName) else {
-        preconditionFailure("Could not create test defaults suite")
-    }
-    defaults.removePersistentDomain(forName: isolatedSuiteName)
+    let defaults = userDefaults ?? InMemoryUserDefaults()
     prepareDefaults?(defaults)
     let configStore = testConfigStore(suiteName: isolatedSuiteName)
     if let config {
@@ -245,8 +231,22 @@ func testSettingsStore(
             preconditionFailure("Could not save test config: \(error)")
         }
     }
-    return SettingsStore(
+    return testSettingsStore(
         userDefaults: defaults,
+        configStore: configStore,
+        tokenAccountStore: tokenAccountStore,
+        keychainAccessPolicy: keychainAccessPolicy)
+}
+
+@MainActor
+func testSettingsStore(
+    userDefaults: UserDefaults,
+    configStore: CodexBarConfigStore,
+    tokenAccountStore: any ProviderTokenAccountStoring = InMemoryTokenAccountStore(),
+    keychainAccessPolicy: SettingsStoreKeychainAccessPolicy = .defaultPolicy) -> SettingsStore
+{
+    SettingsStore(
+        userDefaults: userDefaults,
         configStore: configStore,
         zaiTokenStore: NoopZaiTokenStore(),
         syntheticTokenStore: NoopSyntheticTokenStore(),

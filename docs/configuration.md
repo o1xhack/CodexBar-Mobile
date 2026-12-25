@@ -29,7 +29,7 @@ A missing, zero-byte, or JSON-whitespace-only file (spaces, tabs, carriage retur
 configuration. Reads use defaults without creating or rewriting the file; the next settings save writes valid JSON.
 If the running app sees a blank file, it retains its in-memory settings just as it does when the file is removed.
 Non-empty malformed JSON still reports a decode error in the CLI, blocks usage and config edits, and is not
-replaced by `loadOrCreateDefault()`.
+replaced by a default config.
 
 ## Root shape
 ```json
@@ -185,6 +185,22 @@ All provider fields are optional unless noted.
   `tcr list --json`), the card label and the `<source>:<slot>` identity. Machine-local like the executable path.
 - `claudeSwapShowSingleAccount`: prefer a claude-swap card when exactly one account is available. Defaults to
   `false`; multiple claude-swap accounts retain their existing precedence.
+
+## Automatic cookies
+
+For providers using the shared browser order, choose **Auto** as the cookie source. When two or more
+supported browsers have cookie stores, **Browser** lets you choose just one. Safari profiles count even
+when only a profile has a cookie store. **Automatic** keeps the usual
+order and stops at the first working session. A specific browser never falls back to another browser.
+If it disappears, choose another browser or switch back to **Automatic**.
+
+The app, background refresh, CLI usage and `codexbar cookie refresh` read the same provider setting.
+For example, add `"cookieSource": "auto", "browserID": "brave"` to the provider entry to use Brave.
+If the chosen browser becomes the only supported store, the picker hides and the choice stays active.
+A pinned browser uses its own cache and leaves Automatic’s saved session intact when set in the file.
+Remove `browserID` to restore the default order while the picker is hidden. Changing browsers in Settings
+clears the provider’s cached cookies and previous usage. A browser choice does not select a particular
+profile or account.
 
 ## Manual cookies
 Use manual cookies when automatic browser import is unavailable, disabled, or too noisy for your setup.

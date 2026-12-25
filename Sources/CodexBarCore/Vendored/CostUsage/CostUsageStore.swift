@@ -122,6 +122,21 @@ actor CostUsageStore {
         parserHash: CodexParserHash.value)
     static let cacheGeneration = "sqlite:\(CostUsageStore.schemaVersion)"
     static let compatiblePredecessorParserHashes: Set<String> = [
+        "da5f20b27d452a13", // Published fork 0.88.1.1: 0.88.1 rows with the fork repricing.
+        "3feb38a3e8e73de7", // Adding up one session at a time leaves the ledger unchanged.
+        "8ddc35063ca79d1d", // Archives join the plain sessions; rows read before stay the same.
+        "c79d9650918af0b8", // Remembers what the last scan read; its rows are unchanged.
+        "9555b053616a03da", // Same prices, one lookup for each request.
+        "e7d635ac726c3ccd", // Compares model names faster; reports are unchanged.
+        "50aa29fde120323d", // Asking for a changed price list leaves the ledger unchanged.
+        "1b9ccaf22ce7f6e0", // Request ledgers move out of the file details with the next save.
+        "687a4700cf3ac68f", // Resolving prices and folders once leaves the ledger unchanged.
+        "8a193b3aa39bac52", // Leaving empty sessions out of the queue changes when a scan ends, not its rows.
+        "8f0b529415c14241", // Sessions linked from other disks are named after the folder that lists them.
+        "c691a29608ce5462", // Sharing the price lookup memo leaves the ledger unchanged.
+        "43b2792388791835", // Rows and identities written as JSON are read as before and packed by the next save.
+        "8731babb9b71b705", // Compact identities are derived from the stored full text on read.
+        "2fc46f9d7e550265", // 0.88.1: packing Claude rows leaves the Codex ledger unchanged.
         "f9dd062c10e44110", // Published fork 0.87.0.2: 0.87.0 rows; shared accounting keeps rows and reports.
         "d5968757e14c0c1c", // Reading new sessions first keeps existing requests, queues and reports.
         "793ac719ff9f42b9", // Sharing the decoded price catalog leaves the ledger unchanged.
@@ -233,6 +248,22 @@ actor CostUsageStore {
     /// Keep corrected report totals; earlier predecessors still need Fast repricing.
     static let incompatibleRetainedReportPredecessorParserHashes = CostUsageStore.compatiblePredecessorParserHashes
         .subtracting([
+            "3feb38a3e8e73de7",
+            "8ddc35063ca79d1d",
+            "c79d9650918af0b8",
+            "9555b053616a03da",
+            "e7d635ac726c3ccd",
+            "50aa29fde120323d",
+            "1b9ccaf22ce7f6e0",
+            "687a4700cf3ac68f",
+            "8a193b3aa39bac52",
+            "26e8ae5433c93adc",
+            "8f0b529415c14241",
+            "c691a29608ce5462",
+            "43b2792388791835",
+            "8731babb9b71b705",
+            "2fc46f9d7e550265",
+            "da5f20b27d452a13",
             "d5968757e14c0c1c",
             "793ac719ff9f42b9",
             "0b6b97f655230b83",
@@ -274,6 +305,7 @@ actor CostUsageStore {
     var retainedCodexBaseline: RetainedCodexBaseline?
     var retainedCodexRead: RetainedCodexRead?
     var retainedCodexScan: CodexDecodedBaseline?
+    var keptCodexHistories: [KeptCodexHistory] = []
     #if DEBUG
     var codexBaselineReleaseObserverForTesting: (@Sendable () -> Void)?
     #endif
@@ -413,25 +445,66 @@ extension CostUsageStore {
         }
     }
 
-    nonisolated func syncLoadCodexReadView(
-        calendar: Calendar,
-        purpose: CostUsageStoreReadPurpose,
-        sourceScope: OpenCodeLocalHistoryAdapter.ReadScope? = nil) -> CostUsageStoreReadView
+    /// The stored request ledgers of `paths`, or nil if the store has changed since `receipt`.
+    nonisolated func syncLoadCodexRequestLedgers(
+        paths: Set<String>,
+        receipt: CodexBaselineReceipt) -> [String: CostUsageScanner.CodexRequestLedgerState]?
     {
         self.syncWithStoreIsolation { store in
-            store.loadCodexReadView(calendar: calendar, purpose: purpose, sourceScope: sourceScope)
+            guard let stamp = store.codexBaselineStamp(for: receipt),
+                  store.currentDatabaseStamp() == stamp,
+                  let database = store.connection?.handle
+            else { return nil }
+            do {
+                let payloads = try Self.inReadTransaction(database) {
+                    try paths.sorted().reduce(into: [String: Data]()) { payloads, path in
+                        try payloads.merge(Self.readRequestLedgers(
+                            database, path: path, home: store.home, recorder: store.scopedReadWorkRecorderForTesting))
+                        { $1 }
+                    }
+                }
+                // A read transaction pins data_version; validate again only after COMMIT.
+                guard store.currentDatabaseStamp() == stamp else { return nil }
+                let decoder = JSONDecoder()
+                return payloads.compactMapValues {
+                    try? decoder.decode(CostUsageScanner.CodexRequestLedgerState.self, from: $0)
+                }
+            } catch {
+                store.recoverConnectionAfterFailure()
+                return nil
+            }
         }
     }
 
-    nonisolated func syncRetainedCodexReportView(calendar: Calendar) -> CostUsageStoreReadView? {
+    nonisolated func syncLoadCodexReadView(
+        calendar: Calendar,
+        purpose: CostUsageStoreReadPurpose,
+        sourceScope: OpenCodeLocalHistoryAdapter.ReadScope? = nil,
+        report: CodexReportViewRequest? = nil) -> CostUsageStoreReadView
+    {
+        self.syncWithStoreIsolation { store in
+            store.loadCodexReadView(calendar: calendar, purpose: purpose, sourceScope: sourceScope, report: report)
+        }
+    }
+
+    nonisolated func syncRetainedCodexReportView(
+        calendar: Calendar,
+        sourceScope: OpenCodeLocalHistoryAdapter.ReadScope? = nil) -> CostUsageStoreReadView?
+    {
         self.syncWithStoreIsolation { store in
             // Publish only a committed snapshot. A writer, replacement, or idle release falls back to SQLite.
             guard let scan = store.retainedCodexScan,
                   scan.decoded.timeZoneIdentifier == calendar.timeZone.identifier,
                   scan.decoded.files.count == scan.persistence.files.count,
                   let database = store.connection?.handle,
-                  let retries = try? Self.readRetryBufferPresence(
-                      database, home: store.home, recorder: store.scopedReadWorkRecorderForTesting),
+                  let (retries, source) = try? Self.inReadTransaction(database, {
+                      try (
+                          Self.readRetryBufferPresence(
+                              database, home: store.home, recorder: store.scopedReadWorkRecorderForTesting),
+                          sourceScope.map {
+                              try OpenCodeLocalHistoryAdapter.StoredSummary.read(database, scope: $0, purpose: .report)
+                          })
+                  }),
                   store.codexBaselineIsCurrent(scan)
             else { return nil }
             // A malformed retry payload still blocks coverage, even if the scanner dropped its body.
@@ -440,8 +513,31 @@ extension CostUsageStore {
                 cache.files[path]?.codexReadRetryBufferPresence = presence
             }
             return CostUsageStoreReadView(
-                cache: Self.reconciledCodexCache(cache, persistence: scan.persistence), purpose: .report)
+                cache: Self.reconciledCodexCache(cache, persistence: scan.persistence),
+                purpose: .report,
+                source: source)
         }
+    }
+
+    nonisolated func syncDatabaseStamp() -> DatabaseStamp? {
+        self.syncWithStoreIsolation { $0.currentDatabaseStamp() }
+    }
+
+    /// Opens the ledger, so a stamp taken afterwards describes what is read next.
+    nonisolated func syncScannedSources() -> CodexHistorySources? {
+        self.syncWithStoreIsolation { $0.fetchMetadata().scannedSources }
+    }
+
+    nonisolated func syncKeptCodexHistories() -> [KeptCodexHistory] {
+        self.syncWithStoreIsolation { $0.currentKeptCodexHistories() }
+    }
+
+    nonisolated func syncKeep(_ history: KeptCodexHistory) {
+        self.syncWithStoreIsolation { $0.keep(history) }
+    }
+
+    nonisolated func syncForgetKeptCodexHistories() {
+        self.syncWithStoreIsolation { $0.forgetKeptCodexHistories() }
     }
 
     nonisolated func syncLoadCodexReportView(_ request: CodexReportViewRequest) -> CostUsageStoreReadView {
@@ -584,6 +680,7 @@ extension CostUsageStore {
         self.retainedCodexBaseline = nil
         self.retainedCodexRead = nil
         self.retainedCodexScan = nil
+        self.keptCodexHistories = []
     }
 
     /// After a preserved (non-rebuild) failure the connection may still hold an open
@@ -767,19 +864,27 @@ extension CostUsageStore {
 
     private func validateExistingDatabase(_ database: OpaquePointer) throws {
         let state: (storedHash: String, isCurrent: Bool, canAdoptPredecessor: Bool)
+        let integrityChecked: Bool
         try Self.execute(database, "BEGIN")
         do {
             state = try self.databaseCompatibilityState(database)
             guard state.isCurrent || state.canAdoptPredecessor else {
                 throw StoreError.incompatibleSchema
             }
-            try Self.validateDatabaseIntegrity(database, recorder: self.scopedReadWorkRecorderForTesting)
+            integrityChecked = try self.validateDatabaseIntegrity(database)
             try Self.execute(database, "COMMIT")
         } catch {
             try? Self.execute(database, "ROLLBACK")
             throw error
         }
-        if state.isCurrent, try Self.hasUniqueHomePathIndex(database) {
+        if integrityChecked {
+            // Another process may hold the writer lock. Then the next open checks once more.
+            try? Self.execute(
+                database,
+                "INSERT OR REPLACE INTO meta(key, value) "
+                    + "VALUES ('integrity_checked_at', '\(Int64(Date().timeIntervalSince1970))')")
+        }
+        if state.isCurrent, try Self.hasCurrentIndexes(database) {
             return
         }
 
@@ -791,14 +896,16 @@ extension CostUsageStore {
             guard lockedState.isCurrent || lockedState.canAdoptPredecessor else {
                 throw StoreError.incompatibleSchema
             }
-            try Self.validateDatabaseIntegrity(database, recorder: self.scopedReadWorkRecorderForTesting)
             if !lockedState.isCurrent {
                 try self.adoptCompatiblePredecessor(database, storedHash: lockedState.storedHash)
             }
-            // The index is compatible with older readers; keep the persisted schema version unchanged.
-            if try !Self.hasUniqueHomePathIndex(database) {
+            // Older readers work with either set of indexes; keep the persisted schema version unchanged.
+            if try !Self.hasCurrentIndexes(database) {
                 try Self.execute(database, "DROP INDEX IF EXISTS files_home_path_idx")
                 try Self.execute(database, "CREATE UNIQUE INDEX files_home_path_idx ON files(home, path)")
+                for index in Self.obsoleteIndexes {
+                    try Self.execute(database, "DROP INDEX IF EXISTS \(index)")
+                }
             }
             try Self.execute(database, "COMMIT")
         } catch {
@@ -807,11 +914,21 @@ extension CostUsageStore {
         }
     }
 
-    private static func hasUniqueHomePathIndex(_ database: OpaquePointer) throws -> Bool {
-        try self.scalarInt(
+    /// Two served no query, the others repeat a primary key or a unique column. They were almost a fifth of the file.
+    private static let obsoleteIndexes = [
+        "token_snapshots_day_idx", "token_snapshots_timestamp_idx",
+        "usage_rows_file_idx", "buffered_lines_file_idx", "files_path_idx",
+    ]
+
+    private static func hasCurrentIndexes(_ database: OpaquePointer) throws -> Bool {
+        let obsolete = self.obsoleteIndexes.map { "'\($0)'" }.joined(separator: ", ")
+        return try self.scalarInt(
             database,
             "SELECT count(*) FROM pragma_index_list('files') "
                 + "WHERE name = 'files_home_path_idx' AND \"unique\" = 1") == 1
+            && self.scalarInt(
+                database,
+                "SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name IN (\(obsolete))") == 0
     }
 
     private func databaseCompatibilityState(_ database: OpaquePointer) throws -> (
@@ -842,17 +959,20 @@ extension CostUsageStore {
         return (storedHash, isCurrent, canAdoptPredecessor)
     }
 
-    private static func validateDatabaseIntegrity(
-        _ database: OpaquePointer,
-        recorder: CostUsageStoreReadWorkRecorder?) throws
-    {
-        recorder?.recordIntegrityCheck()
-        guard try self.scalarText(database, "PRAGMA quick_check") == "ok" else {
-            throw StoreError.invalidData
-        }
-        guard try self.scalarInt(database, "PRAGMA auto_vacuum") == 2 else {
+    /// The full check reads every page of the file, so it runs once a day. In between, a damaged page is found
+    /// when it is read, which rebuilds the store just the same.
+    private func validateDatabaseIntegrity(_ database: OpaquePointer) throws -> Bool {
+        guard try Self.scalarInt(database, "PRAGMA auto_vacuum") == 2 else {
             throw StoreError.incompatibleSchema
         }
+        let checkedAt = try Self.scalarText(
+            database, "SELECT max(value) FROM meta WHERE key = 'integrity_checked_at'").flatMap(Int64.init)
+        if let checkedAt, (0..<86400).contains(Int64(Date().timeIntervalSince1970) - checkedAt) { return false }
+        self.scopedReadWorkRecorderForTesting?.recordIntegrityCheck()
+        guard try Self.scalarText(database, "PRAGMA quick_check") == "ok" else {
+            throw StoreError.invalidData
+        }
+        return true
     }
 
     private func adoptCompatiblePredecessor(_ database: OpaquePointer, storedHash: String) throws {
@@ -878,6 +998,7 @@ extension CostUsageStore {
         {
             try self.migrateHomeScope(database)
         }
+        try Self.execute(database, Self.requestLedgersTableSQL)
         if storedHash != self.expectedParserHash, !Self.compatiblePredecessorParserHashes.contains(storedHash) {
             try self.preserveArchivedRowsAfterParserChange(database)
         }
@@ -1017,6 +1138,14 @@ extension CostUsageStore {
     CREATE INDEX day_aggregates_home_model_idx ON day_aggregates(home, model, day);
     """
 
+    /// Kept apart from the files: it is most of what the store knows, and only a file that grew needs its own.
+    private static let requestLedgersTableSQL = """
+    CREATE TABLE IF NOT EXISTS request_ledgers (
+        file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+        payload BLOB NOT NULL
+    )
+    """
+
     private static let schemaSQL = """
     CREATE TABLE meta (
         key TEXT PRIMARY KEY NOT NULL,
@@ -1047,7 +1176,6 @@ extension CostUsageStore {
         coverage_until_day TEXT,
         updated_at_ms INTEGER NOT NULL
     );
-    CREATE INDEX files_path_idx ON files(path);
     CREATE UNIQUE INDEX files_home_path_idx ON files(home, path);
     CREATE INDEX files_session_idx ON files(session_id);
     CREATE INDEX files_coverage_idx ON files(coverage_since_day, coverage_until_day);
@@ -1069,15 +1197,12 @@ extension CostUsageStore {
         end_offset INTEGER,
         PRIMARY KEY(file_id, event_index)
     );
-    CREATE INDEX token_snapshots_day_idx ON token_snapshots(day);
-    CREATE INDEX token_snapshots_timestamp_idx ON token_snapshots(file_id, timestamp_ms, event_index);
     CREATE TABLE usage_rows (
         file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
         row_index INTEGER NOT NULL,
         payload BLOB NOT NULL,
         PRIMARY KEY(file_id, row_index)
     );
-    CREATE INDEX usage_rows_file_idx ON usage_rows(file_id, row_index);
     CREATE TABLE file_day_aggregates (
         file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
         day TEXT NOT NULL,
@@ -1124,7 +1249,7 @@ extension CostUsageStore {
         payload BLOB NOT NULL,
         PRIMARY KEY(file_id, kind, line_index)
     );
-    CREATE INDEX buffered_lines_file_idx ON buffered_lines(file_id, kind, line_index);
+    \(requestLedgersTableSQL);
     CREATE TABLE discovery_state (
         home TEXT NOT NULL,
         id INTEGER NOT NULL CHECK (id = 1),

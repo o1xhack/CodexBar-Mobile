@@ -273,12 +273,12 @@ cd CodexBarMobile && xcodegen generate
 # 2. Archive
 xcodebuild -project CodexBarMobile.xcodeproj -scheme CodexBarMobile \
   -destination 'generic/platform=iOS' -configuration Release \
-  -archivePath /tmp/CodexBarMobile.xcarchive archive -allowProvisioningUpdates
+  -archivePath /Volumes/StudioSSD/Developer/BuildScratch/CodexBar/<Run>/CodexBarMobile.xcarchive archive -allowProvisioningUpdates
 
 # 3. Export & upload to App Store Connect
 xcodebuild -exportArchive \
-  -archivePath /tmp/CodexBarMobile.xcarchive \
-  -exportOptionsPlist /tmp/ExportOptions.plist \
+  -archivePath /Volumes/StudioSSD/Developer/BuildScratch/CodexBar/<Run>/CodexBarMobile.xcarchive \
+  -exportOptionsPlist /Volumes/StudioSSD/Developer/BuildScratch/CodexBar/<Run>/ExportOptions.plist \
   -allowProvisioningUpdates
 ```
 

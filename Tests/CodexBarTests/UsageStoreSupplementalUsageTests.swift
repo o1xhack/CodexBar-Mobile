@@ -9,7 +9,7 @@ struct UsageStoreSupplementalUsageTests {
     @Test
     func `deferred Grok reset credits publish after primary usage`() async {
         let store = Self.makeStore(suite: "UsageStoreSupplementalUsageTests-publish")
-        let gate = SupplementalUsageGate()
+        let gate = TestGate()
         let now = Date(timeIntervalSince1970: 1_787_647_576)
         let resetCredits = GrokRateLimitResetCreditsSnapshot(
             expirations: [now.addingTimeInterval(86400)],
@@ -28,16 +28,14 @@ struct UsageStoreSupplementalUsageTests {
         #expect(store.snapshot(for: .grok)?.primary?.usedPercent == 29)
         #expect(store.snapshot(for: .grok)?.grokResetCredits == nil)
 
-        await gate.resume()
-        await Self.waitForResetCredits(in: store)
-
-        #expect(store.snapshot(for: .grok)?.grokResetCredits == resetCredits)
+        gate.open()
+        await expectEventually { store.snapshot(for: .grok)?.grokResetCredits == resetCredits }
     }
 
     @Test
     func `new Grok refresh rejects an older deferred reset snapshot`() async {
         let store = Self.makeStore(suite: "UsageStoreSupplementalUsageTests-stale")
-        let gate = SupplementalUsageGate()
+        let gate = TestGate()
         let firstUpdatedAt = Date(timeIntervalSince1970: 1_787_647_576)
         let secondUpdatedAt = firstUpdatedAt.addingTimeInterval(60)
         let staleCredits = GrokRateLimitResetCreditsSnapshot(
@@ -57,8 +55,8 @@ struct UsageStoreSupplementalUsageTests {
             Self.outcome(snapshot: Self.snapshot(updatedAt: secondUpdatedAt))
         }
         await store.refreshProvider(.grok, allowDisabled: true)
-        await gate.resume()
-        await Self.waitForResetCredits(in: store)
+        gate.open()
+        await yieldForPendingTasks(100)
 
         #expect(store.snapshot(for: .grok)?.updatedAt == secondUpdatedAt)
         #expect(store.snapshot(for: .grok)?.grokResetCredits == nil)
@@ -67,7 +65,7 @@ struct UsageStoreSupplementalUsageTests {
     @Test
     func `empty deferred inventory clears the legacy reset detail row`() async throws {
         let store = Self.makeStore(suite: "UsageStoreSupplementalUsageTests-clear-details")
-        let gate = SupplementalUsageGate()
+        let gate = TestGate()
         let now = Date(timeIntervalSince1970: 1_787_647_576)
         let token = GrokRemainingReset(
             tokenID: "restok_sample",
@@ -76,7 +74,7 @@ struct UsageStoreSupplementalUsageTests {
         let resetCredits = try #require(GrokRemainingResetsFetcher.snapshot(tokens: [token], now: now))
         let initial = Self.snapshot(updatedAt: now)
             .withGrokResetCredits(resetCredits)
-            .replacing(details: .value(GrokRemainingResetsFetcher.detailSections(tokens: [token], now: now)))
+            .replacing(details: .value(GrokRemainingResetsFetcher.detailSections(snapshot: resetCredits, now: now)))
         store._test_providerFetchOutcomeOverride = { _ in
             Self.outcome(
                 snapshot: initial,
@@ -89,11 +87,10 @@ struct UsageStoreSupplementalUsageTests {
         await store.refreshProvider(.grok, allowDisabled: true)
         #expect(store.snapshot(for: .grok)?.detailRow(label: "Limit Reset Credits") != nil)
 
-        await gate.resume()
-        await Self.waitForLegacyResetDetailRemoval(in: store)
+        gate.open()
+        await expectEventually { store.snapshot(for: .grok)?.detailRow(label: "Limit Reset Credits") == nil }
 
         #expect(store.snapshot(for: .grok)?.grokResetCredits == nil)
-        #expect(store.snapshot(for: .grok)?.detailRow(label: "Limit Reset Credits") == nil)
     }
 
     @Test
@@ -120,11 +117,13 @@ struct UsageStoreSupplementalUsageTests {
             makeFetchContext: baseSpec.makeFetchContext)
 
         await store.refreshTokenAccounts(provider: .grok, accounts: accounts)
-        await Self.waitForAccountResetCredits(in: store, count: accounts.count)
+        try await requireEventually {
+            let snapshots = store.accountSnapshots[.grok] ?? []
+            return snapshots.count == accounts.count && snapshots.allSatisfy { $0.snapshot?.grokResetCredits != nil }
+        }
 
         let snapshots = try #require(store.accountSnapshots[.grok])
         #expect(snapshots.map(\.account.id) == accounts.map(\.id))
-        #expect(snapshots.allSatisfy { $0.snapshot?.grokResetCredits != nil })
         let selected = try #require(store.settings.effectiveSelectedTokenAccount(for: .grok))
         let selectedCredits = try #require(
             snapshots.first(where: { $0.account.id == selected.id })?.snapshot?.grokResetCredits)
@@ -164,28 +163,6 @@ struct UsageStoreSupplementalUsageTests {
                 supplementalUsageTask: supplementalUsageTask)),
             attempts: [])
     }
-
-    private static func waitForResetCredits(in store: UsageStore) async {
-        for _ in 0..<100 where store.snapshot(for: .grok)?.grokResetCredits == nil {
-            await Task.yield()
-        }
-    }
-
-    private static func waitForLegacyResetDetailRemoval(in store: UsageStore) async {
-        for _ in 0..<100 where store.snapshot(for: .grok)?.detailRow(label: "Limit Reset Credits") != nil {
-            await Task.yield()
-        }
-    }
-
-    private static func waitForAccountResetCredits(in store: UsageStore, count: Int) async {
-        for _ in 0..<100 {
-            let snapshots = store.accountSnapshots[.grok] ?? []
-            if snapshots.count == count, snapshots.allSatisfy({ $0.snapshot?.grokResetCredits != nil }) {
-                return
-            }
-            await Task.yield()
-        }
-    }
 }
 
 private struct GrokStackedAccountSupplementalStrategy: ProviderFetchStrategy {
@@ -211,23 +188,5 @@ private struct GrokStackedAccountSupplementalStrategy: ProviderFetchStrategy {
 
     func shouldFallback(on _: Error, context _: ProviderFetchContext) -> Bool {
         false
-    }
-}
-
-private actor SupplementalUsageGate {
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var isOpen = false
-
-    func wait() async {
-        guard !self.isOpen else { return }
-        await withCheckedContinuation { continuation in
-            self.continuation = continuation
-        }
-    }
-
-    func resume() {
-        self.isOpen = true
-        self.continuation?.resume()
-        self.continuation = nil
     }
 }

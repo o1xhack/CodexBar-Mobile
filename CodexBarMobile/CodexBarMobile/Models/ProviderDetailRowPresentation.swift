@@ -35,12 +35,25 @@ struct ProviderDetailRowPresentation: Equatable {
         }
         self.value = ProviderDetailLocalization.localizedValue(
             row.value, providerID: providerID, rowLabel: row.label, sectionTitle: sectionTitle, locale: locale)
-        self.secondaryValue = row.secondaryValue.map {
-            ProviderDetailLocalization.localizedValue(
-                $0, providerID: providerID, rowLabel: row.label, sectionTitle: sectionTitle, locale: locale)
+        if providerID == "kiro", row.label == "Credits used", let reset = row.expiresAt {
+            self.secondaryValue = Self.kiroCreditsReset(reset, now: now, locale: locale)
+        } else {
+            self.secondaryValue = row.secondaryValue.map {
+                ProviderDetailLocalization.localizedValue(
+                    $0, providerID: providerID, rowLabel: row.label, sectionTitle: sectionTitle, locale: locale)
+            }
         }
         self.progressFraction = row.progress.map(Self.fraction)
         self.isExpired = false
+    }
+
+    /// Kiro plans without a total put the reset beside the credits used. The Mac's text is in the Mac's language.
+    private static func kiroCreditsReset(_ reset: Date, now: Date, locale: Locale) -> String? {
+        guard reset > now else { return nil }
+        return String(
+            format: MobileLocalizedString.value("Resets %@", defaultValue: "Resets %@", locale: locale),
+            locale: locale,
+            arguments: [reset.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale))])
     }
 
     private init(value: String, secondaryValue: String?, progressFraction: Double?, isExpired: Bool) {

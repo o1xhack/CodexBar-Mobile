@@ -5098,8 +5098,30 @@ private struct NSEInvocationLogSection: View {
 enum MobileReleaseNotesCatalog {
     static let versions: [ReleaseNotesVersion] = [
         ReleaseNotesVersion(
-            version: "3.8.0",
+            version: "3.9.0",
             status: String(localized: "Latest"),
+            summary: String(localized: "Proton Lumo and more monthly limits"),
+            highlights: [
+                .init(
+                    id: "proton-lumo", symbol: "plus.circle",
+                    title: String(localized: "Proton Lumo"),
+                    detail: String(
+                        localized: "See your Proton Lumo API credit balance from your Mac.")),
+                .init(
+                    id: "monthly-limits", symbol: "calendar",
+                    title: String(localized: "More monthly limits"),
+                    detail: String(
+                        localized: "See monthly credits for Alibaba Token Plan and Qwen Cloud, and monthly Vercel Token Pass usage. Kiro now shows your plan, and credits used on plans without a total.")),
+                .init(
+                    id: "complete-costs", symbol: "dollarsign.circle",
+                    title: String(localized: "More complete costs"),
+                    detail: String(
+                        localized: "Costs now include compressed Codex sessions and more Claude models used in Antigravity. Update CodexBar on your Mac to 0.88.3 for everything in this version.")),
+            ],
+            sections: []),
+        ReleaseNotesVersion(
+            version: "3.8.0",
+            status: "",
             summary: String(localized: "More services and clearer credits from your Mac"),
             highlights: [
                 .init(

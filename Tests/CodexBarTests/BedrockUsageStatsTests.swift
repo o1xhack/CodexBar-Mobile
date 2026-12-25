@@ -82,7 +82,6 @@ struct BedrockUsageStatsTests {
             inputTokens: 1_500_000,
             outputTokens: 500_000,
             requestCount: 42,
-            region: "us-east-1",
             updatedAt: Date(timeIntervalSince1970: 1_739_841_600))
 
         let usage = snapshot.toUsageSnapshot()
@@ -105,7 +104,6 @@ struct BedrockUsageStatsTests {
         let snapshot = BedrockUsageSnapshot(
             monthlySpend: 75.5,
             monthlyBudget: nil,
-            region: "us-west-2",
             updatedAt: Date(timeIntervalSince1970: 1_739_841_600))
 
         let usage = snapshot.toUsageSnapshot()
@@ -193,7 +191,6 @@ struct BedrockUsageStatsTests {
 
         #expect(usage.monthlySpend == 42.50)
         #expect(usage.monthlyBudget == 100)
-        #expect(usage.region == "us-east-1")
     }
 
     @Test

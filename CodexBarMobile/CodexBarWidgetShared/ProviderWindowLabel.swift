@@ -61,8 +61,9 @@ enum ProviderWindowLabel {
                 return group + " · " + MobileLocalizedString.value(key, defaultValue: key, locale: locale)
             }
         }
-        if providerID == "vercel", label == "Token Pass 5-hour" {
-            return "Token Pass · " + MobileLocalizedString.value("5-hour", defaultValue: "5-hour", locale: locale)
+        if providerID == "vercel", let label,
+           let key = ["Token Pass 5-hour": "5-hour", "Token Pass monthly": "Monthly"][label] {
+            return "Token Pass · " + MobileLocalizedString.value(key, defaultValue: key, locale: locale)
         }
         if providerID == "raycast", period == .monthly, label == nil || label == "Additional" {
             return MobileLocalizedString.value("Monthly", defaultValue: "Monthly", locale: locale)

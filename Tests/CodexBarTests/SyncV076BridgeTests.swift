@@ -10,8 +10,7 @@ struct SyncV076BridgeTests {
     private let observed = Date(timeIntervalSince1970: 1_791_600_000)
 
     private static func makeStore(suite: String, provider: UsageProvider) throws -> (SettingsStore, UsageStore) {
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let settings = SettingsStore(
             userDefaults: defaults,
             configStore: testConfigStore(suiteName: suite),

@@ -475,12 +475,24 @@ enum PreviewData {
         lastUpdated: Date().addingTimeInterval(-45),
         details: [.init(title: "Credits", rows: [.init(label: "Balance", value: "1,240.5")])])
 
+    static let lumoProvider = ProviderUsageSnapshot(
+        providerID: "lumo",
+        providerName: "Proton Lumo",
+        primary: nil,
+        secondary: nil,
+        accountEmail: nil,
+        loginMethod: nil,
+        statusMessage: nil,
+        isError: false,
+        lastUpdated: Date().addingTimeInterval(-45),
+        details: [.init(title: "API balance", rows: [.init(label: "Balance", value: "12.5 credits")])])
+
     static let sampleSnapshot = SyncedUsageSnapshot(
         providers: [
             claudeProvider, cursorProvider, openRouterProvider, chatGPTProvider, grokProvider,
             kiroProvider, bedrockProvider, moonshotProvider, zaiProvider,
             openAIDashboardProvider, antigravityMultiAccountProvider, morseProvider,
-            higgsfieldProvider,
+            higgsfieldProvider, lumoProvider,
         ],
         syncTimestamp: Date().addingTimeInterval(-45),
         deviceName: "MacBook Pro",

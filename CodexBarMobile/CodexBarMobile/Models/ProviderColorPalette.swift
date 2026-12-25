@@ -159,6 +159,7 @@ enum ProviderColorPalette {
         if normalized == "meshy" { return "B3F12A" }
         if normalized == "higgsfield" { return "C4FF38" }
         if normalized == "googleaiultra" { return "4285F4" }
+        if normalized == "lumo" { return "6D4AFF" }
         return nil
     }
 

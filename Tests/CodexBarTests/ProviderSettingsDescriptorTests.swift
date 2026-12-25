@@ -511,7 +511,6 @@ struct ProviderSettingsDescriptorTests {
             provider: .antigravity,
             store: fixture.store,
             settings: fixture.settings,
-            account: AccountInfo(email: nil, plan: nil),
             hasAccount: false)
         #expect(provider.loginMenuAction(context: menu)?.action == .switchAccount(.antigravity))
         #expect(logins == 0)
@@ -1615,7 +1614,8 @@ extension ProviderSettingsDescriptorTests {
     func makeSettingsFixture(
         suite: String,
         resetConfig: Bool = true,
-        environmentBase: [String: String] = [:]) throws -> ProviderSettingsFixture
+        environmentBase: [String: String] = [:],
+        browserDetection: BrowserDetection = BrowserDetection(cacheTTL: 0)) throws -> ProviderSettingsFixture
     {
         let defaults = InMemoryUserDefaults()
         let settings = SettingsStore(
@@ -1638,7 +1638,7 @@ extension ProviderSettingsDescriptorTests {
             keychainAccessPolicy: .init(setDisabled: { _ in }, isExplicitlyDisabled: { false }))
         let store = UsageStore(
             fetcher: UsageFetcher(environment: [:]),
-            browserDetection: BrowserDetection(cacheTTL: 0),
+            browserDetection: browserDetection,
             settings: settings,
             environmentBase: environmentBase)
         return ProviderSettingsFixture(settings: settings, store: store)
@@ -1669,15 +1669,6 @@ extension ProviderSettingsDescriptorTests {
                         state.statusByID.removeValue(forKey: id)
                     }
                 },
-                lastAppActiveRunAt: { id in state.lastRunAtByID[id] },
-                setLastAppActiveRunAt: { id, date in
-                    if let date {
-                        state.lastRunAtByID[id] = date
-                    } else {
-                        state.lastRunAtByID.removeValue(forKey: id)
-                    }
-                },
-                requestConfirmation: { _ in },
                 runLoginFlow: runLoginFlow)
         }
 
@@ -1693,6 +1684,5 @@ extension ProviderSettingsDescriptorTests {
 
     private final class ProviderSettingsContextState {
         var statusByID: [String: String] = [:]
-        var lastRunAtByID: [String: Date] = [:]
     }
 }

@@ -34,7 +34,7 @@ struct UserFacingLocalizationCoverageTests {
         let providerKey = "Applies to the OpenAI API key, not to token accounts."
         let languages = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "lproj" }
-        #expect(languages.count == 23)
+        #expect(languages.count == AppLanguage.allCases.count - 1)
         for language in languages {
             let identifier = language.deletingPathExtension().lastPathComponent
             let source = try String(contentsOf: language.appendingPathComponent("Localizable.strings"), encoding: .utf8)
@@ -168,9 +168,6 @@ struct UserFacingLocalizationCoverageTests {
             "Sources/CodexBar/Settings/PreferencesSidebar.swift": [
                 "\"Disabled —",
                 ".accessibilityLabel(\"Sort",
-            ],
-            "Sources/CodexBar/StatusItem/StatusItemController+CostMenuCard.swift": [
-                "static let costMenuTitle",
             ],
             "Sources/CodexBar/Menu/UsageBreakdownChartMenuView.swift": [
                 ".value(\"Day\"",

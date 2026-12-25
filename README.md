@@ -26,7 +26,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-6e5aff?style=flat-square)](LICENSE)
 [![Site](https://img.shields.io/badge/site-codexbar.app-16d3b4?style=flat-square)](https://codexbar.app)
 
-<a href="https://codexbar.app"><img src="docs/social.png?v=8760bdbbb9ec2a8b" alt="CodexBar — every AI coding limit in your menu bar. 119 providers." width="100%" /></a>
+<a href="https://codexbar.app"><img src="docs/social.png?v=aad47b874a02a5e8" alt="CodexBar — every AI coding limit in your menu bar. 120 providers." width="100%" /></a>
 
 Tiny macOS 14+ menu bar app that keeps **AI coding-provider limits visible** and shows when each window resets. See the [supported providers](#providers) below. One status item per provider, or Merge Icons mode with a provider switcher. No Dock icon, minimal UI, dynamic bar icons.
 
@@ -213,7 +213,8 @@ See [CLI configuration](docs/cli-configuration.md) for the full flow.
 - [Morse](docs/morse.md) — API key for the account's credit balance, or a limited key's remaining spend and limit.
 - [Meshy](docs/meshy.md) — API key for available account or shared team credits from the official balance endpoint.
 - [Higgsfield](docs/higgsfield.md) — Higgsfield CLI session for the selected workspace’s remaining credits and plan.
-- [Google AI Ultra](docs/googleaiultra.md) — Shared monthly coding-agent allowance and reset from the signed-in Hermes Agent CLI.
+- [Google AI Ultra](docs/googleaiultra.md) — Shared monthly coding-agent allowance and reset from the signed-in Hermes Agent or OMP CLI.
+- [Proton Lumo](docs/lumo.md) — Remaining Lumo API credit balance from the read-only Lumo Code file login or a manual AUTH cookie.
 <!-- End generated provider additions -->
 
 ## Icon & Screenshot
@@ -235,7 +236,7 @@ show an incident indicator.
   invalid preferences resolve to 5 minutes. Manual and fixed 1m, 2m, 5m, 15m, and 30m alternatives remain available.
 - Bundled CLI (`codexbar`) for scripts and CI (including `codexbar cost --provider codex`, `claude`, or `both` for local cost usage); macOS and Linux CLI builds available.
 - WidgetKit widgets for supported providers.
-- Localized app and website with a shared 23-language catalog, automatic website detection, persistent pickers, and RTL support.
+- Localized app and website with a shared 24-language catalog, automatic website detection, persistent pickers, and RTL support.
 - [Linux desktop app](Integrations/Linux/README.md) and [Omarchy widget](Integrations/Omarchy/README.md) are available alongside the macOS app and CLI.
 - Optional session quota notifications and weekly-reset confetti.
 - Privacy-first: on-device parsing by default; browser cookies are opt-in and reused (no passwords stored).

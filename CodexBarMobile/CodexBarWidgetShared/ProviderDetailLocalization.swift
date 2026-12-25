@@ -27,6 +27,8 @@ enum ProviderDetailLocalization {
         "siliconflow", "tripo", "googledeveloper", "trustedrouter", "morse",
         // Upstream v0.88.0 credit providers.
         "meshy", "higgsfield",
+        // Upstream v0.88.2 credit provider.
+        "lumo",
     ]
 
     /// Stable semantic labels currently emitted by bundled provider detail
@@ -100,6 +102,8 @@ enum ProviderDetailLocalization {
         // Upstream v0.88: Claude Duet, uncapped Codex accounts, Vercel Token Pass and Ollama activity.
         "Claude Duet credit", "Monthly credits", "Remaining credit", "5-hour window",
         "Models (last 24 hours)", "Models (last 30 days)", "Daily requests (UTC)", "requests",
+        // Upstream v0.88.2–v0.88.3: Proton Lumo and Vercel Token Pass monthly usage.
+        "API balance", "Monthly usage",
     ]
 
     /// These sections deliberately use provider-returned account, team, model,
@@ -191,9 +195,47 @@ enum ProviderDetailLocalization {
                 defaultValue: message,
                 locale: locale)
         }
-        guard !isError, message == SyncStatusNote.limitsUnavailable else { return message }
+        if isError {
+            // The Mac's countdown is frozen at push time, so the phone only says to retry later.
+            let isLumoCountdown = message.hasPrefix("Lumo is rate limiting requests. Try again in ")
+            let key = isLumoCountdown ? "Lumo is rate limiting requests. Try again later." : message
+            guard self.macErrorMessages.contains(key) else { return message }
+            return MobileLocalizedString.value(key, defaultValue: key, locale: locale)
+        }
+        guard message == SyncStatusNote.limitsUnavailable else { return message }
         return MobileLocalizedString.value("mac_note_limits_unavailable", defaultValue: message, locale: locale)
     }
+
+    /// Upstream v0.88.2–v0.88.3 errors, exactly as the Mac writes them. Other errors stay verbatim.
+    private static let macErrorMessages: Set<String> = [
+        "Use a Lumo Code file login or set LUMO_COOKIE to one AUTH-<UID>=<value> cookie.",
+        "Proton rejected the Lumo client version. Update CodexBar and try again.",
+        "Lumo Code session expired. Run lumo keys to renew it, or lumo login to sign in again.",
+        "Lumo session expired. Replace the AUTH cookie from lumo.proton.me.",
+        "Check that your account can view the Lumo API balance.",
+        "Lumo is rate limiting requests. Try again later.",
+        "Lumo could not report the API credit balance. Try again later.",
+        "Lumo returned an invalid credit balance. Update CodexBar and try again.",
+        "Sign in to Google AI Ultra in Hermes Agent or OMP, then refresh.",
+        "CLI not found. Install Hermes Agent or OMP and sign in.",
+        "Multiple Google AI Ultra accounts. Use an OMP profile with one Ultra account.",
+        "Invalid OMP profile name.",
+        "Kimi Cookie source is Off. Choose Automatic or Manual to use Web.",
+        "Kimi Cookie source is Manual. Paste a valid kimi-auth token or Cookie header.",
+        "Save both Volcengine keys in Doubao settings, or clear both and set the pair in the environment.",
+        "WorkBuddy session expired. Sign in at www.workbuddy.cn, then replace the Cookie header in "
+            + "CodexBar Settings. For a saved session, choose Edit.",
+        "WorkBuddy session expired. Sign in at www.workbuddy.cn.",
+        "Sign in to Google AI Ultra in Hermes, then refresh.",
+        "Hermes usage unavailable. Check your Google AI Ultra sign-in and update the Hermes Google plugin.",
+        "Invalid Hermes usage report.",
+        "Hermes usage timed out.",
+        "Sign in to Google AI Ultra in OMP, then refresh.",
+        "OMP usage unavailable. Check your Google AI Ultra sign-in and update OMP.",
+        "Invalid OMP usage report.",
+        "OMP usage timed out.",
+        "Could not parse Xiaomi MiMo balance: Invalid balance response",
+    ]
 
     /// Upstream v0.74 (#3395): `ClaudeOAuthCredentialsError.credentialsChanged` on the Mac.
     static func isClaudeCredentialsChangedMessage(_ message: String) -> Bool {
@@ -328,6 +370,13 @@ enum ProviderDetailLocalization {
             return MobileLocalizedString.value("langdock_value_no_included_limits", defaultValue: value, locale: locale)
         case "museai":
             return self.localizedAmountLeft(value, locale: locale) ?? value
+        case "alibabatokenplan":
+            return self.localizedAlibabaCredits(value, locale: locale) ?? value
+        case "lumo":
+            if value == "1 credit" {
+                return MobileLocalizedString.value(value, defaultValue: value, locale: locale)
+            }
+            return self.localizedV074Value(value, locale: locale)
         case "aerostack", "cosmic", "qwencloud", "sailresearch", "sofya", "tavily", "tinyapi":
             return self.localizedV074Value(value, locale: locale)
         case "flora":
@@ -849,6 +898,15 @@ enum ProviderDetailLocalization {
             localized.append(self.localizedFormat(match.format, argument: amount, locale: locale))
         }
         return localized.joined(separator: " · ")
+    }
+
+    /// Alibaba Token Plan: "<used> / <total> credits used", or "left" when only the remainder is known.
+    private static func localizedAlibabaCredits(_ value: String, locale: Locale) -> String? {
+        if let left = self.localizedCreditsLeft(value, locale: locale) { return left }
+        let suffix = " credits used"
+        guard value.hasSuffix(suffix) else { return nil }
+        return self.localizedFormat(
+            "%@ credits used", argument: String(value.dropLast(suffix.count)), locale: locale)
     }
 
     /// WorkBuddy: "1,200 / 5,000 credits left".

@@ -111,8 +111,20 @@ public struct OpenCodexUsageEntry: Sendable, Equatable {
         return self.usage?.resolvedTotalCount ?? .init()
     }
 
-    public var displayAccountLabel: String {
-        self.accountLogLabel ?? "main"
+    static func dedupedAndSorted(
+        _ entries: [Self],
+        within window: ClosedRange<Date>? = nil) -> [Self]
+    {
+        // Last record wins even when the replacement falls outside the requested window.
+        var unique: [String: Self] = [:]
+        unique.reserveCapacity(entries.count)
+        for entry in entries {
+            unique[entry.requestID] = entry
+        }
+        return unique.values.lazy.filter { window?.contains($0.timestamp) ?? true }.sorted {
+            if $0.timestamp != $1.timestamp { return $0.timestamp < $1.timestamp }
+            return $0.requestID < $1.requestID
+        }
     }
 
     static func normalizedAccountLogLabel(_ value: String?) -> String? {

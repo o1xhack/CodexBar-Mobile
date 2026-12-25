@@ -396,7 +396,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSUIElement</key><true/>
     <key>LSEnvironment</key>
     <dict>
-        <key>MallocLargeCache</key><string>0</string>
+        <key>MallocSpaceEfficient</key><string>1</string>
     </dict>
     <key>CFBundleIconFile</key><string>Icon</string>
     <key>NSHumanReadableCopyright</key><string>Based on CodexBar by Peter Steinberger. © 2026 Yuxiao Wang. MIT License.</string>

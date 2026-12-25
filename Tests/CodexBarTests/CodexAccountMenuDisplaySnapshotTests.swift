@@ -8,15 +8,9 @@ import Testing
 @MainActor
 struct CodexAccountMenuDisplaySnapshotTests {
     private func makeSettings() -> SettingsStore {
-        let suite = "CodexAccountMenuDisplaySnapshotTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        defaults.set(true, forKey: "providerDetectionCompleted")
-        let settings = SettingsStore(
-            userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suite),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
+        let settings = testSettingsStore(suiteName: "CodexAccountMenuDisplaySnapshotTests") { defaults in
+            defaults.set(true, forKey: "providerDetectionCompleted")
+        }
         settings.providerDetectionCompleted = true
         return settings
     }
@@ -233,7 +227,7 @@ struct CodexAccountMenuDisplaySnapshotTests {
         }
 
         let task = Task { await settings.revalidateCodexAccountMenuProjection() }
-        await probe.waitUntilCalled()
+        await expectEventually { probe.callCount > 0 }
         settings.invalidateCodexAccountReconciliationSnapshotCache()
         probe.release()
 
@@ -295,7 +289,7 @@ struct CodexAccountMenuDisplaySnapshotTests {
         controller.menuWillOpen(menu)
         let revalidation = try #require(controller.codexAccountMenuProjectionRevalidationTask)
         controller.menuWillOpen(menu)
-        await probe.waitUntilCalled()
+        await expectEventually { probe.callCount > 0 }
 
         #expect(probe.callCount == 1)
         #expect(probe.loadedOffMainThread)
@@ -375,12 +369,6 @@ private final class CodexAccountSnapshotLoaderProbe: @unchecked Sendable {
             self.releaseSemaphore.wait()
         }
         return self.snapshot
-    }
-
-    func waitUntilCalled() async {
-        while self.callCount == 0 {
-            await Task.yield()
-        }
     }
 
     func release() {

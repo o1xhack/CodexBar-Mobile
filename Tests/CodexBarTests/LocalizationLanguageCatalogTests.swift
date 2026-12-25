@@ -9,7 +9,7 @@ struct LocalizationLanguageCatalogTests {
             #expect(L("Accounts") == "حساب\u{200C}ها")
         }
         CodexBarLocalizationOverride.$appLanguage.withValue("ar") {
-            #expect(L("Google accounts") == "حسابات Google")
+            #expect(L("Accounts") == "الحسابات")
         }
     }
 
@@ -176,6 +176,7 @@ struct LocalizationLanguageCatalogTests {
         "language_persian",
         "language_thai",
         "language_galician",
+        "language_czech",
     ]
 
     @Test
@@ -254,12 +255,6 @@ struct LocalizationLanguageCatalogTests {
     }
 
     @Test
-    func `app language catalog includes Galician`() {
-        #expect(AppLanguage.allCases.contains(.galician))
-        #expect(AppLanguage.galician.rawValue == "gl")
-    }
-
-    @Test
     func `adaptive activity consent is localized in every app language`() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -325,6 +320,7 @@ struct LocalizationLanguageCatalogTests {
             .galician: "Galego",
             .catalan: "Català",
             .swedish: "Svenska",
+            .czech: "Čeština",
         ]
 
         #expect(expected.count == AppLanguage.allCases.count)
@@ -342,41 +338,38 @@ struct LocalizationLanguageCatalogTests {
 
     @Test
     func `system language preserves an external Apple Languages override`() {
-        Self.withTemporaryDefaults(for: #function) { defaults, _ in
-            defaults.set(["de"], forKey: "AppleLanguages")
+        let defaults = InMemoryUserDefaults()
+        defaults.set(["de"], forKey: "AppleLanguages")
 
-            AppLanguagePreferenceMigration.clearLegacyOverrideIfOwned(
-                storedAppLanguage: "",
-                defaults: defaults)
+        AppLanguagePreferenceMigration.clearLegacyOverrideIfOwned(
+            storedAppLanguage: "",
+            defaults: defaults)
 
-            #expect(defaults.stringArray(forKey: "AppleLanguages") == ["de"])
-        }
+        #expect(defaults.stringArray(forKey: "AppleLanguages") == ["de"])
     }
 
     @Test
     func `matching legacy language override is cleared`() {
-        Self.withTemporaryDefaults(for: #function) { defaults, suiteName in
-            defaults.set(["ja"], forKey: "AppleLanguages")
+        let defaults = InMemoryUserDefaults()
+        defaults.set(["ja"], forKey: "AppleLanguages")
 
-            AppLanguagePreferenceMigration.clearLegacyOverrideIfOwned(
-                storedAppLanguage: "ja",
-                defaults: defaults)
+        AppLanguagePreferenceMigration.clearLegacyOverrideIfOwned(
+            storedAppLanguage: "ja",
+            defaults: defaults)
 
-            #expect(defaults.persistentDomain(forName: suiteName)?["AppleLanguages"] == nil)
-        }
+        #expect(defaults.object(forKey: "AppleLanguages") == nil)
     }
 
     @Test
     func `unrelated external language override is preserved`() {
-        Self.withTemporaryDefaults(for: #function) { defaults, _ in
-            defaults.set(["de"], forKey: "AppleLanguages")
+        let defaults = InMemoryUserDefaults()
+        defaults.set(["de"], forKey: "AppleLanguages")
 
-            AppLanguagePreferenceMigration.clearLegacyOverrideIfOwned(
-                storedAppLanguage: "ja",
-                defaults: defaults)
+        AppLanguagePreferenceMigration.clearLegacyOverrideIfOwned(
+            storedAppLanguage: "ja",
+            defaults: defaults)
 
-            #expect(defaults.stringArray(forKey: "AppleLanguages") == ["de"])
-        }
+        #expect(defaults.stringArray(forKey: "AppleLanguages") == ["de"])
     }
 
     @Test
@@ -417,6 +410,13 @@ struct LocalizationLanguageCatalogTests {
                 "quit_app": "Saír de CodexBar",
                 "terminal_app_title": "Terminal predeterminado",
                 "terminal_app_subtitle": "Terminal usado pola acción Abrir terminal",
+            ],
+            "cs": [
+                "language_czech": "Čeština",
+                "tab_general": "Obecné",
+                "quit_app": "Ukončit CodexBar",
+                "terminal_app_title": "Výchozí terminál",
+                "terminal_app_subtitle": "Terminál používaný akcí Otevřít terminál",
             ],
             "ca": [
                 "Projects": "Projectes",
@@ -462,19 +462,20 @@ struct LocalizationLanguageCatalogTests {
         #expect(german["refresh_manual"] == "Manuell")
     }
 
-    @Test
-    func `galician localization matches the English catalog`() throws {
+    @Test(arguments: [(AppLanguage.galician, "gl"), (.czech, "cs")])
+    func `Galician and Czech match the English catalog`(option: AppLanguage, language: String) throws {
+        #expect(AppLanguage.allCases.contains(option))
+        #expect(option.rawValue == language)
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let resourcesURL = root.appendingPathComponent("Sources/CodexBar/Resources")
-        let englishURL = resourcesURL.appendingPathComponent("en.lproj/Localizable.strings")
-        let galicianURL = resourcesURL.appendingPathComponent("gl.lproj/Localizable.strings")
-        let english = try #require(NSDictionary(contentsOf: englishURL) as? [String: String])
-        let galician = try #require(NSDictionary(contentsOf: galicianURL) as? [String: String])
-
-        #expect(Set(galician.keys) == Set(english.keys))
+        let resources = root.appendingPathComponent("Sources/CodexBar/Resources")
+        func keys(_ locale: String) throws -> Set<String> {
+            let url = resources.appendingPathComponent("\(locale).lproj/Localizable.strings")
+            return try Set(#require(NSDictionary(contentsOf: url) as? [String: String]).keys)
+        }
+        #expect(try keys(language) == keys("en"))
     }
 
     @Test
@@ -489,7 +490,7 @@ struct LocalizationLanguageCatalogTests {
             includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "lproj" }
 
-        #expect(catalogs.count == 23)
+        #expect(catalogs.count == AppLanguage.allCases.count - 1)
         for catalogURL in catalogs {
             let stringsURL = catalogURL.appendingPathComponent("Localizable.strings")
             let catalog = try #require(NSDictionary(contentsOf: stringsURL) as? [String: String])
@@ -514,7 +515,7 @@ struct LocalizationLanguageCatalogTests {
             includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "lproj" }
 
-        #expect(catalogs.count == 23)
+        #expect(catalogs.count == AppLanguage.allCases.count - 1)
         for catalogURL in catalogs {
             let stringsURL = catalogURL.appendingPathComponent("Localizable.strings")
             let catalog = try #require(NSDictionary(contentsOf: stringsURL) as? [String: String])
@@ -676,7 +677,6 @@ struct LocalizationLanguageCatalogTests {
         #expect(turkish["language_turkish"] == "Türkçe")
         #expect(turkish["tab_general"] == "Genel")
         #expect(turkish["quit_app"] == "CodexBar'dan Çık")
-        #expect(turkish["display_mode_percent_desc"]?.contains("%45") == true)
         #expect(turkish["session_depleted_notification_body"]?.hasPrefix("0% kaldı.") == true)
 
         let format = try #require(turkish["quota_warning_notification_body"])
@@ -709,8 +709,7 @@ struct LocalizationLanguageCatalogTests {
         #expect(Set(italian.keys) == Set(english.keys))
         #expect(italian["Individual credits"] == "Crediti individuali")
         #expect(italian["Workspace"] == "Spazio di lavoro")
-        #expect(italian["display_mode_reset_time"] == "Ora di reimpostazione")
-        #expect(italian["display_mode_reset_time_desc"]?.contains("↻ 15:56") == true)
+        #expect(italian["Resets %@"] == "Si resetta %@")
         #expect(italian["ory_session_…=…; csrftoken=…"] == "ory_session_…=…; csrftoken=…")
         #expect(italian["quota_warning_notifications_subtitle"]?.contains("scende sotto") == true)
         #expect(italian["metric_mistral_payg"] == "A consumo")
@@ -756,7 +755,6 @@ struct LocalizationLanguageCatalogTests {
         "GitHub cookies",
         "Google AI Ultra",
         "Google Developer Program",
-        "Google OAuth",
         "Grok Build",
         "Grok CLI",
         "Helmcode Cloud",
@@ -776,6 +774,7 @@ struct LocalizationLanguageCatalogTests {
         "OpenDesign",
         "Output",
         "Pro",
+        "Proton Lumo",
         "Select",
         "SiliconFlow",
         "Singapore",
@@ -791,7 +790,6 @@ struct LocalizationLanguageCatalogTests {
         "__raycast_session=…; csrf_token=…",
         "abliteration.ai",
         "ak_…",
-        "antigravity-cli-usage",
         "antigravity-cli-version",
         "byte_unit_byte",
         "byte_unit_gigabyte",
@@ -821,6 +819,7 @@ struct LocalizationLanguageCatalogTests {
         "https://sub2api.example.com",
         "kilo_...",
         "language_arabic",
+        "language_czech",
         "language_galician",
         "language_italian",
         "language_persian",
@@ -924,8 +923,7 @@ extension LocalizationLanguageCatalogTests {
         #expect(Set(polish.keys) == Set(english.keys))
         #expect(polish["Individual credits"] == "Kredyty indywidualne")
         #expect(polish["Workspace"] == "Obszar roboczy")
-        #expect(polish["display_mode_reset_time"] == "Godzina resetu")
-        #expect(polish["display_mode_reset_time_desc"]?.contains("↻ 15:56") == true)
+        #expect(polish["Resets %@"] == "Reset %@")
     }
 
     @Test
@@ -979,17 +977,6 @@ extension LocalizationLanguageCatalogTests {
         let english = try #require(NSDictionary(contentsOf: enURL) as? [String: String])
         let localized = try #require(NSDictionary(contentsOf: localizedURL) as? [String: String])
         return (english, localized)
-    }
-
-    private static func withTemporaryDefaults(
-        for testName: String,
-        _ body: (UserDefaults, String) -> Void)
-    {
-        let suiteName = "LocalizationLanguageCatalogTests.\(testName).\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        body(defaults, suiteName)
     }
 }
 

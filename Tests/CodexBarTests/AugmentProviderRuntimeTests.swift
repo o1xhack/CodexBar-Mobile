@@ -7,6 +7,26 @@ import Testing
 @Suite(.serialized)
 struct AugmentProviderRuntimeTests {
     @Test
+    func `failed automatic session search discards the old keepalive deadline`() throws {
+        let settings = testSettingsStore(suiteName: "Augment-missing-session", userDefaults: InMemoryUserDefaults())
+        let metadata = try #require(ProviderRegistry.shared.metadata[.augment])
+        settings.setProviderEnabled(provider: .augment, metadata: metadata, enabled: true)
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing)
+        let runtime = AugmentProviderRuntime()
+        let context = ProviderRuntimeContext(provider: .augment, settings: settings, store: store)
+        runtime.start(context: context)
+        defer { runtime.stop(context: context) }
+        let keepalive = try #require(runtime.keepalive)
+        keepalive.nextSessionCheck = .distantFuture
+        runtime.providerDidFail(context: context, provider: .augment, error: AugmentStatusProbeError.noSessionCookie)
+        #expect(keepalive.nextSessionCheck == nil)
+    }
+
+    @Test
     func `disabled forced refresh leaves cookie cache untouched`() async {
         let settings = testSettingsStore(suiteName: "Augment-disabled-force", userDefaults: InMemoryUserDefaults())
         let store = UsageStore(
@@ -26,15 +46,7 @@ struct AugmentProviderRuntimeTests {
 
     @Test
     func `repeated stop only reports a running keepalive once`() throws {
-        let suite = "AugmentProviderRuntimeTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-        let settings = SettingsStore(
-            userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suite),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore(),
-            augmentCookieStore: InMemoryCookieHeaderStore())
+        let settings = testSettingsStore(suiteName: "AugmentProviderRuntimeTests")
         let metadata = try #require(ProviderRegistry.shared.metadata[.augment])
         settings.setProviderEnabled(provider: .augment, metadata: metadata, enabled: true)
 

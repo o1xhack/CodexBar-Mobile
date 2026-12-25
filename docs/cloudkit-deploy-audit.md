@@ -161,3 +161,7 @@ published `v0.79.0.1-mobile.3.1.0` → release `c6cbe728b9161cac0f816071e270669e
 ## 2026-12-23：v0.88.1.1-mobile.3.7.1 候选代码审计（iOS 3.8.0）
 
 相对最新 published `v0.87.0.2-mobile.3.7.0`，`Shared/iCloud` 和 `Scripts/cloudkit` 无 diff，`providerPayloadVersion` 仍为 1。`SyncRateWindow.isBlockedByWeeklyLimit` 是既有 JSON payload 内的可选字段；Codex 无上限额度复用 `details`。QuotaProviderList 只追加 Google AI Ultra，复用既有 QuotaTransition 的运行时 zone/subscription。启动保护只改变上传和删除的时机。没有新增 record type、CloudKit 字段、索引或查询。结论 **NO_DEPLOY（代码审计）**。未执行 Production export/deploy。签名产物的 entitlement 和 16 组合替代验证见 Research 098。
+
+## 2026-12-24：v0.88.3.1-mobile.3.8.0 候选代码审计（iOS 3.9.0）
+
+相对最新 published `v0.88.1.1-mobile.3.7.1`，`Shared/iCloud` 和 `Scripts/cloudkit` 无 diff，`providerPayloadVersion` 仍为 1，JSON payload 没有新字段。QuotaProviderList 只追加 Vercel，复用既有 QuotaTransition 的运行时 zone/subscription。SyncCoordinator 只改变既有字段的取值。没有新增 record type、CloudKit 字段、索引或查询。结论 **NO_DEPLOY（代码审计）**。未执行 Production export/deploy。签名产物的 entitlement 和 16 组合替代验证见 Research 099。

@@ -3,7 +3,6 @@ import Foundation
 
 @MainActor
 final class AugmentProviderRuntime: ProviderRuntime {
-    let id: UsageProvider = .augment
     private var keepaliveGeneration = UUID()
     private(set) var keepalive: AugmentSessionKeepalive?
     #if DEBUG
@@ -34,9 +33,12 @@ final class AugmentProviderRuntime: ProviderRuntime {
     }
 
     func providerDidFail(context: ProviderRuntimeContext, provider: UsageProvider, error: Error) {
-        guard provider == .augment else { return }
-        let message = error.localizedDescription
-        guard message.contains("session expired"), let keepalive = self.keepalive else { return }
+        guard provider == .augment, let keepalive = self.keepalive else { return }
+        if case AugmentStatusProbeError.noSessionCookie = error, context.settings.augmentCookieSource == .auto {
+            keepalive.nextSessionCheck = nil
+            return
+        }
+        guard case AugmentStatusProbeError.sessionExpired = error else { return }
         context.store.augmentLogger.warning("Augment session expired; triggering recovery")
         Task { [weak self, weak keepalive] in
             guard let self, let keepalive, self.keepalive === keepalive else { return }
@@ -65,14 +67,8 @@ final class AugmentProviderRuntime: ProviderRuntime {
         context.store.augmentLogger.info(
             "Augment keepalive check",
             metadata: [
-                "enabled": context.store.isEnabled(.augment) ? "1" : "0",
                 "available": context.store.isProviderAvailable(.augment) ? "1" : "0",
             ])
-
-        guard context.store.isEnabled(.augment) else {
-            context.store.augmentLogger.warning("Augment keepalive not started (provider disabled)")
-            return
-        }
 
         let logger: (String) -> Void = { [augmentLogger = context.store.augmentLogger] message in
             augmentLogger.verbose(message)

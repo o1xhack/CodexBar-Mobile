@@ -26,7 +26,12 @@ struct UsageMenuCardView: View {
 
         struct Metric: Identifiable {
             struct LinePresentation: Equatable {
-                let titleText: String
+                let title: String
+                let percentText: String
+                var titleText: String {
+                    "\(self.title) \(self.percentText)"
+                }
+
                 let resetText: String?
                 let metaText: String?
             }
@@ -48,7 +53,6 @@ struct UsageMenuCardView: View {
             var warningMarkerPercents: [Double] = []
             var workdayMarkerPercents: [Double] = []
             var workdayTickAppearance: WorkdayTickAppearance = .subtle
-            let cardStyle = false
             var sessionEquivalentDetail: UsagePaceText.SessionEquivalentDetail?
             var isSyntheticCreditLane = false
             var retainedMeasurementOverride: Bool?
@@ -75,7 +79,8 @@ struct UsageMenuCardView: View {
             func linePresentation(title: String) -> LinePresentation {
                 let parts = self.metaParts
                 return LinePresentation(
-                    titleText: "\(title) \(self.percentLabel)",
+                    title: title,
+                    percentText: self.percentLabel,
                     resetText: self.resetText,
                     metaText: parts.isEmpty ? nil : parts.joined(separator: " · "))
             }
@@ -780,8 +785,7 @@ extension UsageMenuCardView.Model {
                 metadata: input.metadata,
                 snapshot: input.snapshot,
                 credits: input.credits,
-                error: input.creditsError,
-                preferredCurrencyCode: input.preferredCurrencyCode)
+                error: input.creditsError)
         }
         let creditsText = PersonalInfoRedactor.redactEmails(in: rawCreditsText, isEnabled: input.hidePersonalInfo)
         let creditsProgressPercent = Self.creditsProgressPercent(credits: input.credits)
@@ -1053,7 +1057,7 @@ extension UsageMenuCardView.Model {
                 title: labels.tertiary,
                 percent: Self.clamped(input.usageBarsShowUsed ? opus.usedPercent : opus.remainingPercent),
                 percentStyle: percentStyle,
-                resetText: opusResetText,
+                resetText: tertiaryDetailText != nil && opus.resetsAt == nil ? nil : opusResetText,
                 detailText: tertiaryDetailText,
                 warningMarkerPercents: Self.warningMarkerPercents(
                     thresholds: input.quotaWarningThresholds[.weekly],
@@ -1185,9 +1189,6 @@ extension UsageMenuCardView.Model {
         {
             paceDetail = PaceDetail(
                 leftLabel: String(format: L("%@ of %@ bonus credits left"), bonus.value, totalText))
-        }
-        if input.provider == .alibaba || input.provider == .alibabatokenplan {
-            weeklyDetailText = Self.nonEmptyResetDescription(weekly)
         }
         if [.copilot, .zenmux].contains(input.provider), let detail = Self.trimmedResetDescription(weekly) {
             paceDetail = PaceDetail(leftLabel: detail)

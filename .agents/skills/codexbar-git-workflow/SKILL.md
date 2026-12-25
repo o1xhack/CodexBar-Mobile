@@ -117,8 +117,9 @@ merge, auto-merge, tags or release/upload actions.
 ### Local review before every push
 
 Self-review the complete base-to-candidate diff, then use an independent local
-Codex review agent to inspect it with the relevant callers, tests, configuration
-and release inputs. Save the actual report and reviewed commit (plus dirty-diff
+review agent to inspect it with the relevant callers, tests, configuration and
+release inputs. The user chooses the model; the default is Claude Opus 5.6, and
+GitHub Codex reviews the PR afterwards. Save the actual report and reviewed commit (plus dirty-diff
 fingerprint if needed). Fix all findings, rerun affected checks and repeat the
 independent review until clean. Review commits after the last clean local result
 before pushing again, including fixes prompted by the remote review. A local

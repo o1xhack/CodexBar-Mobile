@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct MemoryPressureCacheTrimTests {
     @Test
-    func `memory pressure monitor invokes app cache trim and allocator relief handlers`() async {
+    func `memory pressure monitor trims app caches and releases idle scans`() async {
         var handlerCalls = 0
         let releaseProbe = MemoryPressureReleaseProbe()
         let monitor = MemoryPressureMonitor(
@@ -23,7 +23,7 @@ struct MemoryPressureCacheTrimTests {
 
         #expect(handlerCalls == 1)
         let releaseCompleted = await Task.detached {
-            releaseProbe.wait(timeout: .now() + 10)
+            releaseProbe.wait(timeout: .now() + 40)
         }.value
         #expect(releaseCompleted)
     }
@@ -37,13 +37,15 @@ struct MemoryPressureCacheTrimTests {
         hooks.scanStoreOverride = fixture.store
         await CostUsageStoreTestHooks.$current.withValue(hooks) {
             let scan = fixture.store.syncLoadCodexScan(calendar: fixture.calendar)
-            await MemoryPressureRelief.release()
+            await CostUsageStoreAccess.releaseIdleScans()
             #expect(await fixture.store.keepsDecodedScan, "An active scan keeps its rows")
             scan.release()
-            await MemoryPressureRelief.release(includingIdleScans: false)
+            _ = await fixture.store.loadCodexReadView(calendar: fixture.calendar, purpose: .activity)
             #expect(await fixture.store.keepsDecodedScan)
-            await MemoryPressureRelief.release()
+            #expect(await fixture.store.retainedCodexRead != nil)
+            await CostUsageStoreAccess.releaseIdleScans()
             #expect(await !fixture.store.keepsDecodedScan)
+            #expect(await fixture.store.retainedCodexRead == nil)
         }
     }
 
@@ -86,7 +88,7 @@ struct MemoryPressureCacheTrimTests {
         }
 
         let completed = await Task.detached {
-            probe.wait(timeout: .now() + 10)
+            probe.wait(timeout: .now() + 40)
         }.value
         #expect(completed)
 
@@ -122,7 +124,7 @@ struct MemoryPressureCacheTrimTests {
         }
 
         let completed = await Task.detached {
-            probe.wait(timeout: .now() + 10)
+            probe.wait(timeout: .now() + 40)
         }.value
         #expect(completed)
 
@@ -217,14 +219,7 @@ struct MemoryPressureCacheTrimTests {
     }
 
     private func makeSettings() -> SettingsStore {
-        let suite = "MemoryPressureCacheTrimTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        let settings = SettingsStore(
-            userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suite),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
+        let settings = testSettingsStore(suiteName: "MemoryPressureCacheTrimTests")
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = false

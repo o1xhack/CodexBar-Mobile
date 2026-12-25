@@ -71,6 +71,25 @@ struct UsageStoreHighestUsageTests {
     }
 
     @Test
+    func `highest usage keeps Doubao until all personal Agent Plan quotas are exhausted`() {
+        let store = self.makeStore(suite: #function, providers: [.doubao])
+        store.settings.setMenuBarMetricPreference(.automatic, for: .doubao)
+        func update(weekly: Double) {
+            let snapshot = DoubaoCodingPlanUsage(status: nil, updateTime: nil, quotas: [
+                .init(level: "agent_5h", percent: 100, resetTime: nil),
+                .init(level: "agent_weekly", percent: weekly, resetTime: nil),
+                .init(level: "agent_team_5h", percent: 10, resetTime: nil),
+            ]).toUsageSnapshot(updatedAt: Date())
+            store._setSnapshotForTesting(snapshot, provider: .doubao)
+        }
+
+        update(weekly: 20)
+        #expect(store.providerWithHighestUsage()?.provider == .doubao)
+        update(weekly: 100)
+        #expect(store.providerWithHighestUsage() == nil)
+    }
+
+    @Test
     func `skips fully used providers`() {
         let store = self.makeStore(suite: "UsageStoreHighestUsageTests-skips", providers: [.codex, .claude])
 
@@ -176,9 +195,7 @@ struct UsageStoreHighestUsageTests {
     }
 
     @Test
-    func `automatic metric ignores unclassified antigravity compact fallback until exhausted priority is enabled`()
-        throws
-    {
+    func `automatic metric ignores unclassified antigravity compact fallback until exhausted priority is enabled`() {
         let store = self.makeStore(
             suite: "UsageStoreHighestUsageTests-antigravity-unclassified",
             providers: [.codex, .antigravity])
@@ -188,19 +205,7 @@ struct UsageStoreHighestUsageTests {
             primary: RateWindow(usedPercent: 50, windowMinutes: nil, resetsAt: nil, resetDescription: nil),
             secondary: nil,
             updatedAt: Date())
-        let antigravitySnapshot = try AntigravityStatusSnapshot(
-            modelQuotas: [
-                AntigravityModelQuota(
-                    label: "Experimental Model",
-                    modelId: "MODEL_PLACEHOLDER_NEW",
-                    remainingFraction: 0.36,
-                    resetTime: nil,
-                    resetDescription: nil),
-            ],
-            accountEmail: nil,
-            accountPlan: nil,
-            source: .local)
-            .toUsageSnapshot()
+        let antigravitySnapshot = UsageSnapshot.antigravityCompactFallbackFixture
 
         store._setSnapshotForTesting(codexSnapshot, provider: .codex)
         store._setSnapshotForTesting(antigravitySnapshot, provider: .antigravity)

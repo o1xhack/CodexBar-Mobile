@@ -36,7 +36,7 @@ struct QoderProviderBehaviorTests {
     }
 
     @Test
-    func `token account selection forces manual cookie source in CLI settings snapshot`() throws {
+    func `explicit token account selection forces manual cookies in the CLI`() throws {
         let accounts = ProviderTokenAccountData(
             version: 1,
             accounts: [
@@ -54,7 +54,7 @@ struct QoderProviderBehaviorTests {
                 cookieSource: .auto,
                 tokenAccounts: accounts),
         ])
-        let selection = TokenAccountCLISelection(label: nil, index: nil, allAccounts: false)
+        let selection = TokenAccountCLISelection(label: "Qoder", index: nil, allAccounts: false)
         let tokenContext = try TokenAccountCLIContext(selection: selection, config: config, verbose: false)
         let account = try #require(tokenContext.resolvedAccounts(for: .qoder).first)
         let snapshot = try #require(tokenContext.settingsSnapshot(for: .qoder, account: account))
@@ -488,14 +488,7 @@ extension QoderProviderBehaviorTests {
     @Test
     @MainActor
     func `monthly credits keep nil cadence and do not emit quota notifications`() throws {
-        let suiteName = "QoderProviderBehaviorTests-quota-notifications"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defaults.removePersistentDomain(forName: suiteName)
-        let settings = SettingsStore(
-            userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suiteName),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
+        let settings = testSettingsStore(suiteName: "QoderProviderBehaviorTests-quota-notifications")
         settings.refreshFrequency = .manual
         settings.statusChecksEnabled = false
         settings.sessionQuotaNotificationsEnabled = true

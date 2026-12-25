@@ -22,7 +22,7 @@ struct CopilotAllowanceCacheTests {
             secondary: nil,
             details: old.details,
             updatedAt: old.updatedAt.addingTimeInterval(60))
-        let gate = CopilotAllowanceResponseGate()
+        let gate = TestGate()
         fixture.store._test_providerFetchOutcomeOverride = { _ in
             await gate.wait()
             return ProviderFetchOutcome(
@@ -36,11 +36,7 @@ struct CopilotAllowanceCacheTests {
                 attempts: [])
         }
         let refresh = Task { await fixture.store.refreshProvider(.copilot, allowDisabled: true) }
-        for _ in 0..<1000 {
-            if gate.started { break }
-            await Task.yield()
-        }
-        try #require(gate.started)
+        await gate.waitForArrival()
         if accountOverride {
             fixture.store.setCopilotSeatCreditEntitlement(clear ? "" : "7000")
         } else if clear {
@@ -49,7 +45,7 @@ struct CopilotAllowanceCacheTests {
             fixture.settings.copilotSeatCreditEntitlementRaw = "7000"
             fixture.store.updateCopilotSeatCreditEntitlement(7000)
         }
-        gate.resume()
+        gate.open()
         await refresh.value
         fixture.store._test_providerFetchOutcomeOverride = { _ in
             ProviderFetchOutcome(result: .failure(URLError(.notConnectedToInternet)), attempts: [])
@@ -198,24 +194,6 @@ struct CopilotAllowanceCacheTests {
 }
 
 @MainActor
-final class CopilotAllowanceResponseGate {
-    var started = false
-    private var continuation: CheckedContinuation<Void, Never>?
-
-    func wait() async {
-        await withCheckedContinuation { continuation in
-            self.continuation = continuation
-            self.started = true
-        }
-    }
-
-    func resume() {
-        self.continuation?.resume()
-        self.continuation = nil
-    }
-}
-
-@MainActor
 final class CopilotAllowanceFixture {
     let settings: SettingsStore
     let store: UsageStore
@@ -258,9 +236,6 @@ final class CopilotAllowanceFixture {
             store: self.store,
             statusText: { _ in nil },
             setStatusText: { _, _ in },
-            lastAppActiveRunAt: { _ in nil },
-            setLastAppActiveRunAt: { _, _ in },
-            requestConfirmation: { _ in },
             runLoginFlow: {})
         return CopilotProviderImplementation().settingsFields(context: context)
             .first { $0.id == "copilot-seat-credit-entitlement" }

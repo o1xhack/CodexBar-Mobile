@@ -401,22 +401,40 @@ Each Codex home keeps its scan progress, discovery, coverage, and daily totals i
 Catch-up passes reuse validated decoded rows after saves, avoiding repeated full-history reads. External writes
 invalidate this state. The Linux server releases idle decoded rows during heap maintenance while preserving active
 scan receipts; the next scan reloads from SQLite.
+Cost reports read the saved requests one session at a time and keep only their sums by day, model and hour. The menu
+also keeps the time and cost of single requests to compare quota windows; `codexbar cost` and `codexbar serve` do not.
+The store also remembers which session files, days, prices and parser version its last scan read. If the files, prices
+and parser are still the same and the days include the requested ones, an update, a launch or a CLI run, also with
+`--refresh`, only reads the store and does not scan.
+
 If the cache directory is deleted during a scan, the failed save is rolled back and the next access recreates the store without restarting CodexBar.
 Switching homes does not reset another home's completed history or pending work, and retention only prunes the
 selected home's rows. Existing singleton state is migrated in place to its recorded home (or the default home when
 no root was recorded), retaining file IDs and history without creating per-home database copies.
 Existing OpenCode rows keep the shared writer's scope even when the last native scan used a custom home.
 
-When Codex replaces a previously scanned `X.jsonl` with its sibling `X.jsonl.zst`, CodexBar retains the
-cached usage and coverage for that logical rollout in either `sessions/` or `archived_sessions/`. If both
-forms exist, the plain file wins and its usage is counted once. CodexBar never reads or decompresses
-`.zst` files and does not create a decompressed transcript mirror.
+CodexBar reads `rollout-*.jsonl.zst` sessions in the selected history window, including archives it has
+never seen as plain files. Archive selection uses the date partition and rollout filename. Widen the
+window to include the start of an older session that resumed later, or use the all-history command below.
+Discovery includes one day on either side for time zone differences. The first app pass only schedules
+archives. Background catch-up streams them newest first, reserving time for archives even when a live
+session keeps growing. Completed files survive a restart. A home change or memory pressure releases the
+one paused decoder. The next pass restarts that frame. Each verified frame keeps every recorded day,
+so widening a report does not require a second decompression.
 
-Only usage already parsed while the rollout was plain can be retained. Archives that CodexBar never
-saw as plain files are not counted or backfilled. Retained archived estimates survive parser updates,
-forced rescans, lookback changes, storage-budget enforcement, and switching Codex homes; they keep their
-saved accounting because they can no longer be reparsed. Normal date-retention operations can still expire
-these rows, and removing the archive removes its retained contribution. Clearing the cost cache loses this history.
+The plain and compressed versions share one `.jsonl` ledger path. The plain file wins while both exist.
+When Codex compresses a fully indexed session, CodexBar keeps the existing rows without opening the
+archive. Unseen, empty or partially indexed sessions are eligible for backfill. Once indexed,
+an archive is treated as immutable. Replacing it at the same path leaves the saved usage in place until
+its ledger rows expire or are cleared. Removing the archive can remove its contribution.
+
+The built-in Zstandard reader streams one frame at a time into the native JSONL parser. It writes no
+decompressed files. A truncated, corrupt or foreign frame or a window above 8 MiB contributes no new usage.
+Any prefix previously indexed from the plain file stays visible until a valid frame replaces it. CodexBar
+remembers an unreadable archive until its size or modification time changes. The CLI only reads new
+archives on an explicit `--refresh`. Run
+`codexbar cost --provider codex --provider-native-only --period all --refresh --json` for an uninterrupted
+all-history scan. Large histories can take several minutes. You can cancel with Control-C.
 
 The static musl Linux CLI reserves an 8 MiB thread stack so scanning non-empty Codex session logs
 does not exhaust musl's smaller default stack. The scanner and cache format stay shared with glibc and macOS.
@@ -453,10 +471,10 @@ Every participating CLI must support schema 2. This opt-in mode does not change 
     cache when available, then the bundled `CostUsagePricing` rates.
 - Source files:
   - Native Codex logs:
-    - `~/.codex/sessions/YYYY/MM/DD/*.jsonl`
-    - `~/.codex/archived_sessions/*.jsonl` (flat; date inferred from filename when present)
+    - `~/.codex/sessions/YYYY/MM/DD/*.jsonl` and `rollout-*.jsonl.zst`
+    - `~/.codex/archived_sessions/*.jsonl` and `rollout-*.jsonl.zst` (flat; date inferred from filename when present)
     - Or `$CODEX_HOME/sessions/...` + `$CODEX_HOME/archived_sessions/...` if `CODEX_HOME` is set.
-    - `sessions` and `archived_sessions` may each be symlinked to another directory or disk, including flat and legacy nested logs. The archive sibling is selected from the configured home before resolving either link; nested directory links are not recursively followed. Existing incomplete linked-root inventories are rediscovered without clearing saved history.
+    - `sessions` and `archived_sessions` may each be symlinked to another directory or disk, including flat and legacy nested logs. The archive sibling is selected from the configured home before resolving either link; nested directory links are not recursively followed. Links to single session files count as part of the folder that contains them. Existing incomplete linked-root inventories are rediscovered without clearing saved history.
   - Supported pi-compatible sessions:
     - `~/.pi/agent/sessions/**/*.jsonl`
     - `~/.omp/agent/sessions/**/*.jsonl`
@@ -535,7 +553,7 @@ Every participating CLI must support schema 2. This opt-in mode does not change 
 - Cache:
   - On macOS, the native session database lives at
     `~/Library/Application Support/CodexBar/cost-usage/cost-usage.sqlite`. Migration Assistant can
-    skip Caches, and compressed sessions depend on their previously indexed rows. Quit older app and CLI
+    skip Caches. Keeping the ledger avoids decoding the archives again. Quit older app and CLI
     versions before first opening the update. Writes in progress can fail when the old files are removed.
     On first open, CodexBar snapshots any database in `~/Library/Caches/CodexBar/cost-usage/`,
     including committed WAL writes. Once the snapshot is in Application Support, CodexBar removes
@@ -653,6 +671,8 @@ Every participating CLI must support schema 2. This opt-in mode does not change 
 - Owned `token_usage_record` responses recover usage after resumed-session counter resets. Each response is counted
   once on its event date, with matching legacy `token_count` observations reconciled rather than added again.
   Exact mirrors include their timestamps, so repeated counters cannot erase an earlier legacy-only request.
+  The ledger keeps 15-character fingerprints of these keys and response identifiers. Full text stored by earlier
+  versions is fingerprinted when it is read, so an upgrade needs no rescan.
   Adjacent observations pair when their timestamp or thread cumulative total matches. If counters drift after a
   resume or compaction, observations in the same known turn with identical input, cached, and output tokens can
   pair within five seconds, provided the second counter has not advanced past that request's usage. A delayed

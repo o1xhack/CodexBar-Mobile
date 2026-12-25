@@ -39,6 +39,20 @@ WorkBuddy is off by default. In Settings → Providers → WorkBuddy, enable it 
 The WorkBuddy desktop app calls the same endpoints with its own bearer token, which it stores encrypted under
 `~/.workbuddy/`. CodexBar never reads or decrypts that token.
 
+### Multiple accounts
+
+Choose **Manual** and save a labeled Cookie header for each account under **Session cookies**.
+Switch accounts in the menu or use the stacked account layout to see their balances together.
+The CLI accepts `codexbar usage --provider workbuddy --all-accounts --json` or `--account <label>`.
+Automatic uses Chrome and leaves saved sessions inactive. Off disables billing requests and stays off
+when you add, rename, or select a saved session. Choose Manual to use that session. If it expires,
+choose **Edit** on the selected session and replace its Cookie header. The standalone header only updates
+the fallback.
+
+All saved sessions share the WorkBuddy **User-Agent** field. Capture them with the same User-Agent,
+for example in separate profiles of the same browser version. If two browsers send different User-Agents,
+only the sessions matching the configured value will work.
+
 ### User-Agent binding
 
 WorkBuddy binds the website session to the browser User-Agent: the same cookies return HTTP 401 with any other
@@ -93,7 +107,7 @@ order, and resource IDs); the plugin never uses, displays, or logs them.
 | Earliest future `CycleEndTime` in the paid listing | The meter's reset line. The paid listing carries the subscription cycle, which is what refills the allowance; non-reward free grants only supply the reset when the paid listing has no future cycle end, so the trial grant that closes with the calendar month cannot shorten a paid cycle. The value has no zone and is read as China Standard Time (UTC+8), one second after the inclusive end, matching the dashboard. |
 | `CycleFrozenCapacity` | A **Reserved** row when above zero, as reported. |
 | `benefit` credit group | A **Rewards** window with its own bar and `621 / 2,139 credits left` under it. These grants are already inside the **Credits** meter; the window only breaks them out. |
-| Earliest `CycleEndTime` of the reward grants that still carry credits | A **Reward expiry** row, because reward credits lapse grant by grant instead of resetting; the window carries the balance and no countdown. Spent grants stay in the listing until their cycle ends, and the dashboard ignores them, so they never pull this date forward. Grants without a readable remaining balance are omitted from the expiry lookup. |
+| Earliest `CycleEndTime` of the reward grants that still carry credits | A **Reward expiry** row uses the inclusive end time without adding the reset second, because reward credits lapse grant by grant instead of resetting; the window carries the balance and no countdown. Spent grants stay in the listing until their cycle ends, and the dashboard ignores them, so they never pull this date forward. Grants without a readable remaining balance are omitted from the expiry lookup. |
 | `SubscriptionPackageName` | Header plan label, as returned (for example `体验版` for the free tier). |
 
 **Left** and **Total** rows appear instead of the meter when the total is zero; any reserved credits remain visible.

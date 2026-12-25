@@ -24,7 +24,6 @@ public enum LogCategories {
     public static let creditsPurchase = "creditsPurchase"
     public static let hooks = "hooks"
     public static let keychainCache = "keychain-cache"
-    public static let keychainMigration = "keychain-migration"
     public static let keychainPreflight = "keychain-preflight"
     public static let keychainPrompt = "keychain-prompt"
     public static let launchAtLogin = "launch-at-login"
@@ -51,7 +50,6 @@ public enum LogCategories {
     public static let poeUsage = Self.provider(.poe, scope: "usage")
     public static let providerDetection = "provider-detection"
     public static let providers = "providers"
-    public static let quotaWarningNotifications = "quotaWarningNotifications"
     public static let sessionQuota = "sessionQuota"
     public static let sessionQuotaNotifications = "sessionQuotaNotifications"
     public static let settings = "settings"

@@ -784,8 +784,7 @@ struct SyncCostIsEstimatedTests {
     // MARK: - Helpers (mirrored from SyncCoordinatorTests setup pattern)
 
     private func makeSettingsStore(suite: String) -> SettingsStore {
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         return SettingsStore(userDefaults: defaults)
     }
 

@@ -269,6 +269,27 @@ struct ClaudeBaselineCharacterizationTests {
     }
 
     @Test
+    func `CLI Auto reports a confirmed sign out after missing browser cookies`() async {
+        let webLoader: ClaudeWebFetchStrategy.UsageLoader = { _ in
+            throw ClaudeWebAPIFetcher.FetchError.noSessionKeyFound
+        }
+        let outcome = await ClaudeCLIAuthStatusProbe.withResultOverrideForTesting(false) {
+            await ClaudeWebFetchStrategy.$usageLoaderOverrideForTesting.withValue(webLoader) {
+                await self.fetchOutcome(
+                    runtime: .cli,
+                    sourceMode: .auto,
+                    env: ["CLAUDE_CLI_PATH": "/usr/bin/true"],
+                    settings: Self.settings(cookieSource: .auto))
+            }
+        }
+        guard case let .failure(error) = outcome.result else {
+            Issue.record("Expected sign out")
+            return
+        }
+        #expect(error.localizedDescription == "Claude Code is signed out. Run `claude auth login`.")
+    }
+
+    @Test
     func `CLI source keeps definitive logged out guard`() async throws {
         let invocationLog = FileManager.default.temporaryDirectory
             .appendingPathComponent("claude-invocations-\(UUID().uuidString).log")
@@ -285,7 +306,11 @@ struct ClaudeBaselineCharacterizationTests {
             settings: settings)
 
         #expect(outcome.attempts.map(\.strategyID) == ["claude.cli"])
-        #expect(outcome.attempts.map(\.wasAvailable) == [false])
+        #expect(outcome.attempts.map(\.wasAvailable) == [true])
+        guard case .failure(ClaudeUsageError.signedOut) = outcome.result else {
+            Issue.record("Expected a confirmed sign out")
+            return
+        }
         #expect(try String(contentsOf: invocationLog, encoding: .utf8) == "auth status --json\n")
     }
 
@@ -745,15 +770,19 @@ extension ClaudeBaselineCharacterizationTests {
         #expect(strategyIDs == [expectedStrategyID])
     }
 
+    private static func isOAuthToken(_ token: String) -> Bool {
+        ClaudeCredentialRouting.resolve(tokenAccountToken: token, manualCookieHeader: nil).isOAuth
+    }
+
     @Test
     func `Claude OAuth token heuristics accept raw and bearer inputs`() {
-        #expect(TokenAccountSupportCatalog.isClaudeOAuthToken("sk-ant-oat-test-token"))
-        #expect(TokenAccountSupportCatalog.isClaudeOAuthToken("Bearer sk-ant-oat-test-token"))
+        #expect(Self.isOAuthToken("sk-ant-oat-test-token"))
+        #expect(Self.isOAuthToken("Bearer sk-ant-oat-test-token"))
     }
 
     @Test
     func `Claude OAuth token heuristics reject cookie shaped inputs`() {
-        #expect(!TokenAccountSupportCatalog.isClaudeOAuthToken("sessionKey=sk-ant-session"))
-        #expect(!TokenAccountSupportCatalog.isClaudeOAuthToken("Cookie: sessionKey=sk-ant-session; foo=bar"))
+        #expect(!Self.isOAuthToken("sessionKey=sk-ant-session"))
+        #expect(!Self.isOAuthToken("Cookie: sessionKey=sk-ant-session; foo=bar"))
     }
 }

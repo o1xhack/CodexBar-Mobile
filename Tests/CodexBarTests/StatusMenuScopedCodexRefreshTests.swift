@@ -4,43 +4,6 @@ import Testing
 @testable import CodexBar
 
 @MainActor
-private final class ScopedRefreshGate {
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var isOpen = false
-
-    func wait() async {
-        if self.isOpen {
-            self.isOpen = false
-            return
-        }
-        await withCheckedContinuation { continuation in
-            self.continuation = continuation
-        }
-    }
-
-    func resume() {
-        if let continuation = self.continuation {
-            continuation.resume()
-            self.continuation = nil
-        } else {
-            self.isOpen = true
-        }
-    }
-
-    func waitUntilSignaled(timeout: Duration = .seconds(5)) async -> Bool {
-        let deadline = ContinuousClock.now + timeout
-        while !self.isOpen {
-            if ContinuousClock.now >= deadline {
-                return false
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        self.isOpen = false
-        return true
-    }
-}
-
-@MainActor
 @Suite(.serialized, CodexCredentialFixtures())
 struct StatusMenuScopedCodexRefreshTests {
     @Test
@@ -84,8 +47,8 @@ struct StatusMenuScopedCodexRefreshTests {
             fetcher: fetcher,
             account: account)
         { controller in
-            let creditsStarted = ScopedRefreshGate()
-            let releaseCredits = ScopedRefreshGate()
+            let creditsStarted = TestGate()
+            let releaseCredits = TestGate()
             let monitor = controller.menuCardRefreshMonitor
             // Exercise a visible card directly, without native menu tracking.
             monitor.isActive = true
@@ -107,7 +70,7 @@ struct StatusMenuScopedCodexRefreshTests {
             store._test_codexCreditsLoaderOverride = {
                 creditsLoaderCalls += 1
                 if creditsLoaderCalls == 1 {
-                    creditsStarted.resume()
+                    creditsStarted.open()
                     await releaseCredits.wait()
                 }
                 return CreditsSnapshot(remaining: 25, events: [], updatedAt: Date())
@@ -126,7 +89,7 @@ struct StatusMenuScopedCodexRefreshTests {
                     updatedAt: Date())
             }
             defer {
-                releaseCredits.resume()
+                releaseCredits.open()
                 monitor.endManualRefresh(for: .codex)
                 store._test_providerRefreshOverride = nil
                 store._test_codexCreditsLoaderOverride = nil
@@ -140,10 +103,10 @@ struct StatusMenuScopedCodexRefreshTests {
                     refreshOpenMenusWhenComplete: false,
                     interaction: .userInitiated)
             }
-            let enrichmentDidStart = await creditsStarted.waitUntilSignaled()
+            let enrichmentDidStart = await pollUntil { creditsStarted.isOpen }
             #expect(enrichmentDidStart)
             guard enrichmentDidStart else {
-                releaseCredits.resume()
+                releaseCredits.open()
                 await refreshTask.value
                 return
             }
@@ -159,7 +122,7 @@ struct StatusMenuScopedCodexRefreshTests {
                     "\(frozen.metrics.first?.percentLabel ?? "none") core=" +
                     "\(visibleWhileBlocked.metrics.first?.percentLabel ?? "none")")
 
-            releaseCredits.resume()
+            releaseCredits.open()
             await refreshTask.value
 
             let finalModel = try #require(controller.menuCardModel(for: .codex))

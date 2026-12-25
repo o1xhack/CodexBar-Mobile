@@ -80,6 +80,8 @@ struct V088ProviderPresentationTests {
         #expect(ProviderWindowLabel.localized(
             "Token Pass 5-hour", fallback: "", providerID: "vercel", locale: locale) == "Token Pass · 5 小時")
         #expect(ProviderWindowLabel.localized(
+            "Token Pass monthly", fallback: "", providerID: "vercel", locale: locale) == "Token Pass · 每月")
+        #expect(ProviderWindowLabel.localized(
             "Token Pass 5-hour", fallback: "", providerID: "plugin:fixture", locale: locale) == "Token Pass 5-hour")
         #expect(ProviderWindowLabel.localized(
             "Monthly allowance", fallback: "", providerID: "googleaiultra", locale: locale) == "每月額度")
@@ -95,6 +97,64 @@ struct V088ProviderPresentationTests {
         #expect(ProviderDetailLocalization.localizedValue(
             "Unavailable", providerID: "vercel", rowLabel: "Monthly reset", sectionTitle: "Token Pass",
             locale: Locale(identifier: "en")) == "Unavailable")
+    }
+
+    @Test(arguments: [
+        ("lumo", "1 credit", "1 额度"), ("lumo", "12.5 credits", "12.5 额度"),
+        ("alibabatokenplan", "1,250 / 5,000 credits used", "已用 1,250 / 5,000 额度"),
+        ("alibabatokenplan", "3,750 / 5,000 credits left", "剩余 3,750 / 5,000 积分"),
+        ("plugin:fixture", "12.5 credits", "12.5 credits"),
+    ])
+    func `Credit amounts translate the unit and keep the numbers`(
+        providerID: String, value: String, expected: String)
+    {
+        #expect(ProviderDetailLocalization.localizedValue(
+            value, providerID: providerID, locale: Locale(identifier: "zh-Hans")) == expected)
+    }
+
+    @Test(arguments: [
+        ("en", "Resets Jan 5, 2027", ""), ("zh-Hans", "2027年1月5日", "重置"),
+        ("zh-Hant", "2027年1月5日", "重置"), ("ja", "2027年1月5日", "にリセット"),
+    ])
+    func `A Kiro reset beside the credits used ignores the Mac's language`(
+        language: String, prefix: String, suffix: String) throws
+    {
+        let reset = try #require(Calendar.current.date(
+            from: DateComponents(year: 2027, month: 1, day: 5, hour: 9, minute: 30)))
+        func secondary(expiresAt: Date?, now: Date) -> String? {
+            ProviderDetailRowPresentation(
+                providerID: "kiro",
+                row: .init(
+                    label: "Credits used", value: "0.22", secondaryValue: "Setzt sich am 5. Jan. zurück",
+                    expiresAt: expiresAt),
+                sectionTitle: nil, now: now, locale: Locale(identifier: language)).secondaryValue
+        }
+        // The clock style between the two parts is the system's.
+        let shown = try #require(secondary(expiresAt: reset, now: reset.addingTimeInterval(-60)))
+        #expect(shown.hasPrefix(prefix) && shown.hasSuffix(suffix) && shown.contains("9:30"))
+        #expect(secondary(expiresAt: reset, now: reset) == nil)
+        // A Mac that sends no date keeps its own text.
+        #expect(secondary(expiresAt: nil, now: reset) == "Setzt sich am 5. Jan. zurück")
+    }
+
+    @Test func `Recovery steps from the Mac use the reader's language`() {
+        func shown(_ message: String, _ language: String, isError: Bool = true) -> String {
+            ProviderDetailLocalization.localizedStatusMessage(
+                message, isError: isError, locale: Locale(identifier: language))
+        }
+        let expired = "Lumo session expired. Replace the AUTH cookie from lumo.proton.me."
+        #expect(shown(expired, "en") == expired)
+        #expect(shown(expired, "zh-Hans") == "Lumo 登录已过期。请在 Mac 上更换来自 lumo.proton.me 的 AUTH Cookie。")
+        #expect(shown(expired, "zh-Hant") == "Lumo 登入已過期。請在 Mac 上更換來自 lumo.proton.me 的 AUTH Cookie。")
+        #expect(shown(expired, "ja")
+            == "Lumoのセッションの有効期限が切れました。Macでlumo.proton.meのAUTH Cookieを置き換えてください。")
+        #expect(shown("OMP usage timed out.", "zh-Hans") == "读取 OMP 用量超时。")
+        // A countdown from the Mac is already out of date on the phone.
+        let limited = "Lumo is rate limiting requests. Try again in 30 seconds."
+        #expect(shown(limited, "en") == "Lumo is rate limiting requests. Try again later.")
+        #expect(shown(limited, "zh-Hans") == "Lumo 限制了请求频率。请稍后再试。")
+        #expect(shown("Something new", "zh-Hans") == "Something new")
+        #expect(shown(expired, "zh-Hans", isError: false) == expired)
     }
 
     @Test func `An absent weekly block decodes as unblocked and a present one survives a round trip`() throws {

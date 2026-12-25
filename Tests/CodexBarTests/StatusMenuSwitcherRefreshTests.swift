@@ -4,31 +4,6 @@ import Testing
 @testable import CodexBar
 
 @MainActor
-private final class SwitcherRefreshManualGate {
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var isOpen = false
-
-    func wait() async {
-        if self.isOpen {
-            self.isOpen = false
-            return
-        }
-        await withCheckedContinuation { continuation in
-            self.continuation = continuation
-        }
-    }
-
-    func resume() {
-        if let continuation = self.continuation {
-            continuation.resume()
-            self.continuation = nil
-        } else {
-            self.isOpen = true
-        }
-    }
-}
-
-@MainActor
 @Suite(.serialized)
 struct StatusMenuSwitcherRefreshTests {
     @Test
@@ -122,10 +97,7 @@ struct StatusMenuSwitcherRefreshTests {
         let nextProviderButton = try #require(Self.switcherButtons(in: menu).first { $0.state == .off })
         #expect(initialSwitcher._test_simulateRuntimeClick(buttonTag: nextProviderButton.tag) == true)
 
-        for _ in 0..<100 where rebuildCount == 0 {
-            await Task.yield()
-            try? await Task.sleep(for: .milliseconds(10))
-        }
+        await expectEventually { rebuildCount != 0 }
 
         #expect(rebuildCount == 1)
         let updatedSwitcher = try #require(menu.items.first?.view as? ProviderSwitcherView)
@@ -229,19 +201,19 @@ struct StatusMenuSwitcherRefreshTests {
         // tab's freshly built content, so AppKit never relayouts the open menu per insert.
         let initialSwitcher = try #require(menu.items.first?.view as? ProviderSwitcherView)
         #expect(initialSwitcher._test_simulateRuntimeClick(buttonTag: alternateButton.tag))
-        await Self.waitForRebuildCount(1, rebuildCount: { rebuildCount })
+        await expectEventually { rebuildCount >= 1 }
         #expect(menu.items.indices.contains(contentStartIndex))
         #expect(ObjectIdentifier(menu.items[contentStartIndex]) == originalContentID)
 
         let alternateSwitcher = try #require(menu.items.first?.view as? ProviderSwitcherView)
         #expect(alternateSwitcher._test_simulateRuntimeClick(buttonTag: selectedButton.tag))
-        await Self.waitForRebuildCount(2, rebuildCount: { rebuildCount })
+        await expectEventually { rebuildCount >= 2 }
         #expect(menu.items.indices.contains(contentStartIndex))
         #expect(ObjectIdentifier(menu.items[contentStartIndex]) == originalContentID)
 
         let restoredSwitcher = try #require(menu.items.first?.view as? ProviderSwitcherView)
         #expect(restoredSwitcher._test_simulateRuntimeClick(buttonTag: alternateButton.tag))
-        await Self.waitForRebuildCount(3, rebuildCount: { rebuildCount })
+        await expectEventually { rebuildCount >= 3 }
         #expect(menu.items.indices.contains(contentStartIndex))
         #expect(ObjectIdentifier(menu.items[contentStartIndex]) == originalContentID)
 
@@ -353,7 +325,7 @@ struct StatusMenuSwitcherRefreshTests {
             controller.releaseStatusItemsForTesting()
         }
 
-        let gate = SwitcherRefreshManualGate()
+        let gate = TestGate()
         controller._test_manualRefreshOperation = {
             await gate.wait()
         }
@@ -380,11 +352,11 @@ struct StatusMenuSwitcherRefreshTests {
 
         let initialSwitcher = try #require(menu.items.first?.view as? ProviderSwitcherView)
         #expect(initialSwitcher._test_simulateRuntimeClick(buttonTag: alternateButton.tag))
-        await Self.waitForRebuildCount(1, rebuildCount: { rebuildCount })
+        await expectEventually { rebuildCount >= 1 }
 
         let alternateSwitcher = try #require(menu.items.first?.view as? ProviderSwitcherView)
         #expect(alternateSwitcher._test_simulateRuntimeClick(buttonTag: selectedButton.tag))
-        await Self.waitForRebuildCount(2, rebuildCount: { rebuildCount })
+        await expectEventually { rebuildCount >= 2 }
         #expect(settings.selectedMenuProvider == .codex)
 
         let usageItem = menu.items.first { ($0.representedObject as? String) == "menuCardUsage" }
@@ -401,7 +373,7 @@ struct StatusMenuSwitcherRefreshTests {
         #expect(subtitle.text == "Refreshing…")
         #expect(inFlight.metrics.first?.percentLabel == "79% left")
 
-        gate.resume()
+        gate.open()
         store.refreshingProviders.remove(.codex)
         await controller.manualRefreshTasks[.global]?.value
         #expect(!controller.menuCardRefreshMonitor.isManualRefreshInFlight)
@@ -441,7 +413,7 @@ struct StatusMenuSwitcherRefreshTests {
             controller.releaseStatusItemsForTesting()
         }
 
-        let gate = SwitcherRefreshManualGate()
+        let gate = TestGate()
         controller._test_manualRefreshOperation = { await gate.wait() }
         defer { controller._test_manualRefreshOperation = nil }
 
@@ -461,15 +433,15 @@ struct StatusMenuSwitcherRefreshTests {
 
         let initialSwitcher = try #require(menu.items.first?.view as? ProviderSwitcherView)
         #expect(initialSwitcher._test_simulateRuntimeClick(buttonTag: alternateButton.tag))
-        await Self.waitForRebuildCount(1, rebuildCount: { rebuildCount })
+        await expectEventually { rebuildCount >= 1 }
 
-        gate.resume()
+        gate.open()
         await refreshTask.value
         #expect(controller.manualRefreshTasks[.global] == nil)
 
         let alternateSwitcher = try #require(menu.items.first?.view as? ProviderSwitcherView)
         #expect(alternateSwitcher._test_simulateRuntimeClick(buttonTag: selectedButton.tag))
-        await Self.waitForRebuildCount(2, rebuildCount: { rebuildCount })
+        await expectEventually { rebuildCount >= 2 }
 
         let restoredRefreshItem = try #require(menu.items.first { $0.title == "Refresh" })
         #expect(restoredRefreshItem.isEnabled)
@@ -682,11 +654,11 @@ struct StatusMenuSwitcherRefreshTests {
         #expect(controller.mergedSwitcherContentCaches.isEmpty)
         let initialSwitcher = try #require(menu.items.first?.view as? ProviderSwitcherView)
         #expect(initialSwitcher._test_simulateRuntimeClick(buttonTag: alternateButton.tag))
-        await Self.waitForRebuildCount(1, rebuildCount: { rebuildCount })
+        await expectEventually { rebuildCount >= 1 }
 
         let alternateSwitcher = try #require(menu.items.first?.view as? ProviderSwitcherView)
         #expect(alternateSwitcher._test_simulateRuntimeClick(buttonTag: selectedButton.tag))
-        await Self.waitForRebuildCount(2, rebuildCount: { rebuildCount })
+        await expectEventually { rebuildCount >= 2 }
 
         // Rows are reconciled in place, so freshness is guaranteed by rebuilding content
         // from current data rather than by minting new items: the live menu must be marked
@@ -746,15 +718,9 @@ struct StatusMenuSwitcherRefreshTests {
     }
 
     private static func makeSettings() -> SettingsStore {
-        let suite = "StatusMenuSwitcherRefreshTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        defaults.set(true, forKey: "providerDetectionCompleted")
-        return SettingsStore(
-            userDefaults: defaults,
-            configStore: testConfigStore(suiteName: suite),
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
+        testSettingsStore(suiteName: "StatusMenuSwitcherRefreshTests") { defaults in
+            defaults.set(true, forKey: "providerDetectionCompleted")
+        }
     }
 
     private static func enableCodexAndClaude(_ settings: SettingsStore) {
@@ -787,16 +753,6 @@ struct StatusMenuSwitcherRefreshTests {
                 resetDescription: nil),
             secondary: nil,
             updatedAt: updatedAt)
-    }
-
-    private static func waitForRebuildCount(
-        _ expectedCount: Int,
-        rebuildCount: () -> Int) async
-    {
-        for _ in 0..<100 where rebuildCount() < expectedCount {
-            await Task.yield()
-            try? await Task.sleep(for: .milliseconds(10))
-        }
     }
 
     private static func switcherButtons(in menu: NSMenu) -> [NSButton] {

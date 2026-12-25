@@ -8,8 +8,7 @@ import Testing
 @Suite(.serialized)
 struct SyncCoordinatorMobileBridgeTests {
     private func makeSettingsStore(suite: String) -> SettingsStore {
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         return SettingsStore(
             userDefaults: defaults,
             configStore: testConfigStore(suiteName: suite),

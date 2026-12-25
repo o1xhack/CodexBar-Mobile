@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import os
 import Testing
 @testable import CodexBar
 @testable import CodexBarCore
@@ -6,14 +8,66 @@ import Testing
 @MainActor
 struct ProviderStatusRefreshPublicationTests {
     @Test
+    func `the last cancelled waiter stops the shared request and neither publishes late status`() async throws {
+        let store = Self.makeStore(providers: [.gemini, .antigravity])
+        store.settings.antigravityUsageDataSource = .auto
+        let gate = TestGate()
+        let transport = ProviderHTTPTransportStub { request in
+            await gate.wait()
+            let url = try #require(request.url)
+            let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            return (Data("[]".utf8), response)
+        }
+        let refresh = ProviderStatusRefresh()
+        let metadata = try #require(ProviderDefaults.metadata[.gemini])
+        let request = try #require(refresh.request(for: metadata, transport: transport))
+        let first = Task { await store.refreshProviderStatus(.gemini, refresh: refresh) }
+        let second = Task { await store.refreshProviderStatus(.antigravity, refresh: refresh) }
+        await gate.waitForArrival()
+        await expectEventually { store.providerStatusRequestGeneration == 2 }
+        first.cancel()
+        await yieldForPendingTasks(5)
+        #expect(!request.isCancelled)
+        second.cancel()
+        await expectEventually(timeout: .seconds(3)) { request.isCancelled }
+        gate.open()
+        await first.value
+        await second.value
+        #expect(store.statuses.isEmpty)
+    }
+
+    @Test
+    func `unchanged status refresh skips redundant publications`() async {
+        let providers = UsageProvider.allCases.filter { $0 != .antigravity }.prefix(30)
+        let store = Self.makeStore(providers: Set(providers))
+        store._test_providerStatusFetchOverride = { Self.status(.none, description: $0.rawValue) }
+        for provider in providers {
+            await store.refreshProviderStatus(provider)
+        }
+        #expect(store.statuses.count == 30)
+
+        let changes = OSAllocatedUnfairLock(initialState: 0)
+        for provider in providers {
+            withObservationTracking {
+                _ = store.statuses
+            } onChange: {
+                changes.withLock { $0 += 1 }
+            }
+            await store.refreshProviderStatus(provider)
+        }
+        #expect(changes.withLock { $0 } == 0)
+        #expect(store.providerStatusRequestGeneration == 60)
+    }
+
+    @Test
     func `late scoped status cannot replace a newer background status`() async {
         let store = Self.makeStore()
-        let gate = StatusPublicationGate()
+        let gate = TestGate()
         var requests = 0
         store._test_providerStatusFetchOverride = { _ in
             requests += 1
             if requests == 1 {
-                await gate.suspend()
+                await gate.wait()
                 return Self.status(.none, description: "Older operational status")
             }
             return Self.status(.major, description: "Current incident")
@@ -25,7 +79,7 @@ struct ProviderStatusRefreshPublicationTests {
                 await store.refreshProviderStatus(.codex)
             }
         }
-        await gate.waitUntilStarted()
+        await gate.waitForArrival()
         #expect(!store.isRefreshing)
         let completed = await store.runRefresh(startupConnectivityRetryAttempt: nil)
         #expect(completed)
@@ -33,7 +87,7 @@ struct ProviderStatusRefreshPublicationTests {
         #expect(store.statuses[.codex]?.description == "Current incident")
         #expect(store.providerStatusHadIssue[.codex] == true)
 
-        await gate.resume()
+        gate.open()
         await scopedRefresh.value
 
         #expect(store.statuses[.codex]?.description == "Current incident")
@@ -47,27 +101,27 @@ struct ProviderStatusRefreshPublicationTests {
     @Test
     func `a newer request can publish after an overlapping older success`() async {
         let store = Self.makeStore()
-        let olderGate = StatusPublicationGate()
-        let newerGate = StatusPublicationGate()
+        let olderGate = TestGate()
+        let newerGate = TestGate()
         var requests = 0
         store._test_providerStatusFetchOverride = { _ in
             requests += 1
             if requests == 1 {
-                await olderGate.suspend()
+                await olderGate.wait()
                 return Self.status(.none, description: "Older operational status")
             }
-            await newerGate.suspend()
+            await newerGate.wait()
             return Self.status(.major, description: "Current incident")
         }
 
         let older = Task { await store.refreshProviderStatus(.codex) }
-        await olderGate.waitUntilStarted()
+        await olderGate.waitForArrival()
         let newer = Task { await store.refreshProviderStatus(.codex) }
-        await newerGate.waitUntilStarted()
-        await olderGate.resume()
+        await newerGate.waitForArrival()
+        olderGate.open()
         await older.value
         #expect(store.statuses[.codex]?.description == "Older operational status")
-        await newerGate.resume()
+        newerGate.open()
         await newer.value
 
         #expect(store.statuses[.codex]?.description == "Current incident")
@@ -77,22 +131,22 @@ struct ProviderStatusRefreshPublicationTests {
     @Test
     func `an older success remains useful when a newer request fails`() async {
         let store = Self.makeStore()
-        let gate = StatusPublicationGate()
+        let gate = TestGate()
         var requests = 0
         store._test_providerStatusFetchOverride = { _ in
             requests += 1
             if requests == 1 {
-                await gate.suspend()
+                await gate.wait()
                 return Self.status(.major, description: "Available incident")
             }
             throw URLError(.timedOut)
         }
 
         let older = Task { await store.refreshProviderStatus(.codex) }
-        await gate.waitUntilStarted()
+        await gate.waitForArrival()
         await store.refreshProviderStatus(.codex)
         #expect(store.statuses[.codex] == nil)
-        await gate.resume()
+        gate.open()
         await older.value
 
         #expect(store.statuses[.codex]?.description == "Available incident")
@@ -102,22 +156,22 @@ struct ProviderStatusRefreshPublicationTests {
     @Test
     func `an older status failure cannot request a retry after newer success`() async {
         let store = Self.makeStore()
-        let gate = StatusPublicationGate()
+        let gate = TestGate()
         var requests = 0
         store.startupConnectivityRetryRefreshActive = true
         store._test_providerStatusFetchOverride = { _ in
             requests += 1
             if requests == 1 {
-                await gate.suspend()
+                await gate.wait()
                 throw URLError(.notConnectedToInternet)
             }
             return Self.status(.major, description: "Current incident")
         }
 
         let older = Task { await store.refreshProviderStatus(.codex) }
-        await gate.waitUntilStarted()
+        await gate.waitForArrival()
         await store.refreshProviderStatus(.codex)
-        await gate.resume()
+        gate.open()
         await older.value
 
         #expect(store.statuses[.codex]?.description == "Current incident")
@@ -148,18 +202,18 @@ struct ProviderStatusRefreshPublicationTests {
     @Test
     func `status publication ordering is independent for each provider`() async {
         let store = Self.makeStore(providers: [.codex, .claude])
-        let gate = StatusPublicationGate()
+        let gate = TestGate()
         store._test_providerStatusFetchOverride = { provider in
             if provider == .codex {
-                await gate.suspend()
+                await gate.wait()
             }
             return Self.status(.major, description: provider.rawValue)
         }
 
         let codex = Task { await store.refreshProviderStatus(.codex) }
-        await gate.waitUntilStarted()
+        await gate.waitForArrival()
         await store.refreshProviderStatus(.claude)
-        await gate.resume()
+        gate.open()
         await codex.value
 
         #expect(store.statuses[.codex]?.description == "codex")
@@ -187,17 +241,17 @@ struct ProviderStatusRefreshPublicationTests {
     @Test
     func `switching to statusline rejects an in flight public status`() async {
         let store = Self.makeStore(providers: [.antigravity])
-        let gate = StatusPublicationGate()
+        let gate = TestGate()
         store.settings.antigravityUsageDataSource = .auto
         store._test_providerStatusFetchOverride = { _ in
-            await gate.suspend()
+            await gate.wait()
             return Self.status(.major, description: "Previous source incident")
         }
         let refresh = Task { await store.refreshProviderStatus(.antigravity) }
-        await gate.waitUntilStarted()
+        await gate.waitForArrival()
         store.settings.antigravityUsageDataSource = .statusline
         await store.refreshProviderStatus(.antigravity)
-        await gate.resume()
+        gate.open()
         await refresh.value
 
         #expect(store.statuses[.antigravity] == nil)
@@ -242,28 +296,5 @@ struct ProviderStatusRefreshPublicationTests {
 
     private static func status(_ indicator: ProviderStatusIndicator, description: String) -> ProviderStatus {
         ProviderStatus(indicator: indicator, description: description, updatedAt: nil)
-    }
-}
-
-private actor StatusPublicationGate {
-    private var started = false
-    private var startWaiter: CheckedContinuation<Void, Never>?
-    private var release: CheckedContinuation<Void, Never>?
-
-    func suspend() async {
-        self.started = true
-        self.startWaiter?.resume()
-        self.startWaiter = nil
-        await withCheckedContinuation { self.release = $0 }
-    }
-
-    func waitUntilStarted() async {
-        guard !self.started else { return }
-        await withCheckedContinuation { self.startWaiter = $0 }
-    }
-
-    func resume() {
-        self.release?.resume()
-        self.release = nil
     }
 }

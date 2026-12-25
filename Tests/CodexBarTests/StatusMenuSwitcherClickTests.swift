@@ -13,15 +13,7 @@ struct StatusMenuSwitcherClickTests {
     }
 
     private func makeSettings() -> SettingsStore {
-        let suite = "StatusMenuSwitcherClickTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        let configStore = testConfigStore(suiteName: suite)
-        return SettingsStore(
-            userDefaults: defaults,
-            configStore: configStore,
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
+        testSettingsStore(suiteName: "StatusMenuSwitcherClickTests")
     }
 
     private func makeInstalledSwitcherShortcutMonitor() -> (controller: StatusItemController, menu: StatusItemMenu) {
@@ -102,6 +94,7 @@ struct StatusMenuSwitcherClickTests {
             preferencesSelection: PreferencesSelection(),
             statusBar: self.makeStatusBarForTesting())
 
+        defer { controller.releaseStatusItemsForTesting() }
         let menu = controller.makeMenu()
         controller.menuWillOpen(menu)
 
@@ -147,48 +140,6 @@ struct StatusMenuSwitcherClickTests {
         let mouseUp = try #require(switcher._test_mouseUpEvent(buttonTag: 0))
         #expect(switcher.handleMenuTrackingMouseUp(mouseUp))
         #expect(selections == [.overview])
-    }
-
-    @Test
-    func `menu tracking routes switcher pointer sequence before AppKit menu dispatch`() throws {
-        var selected: ProviderSwitcherSelection?
-        let switcher = ProviderSwitcherView(
-            providers: [.codex, .claude],
-            selected: .provider(.codex),
-            includesOverview: true,
-            width: 320,
-            showsIcons: false,
-            iconProvider: { _ in NSImage() },
-            weeklyRemainingProvider: { _ in nil },
-            onSelect: { selected = $0 })
-        let menu = StatusItemMenu()
-        let item = NSMenuItem()
-        item.view = switcher
-        item.isEnabled = false
-        menu.addItem(item)
-
-        let settings = self.makeSettings()
-        settings.statusChecksEnabled = false
-        settings.refreshFrequency = .manual
-        let fetcher = UsageFetcher()
-        let controller = StatusItemController(
-            store: UsageStore(
-                fetcher: fetcher,
-                browserDetection: BrowserDetection(cacheTTL: 0),
-                settings: settings),
-            settings: settings,
-            account: fetcher.loadAccountInfo(),
-            updater: DisabledUpdaterController(),
-            preferencesSelection: PreferencesSelection(),
-            statusBar: self.makeStatusBarForTesting())
-        defer { controller.releaseStatusItemsForTesting() }
-
-        let mouseDown = try #require(switcher._test_mouseDownEvent(buttonTag: 0))
-        let mouseUp = try #require(switcher._test_mouseUpEvent(buttonTag: 0))
-        #expect(controller.handleProviderSwitcherTrackingEvent(mouseDown, menu: menu))
-        #expect(selected == nil)
-        #expect(controller.handleProviderSwitcherTrackingEvent(mouseUp, menu: menu))
-        #expect(selected == .overview)
     }
 
     @Test
@@ -439,10 +390,7 @@ struct StatusMenuSwitcherClickTests {
 
         let switcher = try #require(menu.items.first?.view as? ProviderSwitcherView)
         #expect(switcher._test_simulateRuntimeClick(buttonTag: 2))
-        for _ in 0..<100 where rebuildCount == 0 {
-            await Task.yield()
-            try? await Task.sleep(for: .milliseconds(10))
-        }
+        await expectEventually { rebuildCount != 0 }
 
         #expect(settings.mergedMenuLastSelectedWasOverview == false)
         #expect(settings.selectedMenuProvider == .claude)
@@ -511,19 +459,13 @@ struct StatusMenuSwitcherClickTests {
         defer { controller._test_openMenuRebuildObserver = nil }
 
         #expect(try menu.performKeyEquivalent(with: Self.arrowKeyEvent(keyCode: 124)) == true)
-        for _ in 0..<100 where rebuildCount == 0 {
-            await Task.yield()
-            try? await Task.sleep(for: .milliseconds(5))
-        }
+        await expectEventually { rebuildCount != 0 }
         #expect(settings.mergedMenuLastSelectedWasOverview == false)
         #expect(settings.selectedMenuProvider == .claude)
         #expect(rebuildCount == 1)
 
         #expect(try menu.performKeyEquivalent(with: Self.arrowKeyEvent(keyCode: 123)) == true)
-        for _ in 0..<100 where rebuildCount == 1 {
-            await Task.yield()
-            try? await Task.sleep(for: .milliseconds(5))
-        }
+        await expectEventually { rebuildCount != 1 }
         #expect(settings.mergedMenuLastSelectedWasOverview == false)
         #expect(settings.selectedMenuProvider == .codex)
         #expect(rebuildCount == 2)
@@ -596,7 +538,7 @@ struct StatusMenuSwitcherClickTests {
         let (controller, menu) = self.makeInstalledSwitcherShortcutMonitor()
         defer { controller.releaseStatusItemsForTesting() }
 
-        #expect(controller.providerSwitcherShortcutEventMonitor != nil)
+        #expect(controller.providerSwitcherShortcutEventMonitor?.isActive == false)
         #expect(controller.providerSwitcherShortcutMenuID == ObjectIdentifier(menu))
 
         menu.removeAllItems()

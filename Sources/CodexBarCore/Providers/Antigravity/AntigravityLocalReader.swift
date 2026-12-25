@@ -103,8 +103,11 @@ enum AntigravityLocalReader {
     static func pricingBaseModelID(for model: String) -> String? {
         let lowered = model.lowercased()
         if let alias = self.pricingModelAliases[lowered] { return alias }
-        guard let suffix = self.routingVariantSuffixes.first(where: lowered.hasSuffix) else { return nil }
-        let base = String(model.dropLast(suffix.count))
+        // Claude effort levels change how many tokens a request uses, not what each one costs.
+        let isClaude = lowered.hasPrefix("claude-")
+        let suffixes = self.routingVariantSuffixes + (isClaude ? ["-medium", "-high"] : [])
+        guard let suffix = suffixes.first(where: lowered.hasSuffix) else { return nil }
+        let base = String((isClaude ? lowered : model).dropLast(suffix.count))
         return base.isEmpty ? nil : self.pricingModelAliases[base.lowercased()] ?? base
     }
 
@@ -115,9 +118,6 @@ enum AntigravityLocalReader {
     /// Antigravity also records safety-routed Gemini 3.7 Flash turns under `gemini-3.7-flash-safety-le`
     /// while the usage record's model enum ID matches ordinary `gemini-3.7-flash` turns.
     private static let pricingModelAliases = [
-        "claude-sonnet-5-5-medium": "claude-sonnet-5-5",
-        "claude-sonnet-5-5-high": "claude-sonnet-5-5",
-        "claude-opus-5-5-high": "claude-opus-5-5",
         "gemini-pro-default": "gemini-3.1-pro-preview",
         "gemini-pro-agent": "gemini-3.1-pro-preview",
         "gemini-3.1-pro": "gemini-3.1-pro-preview",
@@ -126,11 +126,17 @@ enum AntigravityLocalReader {
         "gemini-3.7-flash-safety-le": "gemini-3.7-flash",
     ]
 
+    /// `gemini-4-helium` is the ID Antigravity records for standard Gemini Helium turns, while
+    /// Google's Models API and models.dev catalog list it as `gemini-helium`
+    /// (see `anomalyco/models.dev#17160`). Only the exact recorded name is mapped so suffixed
+    /// variants remain unpriced.
+    ///
     /// `gpt-oss-120b` is an open-weight model, so no first-party vendor lists a price for it.
     /// Google serves it inside Antigravity, so the Google Vertex list price applies. Antigravity
     /// records it as `gpt-oss-120b-medium`, which the shared Claude pricing never routes to Vertex.
     /// Only the exact recorded name is mapped, so other effort tiers stay unpriced.
     private static let explicitCatalogEntries = [
+        "gemini-4-helium": (providerID: "google", modelID: "gemini-helium"),
         "gpt-oss-120b-medium": (providerID: "google-vertex", modelID: "openai/gpt-oss-120b-maas"),
     ]
 

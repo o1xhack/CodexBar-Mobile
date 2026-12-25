@@ -96,8 +96,7 @@ private actor BlockingSyncPusher: SyncPushing {
 // swiftlint:disable:next type_body_length
 struct SyncCoordinatorTests {
     private func makeSettingsStore(suite: String) -> SettingsStore {
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let configStore = testConfigStore(suiteName: suite)
         return SettingsStore(
             userDefaults: defaults,
@@ -835,10 +834,9 @@ struct SyncCoordinatorTests {
     }
 
     @Test
-    func `default sync enabled is true`() throws {
+    func `default sync enabled is true`() {
         let suite = "SyncCoord-defaultEnabled"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let configStore = testConfigStore(suiteName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,
@@ -850,10 +848,9 @@ struct SyncCoordinatorTests {
     }
 
     @Test
-    func `sync enabled persists across instances`() throws {
+    func `sync enabled persists across instances`() {
         let suite = "SyncCoord-persist"
-        let defaultsA = try #require(UserDefaults(suiteName: suite))
-        defaultsA.removePersistentDomain(forName: suite)
+        let defaultsA = InMemoryUserDefaults()
         let configStore = testConfigStore(suiteName: suite)
         let storeA = SettingsStore(
             userDefaults: defaultsA,
@@ -863,7 +860,7 @@ struct SyncCoordinatorTests {
 
         storeA.iCloudSyncEnabled = false
 
-        let defaultsB = try #require(UserDefaults(suiteName: suite))
+        let defaultsB = defaultsA
         let storeB = SettingsStore(
             userDefaults: defaultsB,
             configStore: configStore,
@@ -874,10 +871,9 @@ struct SyncCoordinatorTests {
     }
 
     @Test
-    func `toggling setting updates user defaults`() throws {
+    func `toggling setting updates user defaults`() {
         let suite = "SyncCoord-toggle"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let configStore = testConfigStore(suiteName: suite)
         let settings = SettingsStore(
             userDefaults: defaults,
@@ -1799,8 +1795,7 @@ struct SyncCoordinatorTests {
 @Suite(.serialized)
 struct SyncCoordinatorUpstreamV041Tests {
     private func makeSettingsStore(suite: String) -> SettingsStore {
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        let defaults = InMemoryUserDefaults()
         let configStore = testConfigStore(suiteName: suite)
         return SettingsStore(
             userDefaults: defaults,

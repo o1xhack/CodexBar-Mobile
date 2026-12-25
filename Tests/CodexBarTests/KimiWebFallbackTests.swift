@@ -51,6 +51,18 @@ struct KimiWebFallbackTests {
         #expect(calls.snapshot == ["fetch:explicit"])
     }
 
+    @Test(arguments: [ProviderCookieSource.off, .manual])
+    func `explicit Web names the blocking cookie setting`(_ source: ProviderCookieSource) async {
+        let context = Self.context(source: source, manual: "not-a-token")
+        let outcome = await KimiProviderDescriptor.descriptor.fetchOutcome(context: context)
+        #expect {
+            try outcome.result.get()
+        } throws: { error in
+            error.localizedDescription.contains("Cookie source") &&
+                error.localizedDescription.contains(source == .off ? "Off" : "Manual")
+        }
+    }
+
     @Test(arguments: [ProviderCookieSource.off, .manual], ["", "not-a-token"])
     func `disabled or invalid manual cookies never resolve automatic credentials`(
         source: ProviderCookieSource,
@@ -61,10 +73,57 @@ struct KimiWebFallbackTests {
         do {
             _ = try await strategy.fetch(Self.context(source: source, manual: manual))
             Issue.record("Expected missing token")
-        } catch KimiAPIError.missingToken {} catch {
+        } catch let error as ProviderFetchClassifiedError {
+            #expect(error.kind == .missingCredential)
+        } catch {
             Issue.record("Unexpected error: \(error)")
         }
         #expect(calls.snapshot.isEmpty)
+    }
+
+    @Test(arguments: [ProviderCookieSource.off, .manual], [
+        ["KIMI_AUTH_TOKEN": "eyJ.fixture.token"],
+        ["kimi_auth_token": "raw-ambient-token"],
+        ["KIMI_MANUAL_COOKIE": "kimi-auth=ambient-manual"],
+    ])
+    func `Off and invalid Manual block ambient tokens in diagnostics and requests`(
+        source: ProviderCookieSource, environment: [String: String]) async throws
+    {
+        let calls = KimiFallbackCalls()
+        let strategy = Self.strategy(calls: calls) { _ in Self.usage() }
+        let manual = source == .off ? "kimi-auth=saved" : "not-a-token"
+        let context = Self.context(source: source, manual: manual, environment: environment)
+        let credentials = try #require(KimiProviderDescriptor.descriptor.credentials)
+        let summary = credentials.diagnosticAuthSummary(
+            account: nil,
+            config: ProviderConfig(id: .kimi, cookieHeader: manual, cookieSource: source),
+            environment: environment,
+            settings: context.settings)
+        #expect(!summary.configured)
+        #expect(KimiCookieHeader.resolveCookieOverride(context: context) == nil)
+        #expect(!KimiWebFetchStrategy.hasDirectCredential(context))
+        await #expect {
+            try await strategy.fetch(context)
+        } throws: { error in
+            (error as? ProviderFetchClassifiedError)?.kind == .missingCredential
+        }
+        #expect(calls.snapshot.isEmpty)
+    }
+
+    @Test(arguments: [nil, "", "   "])
+    func `empty manual cookie preserves environment token fallback`(manual: String?) async throws {
+        let calls = KimiFallbackCalls()
+        let strategy = Self.strategy(calls: calls) { _ in Self.usage() }
+        let context = Self.context(
+            source: .manual,
+            manual: manual,
+            environment: ["KIMI_AUTH_TOKEN": "eyJ.fixture.token"])
+
+        #expect(KimiCookieHeader.resolveCookieOverride(context: context)?.token == "eyJ.fixture.token")
+        #expect(KimiWebFetchStrategy.hasDirectCredential(context))
+        #expect(await strategy.isAvailable(context))
+        _ = try await strategy.fetch(context)
+        #expect(calls.snapshot == ["fetch:eyJ.fixture.token"])
     }
 
     @Test

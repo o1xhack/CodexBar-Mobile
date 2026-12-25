@@ -11,8 +11,9 @@ enum MenuBarMetricWindowResolver {
         now: Date = Date())
         -> RateWindow?
     {
-        guard let snapshot else { return nil }
+        guard let original = snapshot else { return nil }
         let presentation = ProviderDescriptorRegistry.descriptor(for: provider).presentation
+        let snapshot = presentation.quotaSnapshot(original)
         let metric = preference.providerMetric
         switch presentation.menuBarWindow(context: ProviderMenuBarWindowContext(
             metric: metric,
@@ -38,6 +39,9 @@ enum MenuBarMetricWindowResolver {
         case .extraUsage:
             return snapshot.providerCost?.spendLimitWindow
         case .primary, .secondary, .tertiary:
+            if preference == .tertiary, original.tertiary == nil, let projected = snapshot.tertiary {
+                return projected
+            }
             return ProviderUsagePresentation.window(
                 in: snapshot,
                 following: presentation.requestedMenuBarLaneOrder(for: metric))
@@ -79,21 +83,6 @@ enum MenuBarMetricWindowResolver {
     }
 
     private static let antigravityQuotaSummaryWindowIDPrefix = "antigravity-quota-summary-"
-    /// Picks the binding supported quota-summary lane for the exhausted-first opt-in.
-    static func antigravityQuotaSummaryRankingWindow(
-        snapshot: UsageSnapshot,
-        now: Date)
-        -> RateWindow?
-    {
-        self.rateWindow(
-            preference: .automatic,
-            provider: .antigravity,
-            snapshot: snapshot,
-            supportsAverage: false,
-            antigravityPrioritizeExhaustedQuotas: true,
-            now: now)
-    }
-
     /// True only when every fully understood quota family has an exhausted binding lane.
     /// Any incomplete or unfamiliar summary row fails open so automatic provider rotation
     /// does not hide quota that CodexBar cannot classify safely.

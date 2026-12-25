@@ -4,6 +4,19 @@ import Testing
 
 struct CostUsageCodexResolverTests {
     @Test
+    func `model names are compared byte by byte`() {
+        let name = "claude-sonnet-5-6-20260901"
+        #expect(name.hasSameBytes(as: name.map(String.init).joined()))
+        #expect(name.hasSameBytes(as: NSMutableString(string: name) as String))
+        #expect(!name.hasSameBytes(as: "claude-sonnet-5-6-20260902"))
+        #expect(!name.hasSameBytes(as: name + "-fast"))
+        #expect("".hasSameBytes(as: "") && !"".hasSameBytes(as: name))
+        let spellings = ("e\u{301}\u{323}", "e\u{323}\u{301}")
+        #expect(spellings.0 == spellings.1)
+        #expect(!spellings.0.hasSameBytes(as: spellings.1))
+    }
+
+    @Test
     func `memoized pricing preserves scalar costs across dates thresholds routes and overlays`() throws {
         let catalog = try Self.catalog()
         let resolver = CostUsagePricing.CodexResolver(catalog: catalog)
@@ -76,16 +89,16 @@ struct CostUsageCodexResolverTests {
         let work = CostUsagePricing.CodexPricingWorkRecorder()
         CostUsagePricing.$codexPricingWorkRecorder.withValue(work) {
             for _ in 0..<3 {
-                #expect(resolver.lookup("gpt-5.4") != nil)
-                #expect(resolver.lookup("missing-model") == nil)
-                #expect(resolver.lookup("café") == nil)
-                #expect(resolver.lookup("cafe\u{301}") == nil)
+                #expect(resolver.currentPricing("gpt-5.4") != nil)
+                #expect(resolver.currentPricing("missing-model") == nil)
+                #expect(resolver.currentPricing("café") == nil)
+                #expect(resolver.currentPricing("cafe\u{301}") == nil)
             }
         }
         #expect(work.catalogLookups == 4)
         let empty = CostUsagePricing.CodexResolver(catalog: ModelsDevCatalog(providers: [:]))
-        #expect(empty.lookup("gpt-5.4") == nil)
-        #expect(resolver.lookup("gpt-5.4") != nil)
+        #expect(empty.currentPricing("missing-model") == nil)
+        #expect(resolver.currentPricing("gpt-5.4") != nil)
     }
 
     @Test
@@ -93,26 +106,26 @@ struct CostUsageCodexResolverTests {
         let resolver = try CostUsagePricing.CodexResolver(catalog: Self.catalog())
         let work = CostUsagePricing.CodexPricingWorkRecorder()
         CostUsagePricing.$codexPricingWorkRecorder.withValue(work) {
-            for index in 0..<CostUsagePricing.CodexResolver.memoEntryLimit {
+            for index in 0..<CostUsageModelMemo<String>.entryLimit {
                 let model = "missing-\(index)"
-                #expect(resolver.lookup(model) == nil)
+                #expect(resolver.currentPricing(model) == nil)
                 #expect(resolver.normalize(model) == CostUsagePricing.normalizeCodexModel(model))
             }
             for _ in 0..<2 {
-                #expect(resolver.lookup("missing-0") == nil)
-                #expect(resolver.lookup("gpt-5.4") != nil)
-                #expect(resolver.lookup("overflow-model") == nil)
+                #expect(resolver.currentPricing("missing-0") == nil)
+                #expect(resolver.currentPricing("gpt-5.4") != nil)
+                #expect(resolver.currentPricing("overflow-model") == nil)
                 #expect(resolver.normalize("openai/gpt-5.4") ==
                     CostUsagePricing.normalizeCodexModel("openai/gpt-5.4"))
             }
         }
-        #expect(work.catalogLookups == CostUsagePricing.CodexResolver.memoEntryLimit + 4)
+        #expect(work.catalogLookups == CostUsageModelMemo<String>.entryLimit + 4)
     }
 
     @Test
     func `oversized model keys bypass both memos without changing resolution`() throws {
         let resolver = try CostUsagePricing.CodexResolver(catalog: Self.catalog())
-        let limit = CostUsagePricing.CodexResolver.memoKeyByteLimit
+        let limit = CostUsageModelMemo<String>.keyByteLimit
         let model = "gpt-5.4"
         let oversizedKnown = String(repeating: " ", count: limit + 1 - model.utf8.count) + model
         let oversizedUnicode = String(repeating: "é", count: limit / 2 + 1)
@@ -125,8 +138,8 @@ struct CostUsageCodexResolverTests {
                     #expect(Array(resolver.normalize(key).utf8) ==
                         Array(CostUsagePricing.normalizeCodexModel(key).utf8))
                 }
-                #expect(resolver.lookup(oversizedKnown) != nil)
-                #expect(resolver.lookup(oversizedUnicode) == nil)
+                #expect(resolver.currentPricing(oversizedKnown) != nil)
+                #expect(resolver.currentPricing(oversizedUnicode) == nil)
             }
             #expect(work.catalogLookups == 4)
             #expect(resolver.memoizedKeyByteCountForTesting == 0)
@@ -134,7 +147,7 @@ struct CostUsageCodexResolverTests {
             let boundary = String(repeating: " ", count: limit - model.utf8.count) + model
             for _ in 0..<2 {
                 #expect(resolver.normalize(boundary) == model)
-                #expect(resolver.lookup(boundary) != nil)
+                #expect(resolver.currentPricing(boundary) != nil)
             }
             #expect(work.catalogLookups == 5)
             #expect(resolver.memoizedKeyByteCountForTesting == 2 * limit)

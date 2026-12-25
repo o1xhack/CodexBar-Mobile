@@ -194,6 +194,8 @@ public enum QuotaProviderList {
         Provider(id: "morse", displayName: "Morse"),
         // Mac v0.88.0 percentage provider (Meshy and Higgsfield report balances only). Append only.
         Provider(id: "googleaiultra", displayName: "Google AI Ultra"),
+        // Mac v0.88.3: Vercel Token Pass has 5-hour and monthly allowances (Lumo reports a balance only).
+        Provider(id: "vercel", displayName: "Vercel AI Gateway"),
     ]
 
     private static let displayNamesByID = Dictionary(

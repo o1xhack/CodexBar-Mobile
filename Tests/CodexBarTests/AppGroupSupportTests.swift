@@ -390,7 +390,6 @@ private struct MigrationFixture {
             bundleID: "com.o1xhack.codexbar",
             standardDefaults: self.standardDefaults,
             fileManager: self.fileManager,
-            homeDirectory: self.root.appendingPathComponent("home"),
             currentDefaultsOverride: currentDefaultsAvailable ? self.currentDefaults : nil,
             currentSnapshotURLOverride: self.currentSnapshotURL,
             fallbackSnapshotURLOverride: self.legacySnapshotURL)

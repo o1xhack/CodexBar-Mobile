@@ -58,8 +58,7 @@ struct QuotaWarningPushFireTests {
     }
 
     private func makeSettings(suiteName: String) -> SettingsStore {
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
+        let defaults = InMemoryUserDefaults()
         return SettingsStore(
             userDefaults: defaults,
             configStore: testConfigStore(suiteName: suiteName),

@@ -1019,7 +1019,12 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
     private let state: CloudSyncState
     private let persistence: CloudSyncPersistence
     private nonisolated let delegateEventQueue = CloudSyncDelegateEventQueue()
-    private var persistenceEnvelope: CloudSyncPersistence.Envelope
+    // Fetched record metadata can still need saving when no provider or preference is dirty.
+    private var envelopeNeedsSave = false
+    private var persistenceEnvelope: CloudSyncPersistence.Envelope {
+        didSet { self.envelopeNeedsSave = true }
+    }
+
     private var engine: CKSyncEngine?
     private var engineLease: CloudSyncEngineLease?
     private var desiredRecords: [CKRecord.ID: CKRecord] = [:]
@@ -1811,6 +1816,7 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
     private func persistEnvelope() {
         do {
             try self.persistence.save(self.persistenceEnvelope)
+            self.envelopeNeedsSave = false
         } catch {
             self.logger.error("Failed to persist CloudKit sync state: \(error)")
         }
@@ -1916,7 +1922,7 @@ extension CloudSyncEngine {
             currentConfig: config,
             deviceID: resolvedDeviceID)
         self.lastKnownProviderConfigs = Dictionary(uniqueKeysWithValues: config.providers.map { ($0.id, $0) })
-        self.persistEnvelope()
+        if self.envelopeNeedsSave { self.persistEnvelope() }
         self.applySnapshotConfigurationDeletionIntents(
             recordNamesToDelete: snapshotPlan.recordNamesToDelete,
             recordNamesToCancel: snapshotPlan.recordNamesToCancel)
@@ -2023,12 +2029,19 @@ extension CloudSyncEngine {
                 tokenAccountIDsByRecordName: tokenAccountIDsByRecordName,
                 deviceID: deviceID,
                 pendingRecordNames: self.persistenceEnvelope.snapshotDeletionRecordNames))
-        self.persistenceEnvelope.snapshotDeletionRecordNames = snapshotPlan.pendingRecordNames
+        // Assigning an equal value would still mark the envelope as needing a save.
+        if self.persistenceEnvelope.snapshotDeletionRecordNames != snapshotPlan.pendingRecordNames {
+            self.persistenceEnvelope.snapshotDeletionRecordNames = snapshotPlan.pendingRecordNames
+        }
         self.stageSnapshotDeletionIntents(
             recordNamesToDelete: snapshotPlan.recordNamesToDelete,
             recordNamesToCancel: snapshotPlan.recordNamesToCancel)
-        self.persistenceEnvelope.snapshotOwnershipKnownRecordNames = snapshotPlan.ownershipKnownRecordNames
-        self.persistenceEnvelope.snapshotTokenAccountIDs = snapshotPlan.tokenAccountIDsByRecordName
+        if self.persistenceEnvelope.snapshotOwnershipKnownRecordNames != snapshotPlan.ownershipKnownRecordNames {
+            self.persistenceEnvelope.snapshotOwnershipKnownRecordNames = snapshotPlan.ownershipKnownRecordNames
+        }
+        if self.persistenceEnvelope.snapshotTokenAccountIDs != snapshotPlan.tokenAccountIDsByRecordName {
+            self.persistenceEnvelope.snapshotTokenAccountIDs = snapshotPlan.tokenAccountIDsByRecordName
+        }
         self.pendingSnapshotAuthoritativeProviders.subtract(snapshotPlan.providersRequiringFreshAuthority)
         return snapshotPlan
     }
@@ -2039,8 +2052,12 @@ extension CloudSyncEngine {
     {
         // Cancellation intent is local-only and deliberately outlives one CKSyncEngine
         // instance. A later authoritative delete supersedes the cancellation.
-        self.persistenceEnvelope.snapshotDeletionCancellationRecordNames.formUnion(recordNamesToCancel)
-        self.persistenceEnvelope.snapshotDeletionCancellationRecordNames.subtract(recordNamesToDelete)
+        if !recordNamesToCancel.isEmpty {
+            self.persistenceEnvelope.snapshotDeletionCancellationRecordNames.formUnion(recordNamesToCancel)
+        }
+        if !recordNamesToDelete.isEmpty {
+            self.persistenceEnvelope.snapshotDeletionCancellationRecordNames.subtract(recordNamesToDelete)
+        }
     }
 
     private func providersWithChangedTokenAccounts(
@@ -2224,7 +2241,7 @@ extension CloudSyncEngine {
             recordNamesToCancel: recordNamesToCancel)
         // Persist before touching CKSyncEngine. If initialization or later startup work
         // fails, the next engine instance can still remove every stale pending delete.
-        self.persistEnvelope()
+        if self.envelopeNeedsSave { self.persistEnvelope() }
         guard self.enabled, let engine = self.engine else { return }
         let durableCancellations = self.persistenceEnvelope.snapshotDeletionCancellationRecordNames
             .subtracting(recordNamesToDelete)
@@ -2242,7 +2259,7 @@ extension CloudSyncEngine {
                 engine.state.add(pendingRecordZoneChanges: [add])
             }
         }
-        self.persistEnvelope()
+        if self.envelopeNeedsSave { self.persistEnvelope() }
     }
 
     private func finishConfirmedSnapshotMigrations(

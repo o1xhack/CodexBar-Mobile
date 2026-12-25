@@ -7,6 +7,39 @@ import Testing
 @Suite(.serialized)
 struct StatusItemBlinkGatingTests {
     @Test
+    func `plain bars spawn no idle blink task`() {
+        let harness = Harness(merged: false)
+        let controller = harness.controller
+        defer { controller.releaseStatusItemsForTesting() }
+        harness.settings.menuBarHidesCritters = true
+
+        controller.updateBlinkingState()
+
+        #expect(controller.blinkTask == nil)
+        #expect(controller.blinkStates.isEmpty)
+        harness.settings.menuBarHidesCritters = false
+        controller.updateBlinkingState()
+        #expect(controller.blinkTask != nil)
+    }
+
+    @Test
+    func `legacy percent presentation reads its brand once per update`() {
+        let harness = Harness(merged: false)
+        let controller = harness.controller
+        defer { controller.releaseStatusItemsForTesting() }
+        harness.settings.menuBarShowsBrandIconWithPercent = true
+        var reads = 0
+        controller.brandIcon = { [image = harness.image] _ in
+            reads += 1
+            return image
+        }
+
+        controller.applyIcon(for: .codex, phase: nil)
+
+        #expect(reads == 1)
+    }
+
+    @Test
     func `blink scheduling only allocates state for the visible provider`() {
         let harness = Harness(merged: false)
         let controller = harness.controller
@@ -227,27 +260,22 @@ struct StatusItemBlinkGatingTests {
         var now = Date(timeIntervalSince1970: 2_000_000_000)
         var reads = 0
         var delays: [Duration] = []
-        private var sleeper: CheckedContinuation<Void, Never>?
-        private var observer: CheckedContinuation<Void, Never>?
+        private var pending = TestGate()
+        private var wakes = 0
 
         func sleep(_ duration: Duration) async {
             self.delays.append(duration)
-            await withCheckedContinuation { continuation in
-                self.sleeper = continuation
-                self.observer?.resume()
-                self.observer = nil
-            }
+            if self.delays.count > self.wakes { await self.pending.wait() }
         }
 
-        func waitForSleep() async {
-            guard self.sleeper == nil else { return }
-            await withCheckedContinuation { self.observer = $0 }
+        func waitForSleep(sourceLocation: SourceLocation = #_sourceLocation) async {
+            await self.pending.waitForArrival(sourceLocation: sourceLocation)
         }
 
         func wake() {
-            let sleeper = self.sleeper
-            self.sleeper = nil
-            sleeper?.resume()
+            self.wakes += 1
+            self.pending.open()
+            self.pending = TestGate()
         }
     }
 }

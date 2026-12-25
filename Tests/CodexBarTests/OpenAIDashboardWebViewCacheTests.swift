@@ -18,7 +18,7 @@ struct OpenAIDashboardWebViewCacheTests {
     func `refresh deadline stops WebContent during preparation and leased evaluation`(_ preparing: Bool) async throws {
         _ = NSApplication.shared
         let cache = OpenAIDashboardWebViewCache()
-        defer { cache.clearAllForTesting() }
+        defer { cache.evictAll() }
         let store = WKWebsiteDataStore.nonPersistent()
         let webView = cache.cacheEntryForTesting(websiteDataStore: store)
         try await Self.loadOfflinePage(webView)
@@ -146,14 +146,14 @@ struct OpenAIDashboardWebViewCacheTests {
         if self.shouldSkipOnCI() { return }
         for _ in 0..<3 {
             let fixture = WebViewAcquisitionFixture(path: reuse ? .reused : .new)
-            defer { fixture.cache.clearAllForTesting() }
+            defer { fixture.cleanup() }
             let acquireA = fixture.start()
-            let pausedA = await fixture.preparation.next()
+            let pausedA = try await fixture.preparation.next()
             fixture.cache.evict(websiteDataStore: fixture.store)
             let hostA = try #require(fixture.hosts[ObjectIdentifier(pausedA.webView)])
             #expect(WebKitTeardown.isScheduledForTesting(hostA))
             let acquireB = fixture.start()
-            let pausedB = await fixture.preparation.next()
+            let pausedB = try await fixture.preparation.next()
             #expect(pausedA.webView !== pausedB.webView)
             fixture.preparation.rejectFurtherPreparations = true
             if completion == .cancelledTask { acquireA.task?.cancel() }
@@ -162,7 +162,7 @@ struct OpenAIDashboardWebViewCacheTests {
             acquireA.expectCancellation()
             #expect(fixture.cache.cachedWebViewForTesting(for: fixture.store) === pausedB.webView)
             #expect(fixture.preparation.callCount == 2, "Invalidated work must not retry")
-            #expect(fixture.cache.activeAcquisitionCountForTesting == 1)
+            #expect(fixture.cache.acquisitions.count == 1)
             fixture.expectCleanup(pausedA.webView)
             pausedB.finish(.success(()))
             await acquireB.wait()
@@ -171,7 +171,7 @@ struct OpenAIDashboardWebViewCacheTests {
             leaseB.release()
             fixture.expectCleanup(pausedB.webView)
             #expect(fixture.cache.entryCount == 0)
-            #expect(fixture.cache.activeAcquisitionCountForTesting == 0)
+            #expect(fixture.cache.acquisitions.isEmpty)
         }
     }
 
@@ -293,7 +293,7 @@ struct OpenAIDashboardWebViewCacheTests {
         #expect(webView1 !== webView2, "Next acquire should create a fresh WebView")
 
         lease2.release()
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     @Test
@@ -325,7 +325,7 @@ struct OpenAIDashboardWebViewCacheTests {
         #expect(webView1 !== webView2, "Different data stores should have different WebViews")
         #expect(cache.entryCount == 0, "Unpreserved releases should evict both WebViews")
 
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     // MARK: - Idle Timeout / Pruning Tests
@@ -342,8 +342,8 @@ struct OpenAIDashboardWebViewCacheTests {
         #expect(cache.hasCachedEntry(for: store), "Should be cached immediately after release")
 
         // Simulate time passing beyond the configured idle timeout.
-        let futureTime = Date().addingTimeInterval(cache.idleTimeoutForTesting + 5)
-        cache.pruneForTesting(now: futureTime)
+        let futureTime = Date().addingTimeInterval(cache.idleTimeout + 5)
+        cache.prune(now: futureTime)
 
         #expect(!cache.hasCachedEntry(for: store), "Should be pruned after idle timeout")
         #expect(cache.entryCount == 0, "Should have no cached entries after prune")
@@ -359,11 +359,11 @@ struct OpenAIDashboardWebViewCacheTests {
         cache.cacheEntryForTesting(websiteDataStore: store)
 
         // Simulate time passing comfortably within the configured idle timeout.
-        let nearFutureTime = Date().addingTimeInterval(max(1, cache.idleTimeoutForTesting / 2))
-        cache.pruneForTesting(now: nearFutureTime)
+        let nearFutureTime = Date().addingTimeInterval(max(1, cache.idleTimeout / 2))
+        cache.prune(now: nearFutureTime)
 
         #expect(cache.hasCachedEntry(for: store), "Should still be cached within idle timeout")
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     @Test
@@ -376,7 +376,7 @@ struct OpenAIDashboardWebViewCacheTests {
         cache.cacheEntryForTesting(websiteDataStore: store)
         cache.markPreservedPageForTesting(
             websiteDataStore: store,
-            expiresAt: Date().addingTimeInterval(cache.preservedPageHandoffTimeoutForTesting))
+            expiresAt: Date().addingTimeInterval(cache.preservedPageHandoffTimeout))
 
         #expect(cache.hasPreservedPageForTesting(for: store), "Expected preserved page handoff to be armed")
         #expect(cache.consumePreservedPageForTesting(websiteDataStore: store), "First acquire should reuse handoff")
@@ -384,7 +384,7 @@ struct OpenAIDashboardWebViewCacheTests {
             !cache.consumePreservedPageForTesting(websiteDataStore: store),
             "Second acquire should not keep reusing preserved page")
 
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     @Test
@@ -399,13 +399,13 @@ struct OpenAIDashboardWebViewCacheTests {
             websiteDataStore: store,
             expiresAt: Date().addingTimeInterval(1))
 
-        let afterExpiry = Date().addingTimeInterval(cache.preservedPageHandoffTimeoutForTesting + 1)
-        cache.pruneForTesting(now: afterExpiry)
+        let afterExpiry = Date().addingTimeInterval(cache.preservedPageHandoffTimeout + 1)
+        cache.prune(now: afterExpiry)
 
         #expect(!cache.hasPreservedPageForTesting(for: store), "Expired preserved page should be cleared")
         #expect(!cache.hasCachedEntry(for: store), "Expired handoff should evict the WebView")
 
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     @Test
@@ -429,7 +429,7 @@ struct OpenAIDashboardWebViewCacheTests {
 
         #expect(!cache.hasCachedEntry(for: store), "Expected scheduled expiry to evict the preserved WebView")
 
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     @Test
@@ -450,7 +450,7 @@ struct OpenAIDashboardWebViewCacheTests {
 
         #expect(!cache.hasCachedEntry(for: store), "Unpreserved release should evict immediately")
 
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     @Test
@@ -473,7 +473,7 @@ struct OpenAIDashboardWebViewCacheTests {
         #expect(cache.hasCachedEntry(for: store), "Preserved handoff should keep the WebView briefly")
         #expect(cache.hasPreservedPageForTesting(for: store))
 
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     @Test
@@ -498,7 +498,7 @@ struct OpenAIDashboardWebViewCacheTests {
             true;
             """)
 
-        #expect(await cache.resetReusablePageStateForTesting(lease.webView))
+        #expect(await cache.resetReusablePageState(lease.webView))
 
         let reset = try await lease.webView.evaluateJavaScript(
             """
@@ -510,7 +510,7 @@ struct OpenAIDashboardWebViewCacheTests {
         #expect(reset == true, "Expected one-shot scraper globals to be cleared before reuse")
 
         lease.release()
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     // MARK: - Eviction Tests
@@ -542,7 +542,7 @@ struct OpenAIDashboardWebViewCacheTests {
         #expect(cache.hasCachedEntry(for: store2), "Second store should still be cached")
         #expect(cache.entryCount == 1, "Should have one cached entry remaining")
 
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     @Test
@@ -566,7 +566,7 @@ struct OpenAIDashboardWebViewCacheTests {
         #expect(webView1 !== webView2, "Acquire after eviction should create a fresh WebView")
 
         lease2.release()
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     @Test
@@ -613,7 +613,7 @@ struct OpenAIDashboardWebViewCacheTests {
         #expect(cache.hasCachedEntry(for: busyStore), "Busy WebView should remain cached")
         #expect(cache.entryCount == 1, "Only the busy entry should remain")
 
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     @Test
@@ -622,8 +622,8 @@ struct OpenAIDashboardWebViewCacheTests {
             return
         }
         let cache = OpenAIDashboardWebViewCache.shared
-        cache.clearAllForTesting()
-        defer { cache.clearAllForTesting() }
+        cache.evictAll()
+        defer { cache.evictAll() }
 
         let idleStore = WKWebsiteDataStore.nonPersistent()
         let busyStore = WKWebsiteDataStore.nonPersistent()
@@ -692,7 +692,7 @@ struct OpenAIDashboardWebViewCacheTests {
 
         lease1.release()
         lease2.release()
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     // MARK: - Network Traffic Regression Prevention
@@ -721,7 +721,7 @@ struct OpenAIDashboardWebViewCacheTests {
         #expect(webViews[0] !== webViews[1])
         #expect(webViews[1] !== webViews[2])
 
-        cache.clearAllForTesting()
+        cache.evictAll()
     }
 
     // MARK: - Integration Test with Real Data Store Factory
@@ -754,7 +754,7 @@ struct OpenAIDashboardWebViewCacheTests {
         #expect(webViews[1] !== webViews[2])
         #expect(cache.entryCount == 0, "Unpreserved sequential fetches should not keep a WebView resident")
 
-        cache.clearAllForTesting()
+        cache.evictAll()
         OpenAIDashboardWebsiteDataStore.clearCacheForTesting()
     }
 }
@@ -763,20 +763,20 @@ extension OpenAIDashboardWebViewCacheTests {
     @Test(arguments: WebViewAcquisitionPath.allCases, [false, true])
     func `task cancellation rejects successful preparation and timeout retry`(
         path: WebViewAcquisitionPath,
-        timeout: Bool) async
+        timeout: Bool) async throws
     {
         if self.shouldSkipOnCI() { return }
         let fixture = WebViewAcquisitionFixture(path: path)
-        defer { fixture.cache.clearAllForTesting() }
+        defer { fixture.cleanup() }
         let acquire = fixture.start()
-        let paused = await fixture.preparation.next()
+        let paused = try await fixture.preparation.next()
         fixture.preparation.rejectFurtherPreparations = true
         acquire.task?.cancel()
         paused.finish(timeout ? .failure(URLError(.timedOut)) : .success(()))
         await acquire.wait()
         acquire.expectCancellation()
         #expect(fixture.preparation.callCount == 1)
-        #expect(fixture.cache.activeAcquisitionCountForTesting == 0)
+        #expect(fixture.cache.acquisitions.isEmpty)
         fixture.expectCleanup(paused.webView)
         if path == .temporary {
             #expect(fixture.cache.cachedWebViewForTesting(for: fixture.store) === fixture.seededWebView)
@@ -789,11 +789,11 @@ extension OpenAIDashboardWebViewCacheTests {
     func `temporary preparation survives normal cached lease release including retry`(retry: Bool) async throws {
         if self.shouldSkipOnCI() { return }
         let fixture = WebViewAcquisitionFixture()
-        defer { fixture.cache.clearAllForTesting() }
+        defer { fixture.cleanup() }
         let cached = fixture.start()
-        let cachedPreparation = await fixture.preparation.next()
+        let cachedPreparation = try await fixture.preparation.next()
         let temporary = fixture.start()
-        var paused = await fixture.preparation.next()
+        var paused = try await fixture.preparation.next()
         cachedPreparation.finish(.success(()))
         await cached.wait()
         let cachedLease = try #require(cached.lease)
@@ -801,7 +801,7 @@ extension OpenAIDashboardWebViewCacheTests {
         #expect(!fixture.cache.hasCachedEntry(for: fixture.store))
         if retry {
             paused.finish(.failure(URLError(.timedOut)))
-            let retried = await fixture.preparation.next()
+            let retried = try await fixture.preparation.next()
             fixture.expectCleanup(paused.webView)
             #expect(retried.webView !== paused.webView)
             #expect(retried.timeout <= paused.timeout)
@@ -817,7 +817,7 @@ extension OpenAIDashboardWebViewCacheTests {
         temporaryLease.release()
         fixture.expectCleanup(cachedPreparation.webView)
         fixture.expectCleanup(paused.webView)
-        #expect(fixture.cache.activeAcquisitionCountForTesting == 0)
+        #expect(fixture.cache.acquisitions.isEmpty)
     }
 
     @Test(arguments: [false, true], [false, true])
@@ -827,14 +827,14 @@ extension OpenAIDashboardWebViewCacheTests {
     {
         if self.shouldSkipOnCI() { return }
         let fixture = WebViewAcquisitionFixture()
-        defer { fixture.cache.clearAllForTesting() }
+        defer { fixture.cleanup() }
         let cached = fixture.start()
-        let cachedPreparation = await fixture.preparation.next()
+        let cachedPreparation = try await fixture.preparation.next()
         cachedPreparation.finish(.success(()))
         await cached.wait()
         let cachedLease = try #require(cached.lease)
         let temporary = fixture.start()
-        let paused = await fixture.preparation.next()
+        let paused = try await fixture.preparation.next()
         cachedLease.release()
         if evictAll {
             fixture.cache.evictAll()
@@ -848,7 +848,7 @@ extension OpenAIDashboardWebViewCacheTests {
         temporary.expectCancellation()
         #expect(fixture.preparation.callCount == 2)
         #expect(fixture.cache.entryCount == 0)
-        #expect(fixture.cache.activeAcquisitionCountForTesting == 0)
+        #expect(fixture.cache.acquisitions.isEmpty)
         fixture.expectCleanup(paused.webView)
     }
 
@@ -856,12 +856,12 @@ extension OpenAIDashboardWebViewCacheTests {
     func `explicit invalidation is scoped to its store unless evicting all`(evictAll: Bool) async throws {
         if self.shouldSkipOnCI() { return }
         let fixture = WebViewAcquisitionFixture()
-        defer { fixture.cache.clearAllForTesting() }
+        defer { fixture.cleanup() }
         let otherStore = WKWebsiteDataStore.nonPersistent()
         let acquireA = fixture.start()
-        let pausedA = await fixture.preparation.next()
+        let pausedA = try await fixture.preparation.next()
         let acquireOther = fixture.start(store: otherStore)
-        let pausedOther = await fixture.preparation.next()
+        let pausedOther = try await fixture.preparation.next()
         if evictAll {
             fixture.cache.evictAll()
         } else {
@@ -883,7 +883,7 @@ extension OpenAIDashboardWebViewCacheTests {
         fixture.expectCleanup(pausedA.webView)
         fixture.expectCleanup(pausedOther.webView)
         #expect(fixture.cache.entryCount == 0)
-        #expect(fixture.cache.activeAcquisitionCountForTesting == 0)
+        #expect(fixture.cache.acquisitions.isEmpty)
     }
 
     @Test(arguments: WebViewAcquisitionPath.allCases, [false, true])
@@ -893,11 +893,11 @@ extension OpenAIDashboardWebViewCacheTests {
     {
         if self.shouldSkipOnCI() { return }
         let fixture = WebViewAcquisitionFixture(path: path)
-        defer { fixture.cache.clearAllForTesting() }
+        defer { fixture.cleanup() }
         let acquire = fixture.start()
-        let first = await fixture.preparation.next()
+        let first = try await fixture.preparation.next()
         first.finish(.failure(URLError(.timedOut)))
-        let retry = await fixture.preparation.next()
+        let retry = try await fixture.preparation.next()
         #expect(first.webView !== retry.webView)
         #expect(retry.timeout > 0 && retry.timeout <= first.timeout)
         #expect(!retry.canReuseLoadedPage)
@@ -912,36 +912,36 @@ extension OpenAIDashboardWebViewCacheTests {
             #expect((acquire.error as? URLError)?.code == .timedOut)
         }
         #expect(fixture.preparation.callCount == 2)
-        #expect(fixture.cache.activeAcquisitionCountForTesting == 0)
+        #expect(fixture.cache.acquisitions.isEmpty)
         fixture.expectCleanup(retry.webView)
     }
 
     @Test(arguments: WebViewAcquisitionPath.allCases)
-    func `disabled timeout retry does not prepare another view`(path: WebViewAcquisitionPath) async {
+    func `disabled timeout retry does not prepare another view`(path: WebViewAcquisitionPath) async throws {
         if self.shouldSkipOnCI() { return }
         let fixture = WebViewAcquisitionFixture(path: path)
-        defer { fixture.cache.clearAllForTesting() }
+        defer { fixture.cleanup() }
         let acquire = fixture.start(allowTimeoutRetry: false)
-        let paused = await fixture.preparation.next()
+        let paused = try await fixture.preparation.next()
         fixture.preparation.rejectFurtherPreparations = true
         paused.finish(.failure(URLError(.timedOut)))
         await acquire.wait()
         #expect((acquire.error as? URLError)?.code == .timedOut)
         #expect(fixture.preparation.callCount == 1)
-        #expect(fixture.cache.activeAcquisitionCountForTesting == 0)
+        #expect(fixture.cache.acquisitions.isEmpty)
         fixture.expectCleanup(paused.webView)
     }
 
     @Test(arguments: WebViewAcquisitionPath.allCases, [false, true])
     func `ordinary preparation failure and cancellation never retry`(
         path: WebViewAcquisitionPath,
-        cancellation: Bool) async
+        cancellation: Bool) async throws
     {
         if self.shouldSkipOnCI() { return }
         let fixture = WebViewAcquisitionFixture(path: path)
-        defer { fixture.cache.clearAllForTesting() }
+        defer { fixture.cleanup() }
         let acquire = fixture.start()
-        let paused = await fixture.preparation.next()
+        let paused = try await fixture.preparation.next()
         fixture.preparation.rejectFurtherPreparations = true
         paused.finish(cancellation ? .failure(CancellationError()) : .failure(URLError(.cannotConnectToHost)))
         await acquire.wait()
@@ -951,7 +951,7 @@ extension OpenAIDashboardWebViewCacheTests {
             #expect((acquire.error as? URLError)?.code == .cannotConnectToHost)
         }
         #expect(fixture.preparation.callCount == 1)
-        #expect(fixture.cache.activeAcquisitionCountForTesting == 0)
+        #expect(fixture.cache.acquisitions.isEmpty)
         fixture.expectCleanup(paused.webView)
     }
 
@@ -959,14 +959,14 @@ extension OpenAIDashboardWebViewCacheTests {
     func `invalidation during timeout retry preserves replacement`(path: WebViewAcquisitionPath) async throws {
         if self.shouldSkipOnCI() { return }
         let fixture = WebViewAcquisitionFixture(path: path)
-        defer { fixture.cache.clearAllForTesting() }
+        defer { fixture.cleanup() }
         let acquire = fixture.start()
-        let first = await fixture.preparation.next()
+        let first = try await fixture.preparation.next()
         first.finish(.failure(URLError(.timedOut)))
-        let retry = await fixture.preparation.next()
+        let retry = try await fixture.preparation.next()
         fixture.cache.evict(websiteDataStore: fixture.store)
         let replacement = fixture.start()
-        let pausedReplacement = await fixture.preparation.next()
+        let pausedReplacement = try await fixture.preparation.next()
         fixture.preparation.rejectFurtherPreparations = true
         retry.finish(.success(()))
         await acquire.wait()
@@ -980,7 +980,7 @@ extension OpenAIDashboardWebViewCacheTests {
         fixture.expectCleanup(retry.webView)
         fixture.expectCleanup(pausedReplacement.webView)
         #expect(fixture.preparation.callCount == 3)
-        #expect(fixture.cache.activeAcquisitionCountForTesting == 0)
+        #expect(fixture.cache.acquisitions.isEmpty)
     }
 
     @Test(arguments: WebViewAcquisitionPath.allCases)
@@ -989,7 +989,7 @@ extension OpenAIDashboardWebViewCacheTests {
         var cache: OpenAIDashboardWebViewCache? = OpenAIDashboardWebViewCache()
         let cacheIsAlive = { [weak cache] in cache != nil }
         let store = WKWebsiteDataStore.nonPersistent()
-        var hosts: [ObjectIdentifier: AnyObject] = [:]
+        var hosts: [ObjectIdentifier: OffscreenWebViewHost] = [:]
         cache?.prepareForTesting = { _, _, _ in }
         cache?.didCreateWebViewForTesting = { webView, host in hosts[ObjectIdentifier(webView)] = host }
         if path != .new {
@@ -1009,16 +1009,16 @@ extension OpenAIDashboardWebViewCacheTests {
         lease.release()
         lease.release()
         #expect(WebKitTeardown.isScheduledForTesting(host))
-        #expect(OpenAIDashboardWebViewCache.cleanupRequestCountForTesting(host) == 1)
+        #expect(host.cleanupRequestCountForTesting == 1)
     }
 
     @Test(arguments: [false, true])
     func `released or evicted lease cannot change replacement ownership`(evict: Bool) async throws {
         if self.shouldSkipOnCI() { return }
         let fixture = WebViewAcquisitionFixture()
-        defer { fixture.cache.clearAllForTesting() }
+        defer { fixture.cleanup() }
         let first = fixture.start(preserveLoadedPage: true)
-        let firstPreparation = await fixture.preparation.next()
+        let firstPreparation = try await fixture.preparation.next()
         firstPreparation.finish(.success(()))
         await first.wait()
         let firstLease = try #require(first.lease)
@@ -1029,7 +1029,7 @@ extension OpenAIDashboardWebViewCacheTests {
             #expect(fixture.cache.hasPreservedPageForTesting(for: fixture.store))
         }
         let second = fixture.start()
-        let secondPreparation = await fixture.preparation.next()
+        let secondPreparation = try await fixture.preparation.next()
         #expect(secondPreparation.canReuseLoadedPage == !evict)
         #expect((firstPreparation.webView === secondPreparation.webView) == !evict)
         if !evict { firstLease.setPreserveLoadedPageOnRelease(false) }
@@ -1070,7 +1070,7 @@ private final class WebViewAcquisitionFixture {
     let cache = OpenAIDashboardWebViewCache()
     let store = WKWebsiteDataStore.nonPersistent()
     let preparation = WebViewPreparationGate()
-    var hosts: [ObjectIdentifier: AnyObject] = [:]
+    var hosts: [ObjectIdentifier: OffscreenWebViewHost] = [:]
     var seededWebView: WKWebView?
 
     init(path: WebViewAcquisitionPath = .new) {
@@ -1083,6 +1083,11 @@ private final class WebViewAcquisitionFixture {
                 websiteDataStore: self.store,
                 isBusy: path == .temporary)
         }
+    }
+
+    func cleanup() {
+        self.preparation.close()
+        self.cache.evictAll()
     }
 
     func start(
@@ -1113,7 +1118,7 @@ private final class WebViewAcquisitionFixture {
             return
         }
         // The scheduled marker expires after 250 ms. The count survives suspension and teardown.
-        #expect(OpenAIDashboardWebViewCache.cleanupRequestCountForTesting(host) == 1, sourceLocation: sourceLocation)
+        #expect(host.cleanupRequestCountForTesting == 1, sourceLocation: sourceLocation)
     }
 }
 
@@ -1148,29 +1153,35 @@ private final class WebViewPreparationGate {
     var rejectFurtherPreparations = false
     private(set) var callCount = 0
     private var pending: [Preparation] = []
-    private var waiter: CheckedContinuation<Preparation, Never>?
+    private var unfinished: [Int: CheckedContinuation<Void, any Error>] = [:]
+
+    func close() {
+        self.rejectFurtherPreparations = true
+        self.pending.removeAll()
+        for waiter in self.unfinished.values {
+            waiter.resume(throwing: CancellationError())
+        }
+        self.unfinished.removeAll()
+    }
 
     func prepare(_ webView: WKWebView, timeout: TimeInterval, canReuseLoadedPage: Bool) async throws {
         self.callCount += 1
         if self.rejectFurtherPreparations { throw URLError(.cannotConnectToHost) }
         try await withCheckedThrowingContinuation { continuation in
+            let call = self.callCount
+            self.unfinished[call] = continuation
             let preparation = Preparation(
                 webView: webView,
                 timeout: timeout,
                 canReuseLoadedPage: canReuseLoadedPage,
-                finish: { continuation.resume(with: $0) })
-            if let waiter = self.waiter {
-                self.waiter = nil
-                waiter.resume(returning: preparation)
-            } else {
-                self.pending.append(preparation)
-            }
+                finish: { [weak self] result in self?.unfinished.removeValue(forKey: call)?.resume(with: result) })
+            self.pending.append(preparation)
         }
     }
 
-    func next() async -> Preparation {
-        if !self.pending.isEmpty { return self.pending.removeFirst() }
-        return await withCheckedContinuation { self.waiter = $0 }
+    func next(sourceLocation: SourceLocation = #_sourceLocation) async throws -> Preparation {
+        try await requireEventually(sourceLocation: sourceLocation) { !self.pending.isEmpty }
+        return self.pending.removeFirst()
     }
 }
 
@@ -1192,5 +1203,28 @@ private final class MemoryPressureThreadProbe: @unchecked Sendable {
 
     func wait(timeout: DispatchTime) -> Bool {
         self.semaphore.wait(timeout: timeout) == .success
+    }
+}
+
+extension OpenAIDashboardWebViewCache {
+    func cachedWebViewForTesting(for websiteDataStore: WKWebsiteDataStore) -> WKWebView? {
+        self.entries[ObjectIdentifier(websiteDataStore)]?.webView
+    }
+
+    func hasCachedEntry(for websiteDataStore: WKWebsiteDataStore) -> Bool {
+        self.entries[ObjectIdentifier(websiteDataStore)] != nil
+    }
+
+    func hasPreservedPageForTesting(for websiteDataStore: WKWebsiteDataStore) -> Bool {
+        self.entries[ObjectIdentifier(websiteDataStore)]?.preservedPageExpiresAt != nil
+    }
+
+    func markPreservedPageForTesting(websiteDataStore: WKWebsiteDataStore, expiresAt: Date) {
+        self.entries[ObjectIdentifier(websiteDataStore)]?.preservedPageExpiresAt = expiresAt
+        self.scheduleNextIdlePrune()
+    }
+
+    func consumePreservedPageForTesting(websiteDataStore: WKWebsiteDataStore) -> Bool {
+        self.entries[ObjectIdentifier(websiteDataStore)]?.consumePreservedPageReuseIfAvailable(now: Date()) == true
     }
 }

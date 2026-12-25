@@ -24,7 +24,7 @@ struct StatusMenuLocalizationRefreshTests {
         }
 
         Self.disableMenuCardsForTesting()
-        let settings = Self.makeSettings()
+        let settings = testSettingsStore(suiteName: #function)
         settings.statusChecksEnabled = false
         settings.refreshFrequency = .manual
         settings.mergeIcons = true
@@ -91,10 +91,7 @@ struct StatusMenuLocalizationRefreshTests {
             controller.handleProviderConfigChange(reason: "appLanguage")
         }
 
-        for _ in 0..<100 where rebuildCount == 0 {
-            await Task.yield()
-            try? await Task.sleep(for: .milliseconds(10))
-        }
+        await expectEventually { rebuildCount != 0 }
 
         #expect(rebuildCount == 1)
         let updatedSwitcher = menu.items.first?.view as? ProviderSwitcherView
@@ -113,18 +110,6 @@ struct StatusMenuLocalizationRefreshTests {
 
     private static func makeStatusBarForTesting() -> NSStatusBar {
         .system
-    }
-
-    private static func makeSettings() -> SettingsStore {
-        let suite = "StatusMenuLocalizationRefreshTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-        let configStore = testConfigStore(suiteName: suite)
-        return SettingsStore(
-            userDefaults: defaults,
-            configStore: configStore,
-            zaiTokenStore: NoopZaiTokenStore(),
-            syntheticTokenStore: NoopSyntheticTokenStore())
     }
 
     private static func switcherButtons(in menu: NSMenu) -> [NSButton] {

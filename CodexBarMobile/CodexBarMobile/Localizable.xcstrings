@@ -2931,6 +2931,32 @@
     "Live remaining (est.)": {"extractionState": "manual", "comment": "xAI billing row estimated from the current invoice preview.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Live remaining (est.)"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "实时剩余（估算）"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "即時剩餘（估算）"}}, "ja": {"stringUnit": {"state": "translated", "value": "リアルタイム残高（推定）"}}}},
     "Not reported": {"extractionState": "manual", "comment": "An allowance the provider does not report.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Not reported"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "未提供"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "未提供"}}, "ja": {"stringUnit": {"state": "translated", "value": "報告なし"}}}},
     "%@ credits used": {"extractionState": "manual", "comment": "Qwen Cloud team value; the argument is \"used / total\".", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "%@ credits used"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "已用 %@ 额度"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已用 %@ 額度"}}, "ja": {"stringUnit": {"state": "translated", "value": "%@ クレジット使用済み"}}}},
+    "Use a Lumo Code file login or set LUMO_COOKIE to one AUTH-<UID>=<value> cookie.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Use a Lumo Code file login or set LUMO_COOKIE to one AUTH-<UID>=<value> cookie."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "请在 Mac 上用 Lumo Code 文件方式登录，或把 LUMO_COOKIE 设为一个 AUTH-<UID>=<value> Cookie。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請在 Mac 上用 Lumo Code 檔案方式登入，或將 LUMO_COOKIE 設為一個 AUTH-<UID>=<value> Cookie。"}}, "ja": {"stringUnit": {"state": "translated", "value": "MacでLumo Codeのファイルログインを使うか、LUMO_COOKIEにAUTH-<UID>=<value>形式のCookieを1つ設定してください。"}}}},
+    "Proton rejected the Lumo client version. Update CodexBar and try again.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Proton rejected the Lumo client version. Update CodexBar on your Mac and try again."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Proton 不接受当前的 Lumo 客户端版本。请更新 Mac 上的 CodexBar 后重试。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Proton 不接受目前的 Lumo 用戶端版本。請更新 Mac 上的 CodexBar 後重試。"}}, "ja": {"stringUnit": {"state": "translated", "value": "ProtonがLumoクライアントのバージョンを拒否しました。MacのCodexBarを更新して、もう一度お試しください。"}}}},
+    "Lumo Code session expired. Run lumo keys to renew it, or lumo login to sign in again.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Lumo Code session expired. Run lumo keys to renew it, or lumo login to sign in again."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Lumo Code 登录已过期。请在 Mac 上运行 lumo keys 续期，或运行 lumo login 重新登录。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Lumo Code 登入已過期。請在 Mac 上執行 lumo keys 續期，或執行 lumo login 重新登入。"}}, "ja": {"stringUnit": {"state": "translated", "value": "Lumo Codeのセッションの有効期限が切れました。Macでlumo keysを実行して更新するか、lumo loginでログインし直してください。"}}}},
+    "Lumo session expired. Replace the AUTH cookie from lumo.proton.me.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Lumo session expired. Replace the AUTH cookie from lumo.proton.me."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Lumo 登录已过期。请在 Mac 上更换来自 lumo.proton.me 的 AUTH Cookie。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Lumo 登入已過期。請在 Mac 上更換來自 lumo.proton.me 的 AUTH Cookie。"}}, "ja": {"stringUnit": {"state": "translated", "value": "Lumoのセッションの有効期限が切れました。Macでlumo.proton.meのAUTH Cookieを置き換えてください。"}}}},
+    "Check that your account can view the Lumo API balance.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Check that your account can view the Lumo API balance."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "请确认你的账户有权查看 Lumo API 余额。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請確認你的帳號有權查看 Lumo API 餘額。"}}, "ja": {"stringUnit": {"state": "translated", "value": "お使いのアカウントでLumo APIの残高を表示できるか確認してください。"}}}},
+    "Lumo is rate limiting requests. Try again later.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Lumo is rate limiting requests. Try again later."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Lumo 限制了请求频率。请稍后再试。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Lumo 限制了請求頻率。請稍後再試。"}}, "ja": {"stringUnit": {"state": "translated", "value": "Lumoがリクエスト数を制限しています。しばらくしてからもう一度お試しください。"}}}},
+    "Lumo could not report the API credit balance. Try again later.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Lumo could not report the API credit balance. Try again later."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Lumo 暂时无法提供 API 额度余额。请稍后再试。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Lumo 暫時無法提供 API 額度餘額。請稍後再試。"}}, "ja": {"stringUnit": {"state": "translated", "value": "LumoからAPIクレジット残高を取得できませんでした。しばらくしてからもう一度お試しください。"}}}},
+    "Lumo returned an invalid credit balance. Update CodexBar and try again.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Lumo returned an invalid credit balance. Update CodexBar on your Mac and try again."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Lumo 返回的额度余额无效。请更新 Mac 上的 CodexBar 后重试。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Lumo 傳回的額度餘額無效。請更新 Mac 上的 CodexBar 後重試。"}}, "ja": {"stringUnit": {"state": "translated", "value": "Lumoから無効なクレジット残高が返されました。MacのCodexBarを更新して、もう一度お試しください。"}}}},
+    "Sign in to Google AI Ultra in Hermes Agent or OMP, then refresh.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Sign in to Google AI Ultra in Hermes Agent or OMP, then refresh."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "请在 Mac 上的 Hermes Agent 或 OMP 中登录 Google AI Ultra，然后刷新。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請在 Mac 上的 Hermes Agent 或 OMP 中登入 Google AI Ultra，然後重新整理。"}}, "ja": {"stringUnit": {"state": "translated", "value": "MacのHermes AgentまたはOMPでGoogle AI Ultraにログインしてから、更新してください。"}}}},
+    "CLI not found. Install Hermes Agent or OMP and sign in.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "CLI not found. Install Hermes Agent or OMP and sign in."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "找不到命令行工具。请在 Mac 上安装 Hermes Agent 或 OMP 并登录。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "找不到命令列工具。請在 Mac 上安裝 Hermes Agent 或 OMP 並登入。"}}, "ja": {"stringUnit": {"state": "translated", "value": "CLIが見つかりません。MacにHermes AgentまたはOMPをインストールして、ログインしてください。"}}}},
+    "Multiple Google AI Ultra accounts. Use an OMP profile with one Ultra account.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Multiple Google AI Ultra accounts. Use an OMP profile with one Ultra account."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "有多个 Google AI Ultra 账户。请在 Mac 上使用只含一个 Ultra 账户的 OMP 配置。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "有多個 Google AI Ultra 帳號。請在 Mac 上使用只含一個 Ultra 帳號的 OMP 設定檔。"}}, "ja": {"stringUnit": {"state": "translated", "value": "Google AI Ultraのアカウントが複数あります。MacでUltraアカウントが1つだけのOMPプロファイルを使ってください。"}}}},
+    "Invalid OMP profile name.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Invalid OMP profile name."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "OMP 配置名称无效。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "OMP 設定檔名稱無效。"}}, "ja": {"stringUnit": {"state": "translated", "value": "OMPプロファイル名が無効です。"}}}},
+    "Kimi Cookie source is Off. Choose Automatic or Manual to use Web.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Kimi Cookie source is Off. Choose Automatic or Manual to use Web."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Kimi 的 Cookie 来源已关闭。要使用网页数据，请在 Mac 上选择“自动”或“手动”。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Kimi 的 Cookie 來源已關閉。若要使用網頁資料，請在 Mac 上選擇「自動」或「手動」。"}}, "ja": {"stringUnit": {"state": "translated", "value": "KimiのCookieソースがオフです。Webを使うには、Macで「自動」または「手動」を選んでください。"}}}},
+    "Kimi Cookie source is Manual. Paste a valid kimi-auth token or Cookie header.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Kimi Cookie source is Manual. Paste a valid kimi-auth token or Cookie header."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Kimi 的 Cookie 来源为“手动”。请在 Mac 上粘贴有效的 kimi-auth 令牌或 Cookie 标头。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Kimi 的 Cookie 來源為「手動」。請在 Mac 上貼上有效的 kimi-auth 權杖或 Cookie 標頭。"}}, "ja": {"stringUnit": {"state": "translated", "value": "KimiのCookieソースは「手動」です。Macで有効なkimi-authトークンまたはCookieヘッダーを貼り付けてください。"}}}},
+    "Save both Volcengine keys in Doubao settings, or clear both and set the pair in the environment.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Save both Volcengine keys in Doubao settings, or clear both and set the pair in the environment."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "请在 Mac 的 Doubao 设置中填写两个 Volcengine 密钥，或都清空并改用环境变量设置。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請在 Mac 的 Doubao 設定中填寫兩個 Volcengine 金鑰，或都清空並改用環境變數設定。"}}, "ja": {"stringUnit": {"state": "translated", "value": "MacのDoubao設定でVolcengineのキーを2つとも保存するか、両方を消去して環境変数で設定してください。"}}}},
+    "WorkBuddy session expired. Sign in at www.workbuddy.cn, then replace the Cookie header in CodexBar Settings. For a saved session, choose Edit.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "WorkBuddy session expired. Sign in at www.workbuddy.cn, then replace the Cookie header in CodexBar Settings. For a saved session, choose Edit."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "WorkBuddy 登录已过期。请登录 www.workbuddy.cn，再到 Mac 的 CodexBar 设置中更换 Cookie 标头。已保存的会话请点“编辑”。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "WorkBuddy 登入已過期。請登入 www.workbuddy.cn，再到 Mac 的 CodexBar 設定中更換 Cookie 標頭。已儲存的工作階段請點「編輯」。"}}, "ja": {"stringUnit": {"state": "translated", "value": "WorkBuddyのセッションの有効期限が切れました。www.workbuddy.cnにログインし、MacのCodexBar設定でCookieヘッダーを置き換えてください。保存済みのセッションは「編集」を選びます。"}}}},
+    "WorkBuddy session expired. Sign in at www.workbuddy.cn.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "WorkBuddy session expired. Sign in at www.workbuddy.cn."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "WorkBuddy 登录已过期。请在 Mac 上登录 www.workbuddy.cn。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "WorkBuddy 登入已過期。請在 Mac 上登入 www.workbuddy.cn。"}}, "ja": {"stringUnit": {"state": "translated", "value": "WorkBuddyのセッションの有効期限が切れました。Macでwww.workbuddy.cnにログインしてください。"}}}},
+    "Sign in to Google AI Ultra in Hermes, then refresh.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Sign in to Google AI Ultra in Hermes, then refresh."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "请在 Mac 上的 Hermes 中登录 Google AI Ultra，然后刷新。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請在 Mac 上的 Hermes 中登入 Google AI Ultra，然後重新整理。"}}, "ja": {"stringUnit": {"state": "translated", "value": "MacのHermesでGoogle AI Ultraにログインしてから、更新してください。"}}}},
+    "Hermes usage unavailable. Check your Google AI Ultra sign-in and update the Hermes Google plugin.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Hermes usage unavailable. Check your Google AI Ultra sign-in and update the Hermes Google plugin."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "无法获取 Hermes 用量。请在 Mac 上检查 Google AI Ultra 登录状态，并更新 Hermes 的 Google 插件。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "無法取得 Hermes 用量。請在 Mac 上檢查 Google AI Ultra 登入狀態，並更新 Hermes 的 Google 外掛程式。"}}, "ja": {"stringUnit": {"state": "translated", "value": "Hermesの使用量を取得できません。MacでGoogle AI Ultraのログイン状態を確認し、HermesのGoogleプラグインを更新してください。"}}}},
+    "Invalid Hermes usage report.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Invalid Hermes usage report."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Hermes 用量报告无效。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Hermes 用量報告無效。"}}, "ja": {"stringUnit": {"state": "translated", "value": "Hermesの使用量レポートが無効です。"}}}},
+    "Hermes usage timed out.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Hermes usage timed out."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "读取 Hermes 用量超时。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "讀取 Hermes 用量逾時。"}}, "ja": {"stringUnit": {"state": "translated", "value": "Hermesの使用量の取得がタイムアウトしました。"}}}},
+    "Sign in to Google AI Ultra in OMP, then refresh.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Sign in to Google AI Ultra in OMP, then refresh."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "请在 Mac 上的 OMP 中登录 Google AI Ultra，然后刷新。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請在 Mac 上的 OMP 中登入 Google AI Ultra，然後重新整理。"}}, "ja": {"stringUnit": {"state": "translated", "value": "MacのOMPでGoogle AI Ultraにログインしてから、更新してください。"}}}},
+    "OMP usage unavailable. Check your Google AI Ultra sign-in and update OMP.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "OMP usage unavailable. Check your Google AI Ultra sign-in and update OMP."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "无法获取 OMP 用量。请在 Mac 上检查 Google AI Ultra 登录状态，并更新 OMP。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "無法取得 OMP 用量。請在 Mac 上檢查 Google AI Ultra 登入狀態，並更新 OMP。"}}, "ja": {"stringUnit": {"state": "translated", "value": "OMPの使用量を取得できません。MacでGoogle AI Ultraのログイン状態を確認し、OMPを更新してください。"}}}},
+    "Invalid OMP usage report.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Invalid OMP usage report."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "OMP 用量报告无效。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "OMP 用量報告無效。"}}, "ja": {"stringUnit": {"state": "translated", "value": "OMPの使用量レポートが無効です。"}}}},
+    "OMP usage timed out.": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "OMP usage timed out."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "读取 OMP 用量超时。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "讀取 OMP 用量逾時。"}}, "ja": {"stringUnit": {"state": "translated", "value": "OMPの使用量の取得がタイムアウトしました。"}}}},
+    "Could not parse Xiaomi MiMo balance: Invalid balance response": {"extractionState": "manual", "comment": "Error text written by the paired Mac.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Could not parse Xiaomi MiMo balance: Invalid balance response"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "无法读取小米 MiMo 余额：返回的内容无效。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "無法讀取小米 MiMo 餘額：傳回的內容無效。"}}, "ja": {"stringUnit": {"state": "translated", "value": "Xiaomi MiMoの残高を読み取れませんでした：応答が無効です。"}}}},
     "mac_error_claude_credentials_changed": {"extractionState": "manual", "comment": "Replaces the Mac's credentials-changed error, which names a Mac-only button.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Claude Code credentials changed on your Mac. Open CodexBar on that Mac and click Refresh to re-grant access."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "Mac 上的 Claude Code 凭证已变更。请在那台 Mac 上打开 CodexBar，点击“刷新”重新授权。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Mac 上的 Claude Code 憑證已變更。請在那台 Mac 上開啟 CodexBar，點選「重新整理」重新授權。"}}, "ja": {"stringUnit": {"state": "translated", "value": "Mac の Claude Code の認証情報が変更されました。その Mac で CodexBar を開き、「更新」をクリックしてアクセスを再許可してください。"}}}},
     "<0.1h": {"extractionState": "manual", "comment": "Under a tenth of an hour until a sub-day quota window resets.", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "<0.1h"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "<0.1小时"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "<0.1小時"}}, "ja": {"stringUnit": {"state": "translated", "value": "<0.1時間"}}}},
     "Choose which quota the Quota pace widget follows, such as Session, Weekly, or a model-only limit. Weekly is the default; widgets added before this update need to be added again to show this option.": {"extractionState": "manual", "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Choose which quota the Quota pace widget follows, such as Session, Weekly, or a model-only limit. Weekly is the default; widgets added before this update need to be added again to show this option."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "“额度消耗趋势”小组件可以选择要看的额度，例如当前周期、每周或仅限某个模型的额度，默认显示每周额度。更新前添加的小组件需要重新添加才会出现这个选项。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "「額度消耗趨勢」小工具可以選擇要看的額度，例如當前週期、每週或僅限某個模型的額度，預設顯示每週額度。更新前加入的小工具需要重新加入才會出現這個選項。"}}, "ja": {"stringUnit": {"state": "translated", "value": "「クォータ消費の推移」ウィジェットで、表示するクォータ（セッション、週次、特定モデルのみの枠など）を選べるようになりました。既定は週次です。アップデート前に追加したウィジェットでこの項目を使うには、追加し直してください。"}}}},
@@ -28837,6 +28863,286 @@
           "stringUnit": {
             "state": "translated",
             "value": "記録元の費用を含みます。請求書や領収書ではありません。"
+          }
+        }
+      }
+    },
+    "Proton Lumo and more monthly limits": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumo and more monthly limits"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增 Proton Lumo，补齐每月额度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增 Proton Lumo，補齊每月額度"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumoと毎月の上限に対応"
+          }
+        }
+      }
+    },
+    "Proton Lumo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumo"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proton Lumo"
+          }
+        }
+      }
+    },
+    "See your Proton Lumo API credit balance from your Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See your Proton Lumo API credit balance from your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Mac 同步过来的 Proton Lumo API 额度余额。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Mac 同步過來的 Proton Lumo API 額度餘額。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macから同期したProton Lumo APIのクレジット残高を確認できます。"
+          }
+        }
+      }
+    },
+    "More monthly limits": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More monthly limits"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多每月额度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多每月額度"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "毎月の上限をさらに表示"
+          }
+        }
+      }
+    },
+    "See monthly credits for Alibaba Token Plan and Qwen Cloud, and monthly Vercel Token Pass usage. Kiro now shows your plan, and credits used on plans without a total.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See monthly credits for Alibaba Token Plan and Qwen Cloud, and monthly Vercel Token Pass usage. Kiro now shows your plan, and credits used on plans without a total."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以查看 Alibaba Token Plan 和 Qwen Cloud 的每月额度，以及 Vercel Token Pass 的本月用量。Kiro 现在显示你的套餐；套餐没有总额时，也会显示已用额度。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以查看 Alibaba Token Plan 和 Qwen Cloud 的每月額度，以及 Vercel Token Pass 的本月用量。Kiro 現在顯示你的方案；方案沒有總額時，也會顯示已用額度。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alibaba Token PlanとQwen Cloudの毎月のクレジット、Vercel Token Passの今月の使用量を確認できます。Kiroは契約プランを表示し、総量のないプランでも使用済みクレジットを表示します。"
+          }
+        }
+      }
+    },
+    "More complete costs": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More complete costs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更完整的费用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更完整的費用"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "より正確なコスト"
+          }
+        }
+      }
+    },
+    "Costs now include compressed Codex sessions and more Claude models used in Antigravity. Update CodexBar on your Mac to 0.88.3 for everything in this version.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Costs now include compressed Codex sessions and more Claude models used in Antigravity. Update CodexBar on your Mac to 0.88.3 for everything in this version."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "费用现在包含已压缩的 Codex 会话，以及在 Antigravity 中使用的更多 Claude 模型。把 Mac 上的 CodexBar 更新到 0.88.3，即可使用本版本的全部功能。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "費用現在包含已壓縮的 Codex 工作階段，以及在 Antigravity 中使用的更多 Claude 模型。將 Mac 上的 CodexBar 更新至 0.88.3，即可使用本版本的全部功能。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圧縮済みのCodexセッションと、Antigravityで使ったより多くのClaudeモデルもコストに含まれます。このバージョンのすべての機能を使うには、MacのCodexBarを0.88.3に更新してください。"
+          }
+        }
+      }
+    },
+    "API balance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API balance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API 余额"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API 餘額"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API残高"
+          }
+        }
+      }
+    },
+    "Monthly usage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly usage"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月用量"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月用量"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今月の使用量"
+          }
+        }
+      }
+    },
+    "1 credit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 credit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 额度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 額度"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1クレジット"
           }
         }
       }

@@ -4,7 +4,7 @@ public enum MistralProviderDescriptor {
     public static let descriptor: ProviderDescriptor = Self.makeDescriptor()
     private static let credentials = ProviderCredentialAdapter.apiKey(
         environmentKey: MistralBudgetFetchStrategy.environmentKey,
-        resolve: { SettingsValue.cleaned($0[MistralBudgetFetchStrategy.environmentKey]) },
+        resolve: MistralBudgetFetchStrategy.apiKey,
         tokenAccountSupport: TokenAccountSupport(
             title: "Session tokens",
             subtitle: "Store multiple Mistral Cookie headers.",
@@ -14,7 +14,10 @@ public enum MistralProviderDescriptor {
             cookieName: nil,
             passiveSourceModes: [.api]))
 
-    static func makeDescriptor() -> ProviderDescriptor {
+    static func makeDescriptor(
+        web: MistralWebFetchStrategy = .init(),
+        budget: MistralBudgetFetchStrategy = .init()) -> ProviderDescriptor
+    {
         ProviderDescriptor(
             id: .mistral,
             menuBarMetrics: ProviderMenuBarMetricCapabilities(supported: [.automatic, .primary, .monthlyPlan]),
@@ -92,24 +95,32 @@ public enum MistralProviderDescriptor {
                     showsPrimaryBalanceDescription: true,
                     hidesPrimaryResetWithoutDate: true,
                     extraRateWindowUsesResetDescriptionAsDetail: { $0.id == "mistral-monthly-plan" }),
-                menu: ProviderMenuDescriptorPresentation(primaryDescriptionIsDetail: { _ in true }),
                 optionalDetails: .init(hiddenTitlesWithoutOptionalUsage: [MistralWebFetchStrategy.creditDetailTitle])),
             fetchPlan: ProviderFetchPlan(
                 sourceModes: [.auto, .web, .api],
                 pipeline: ProviderFetchPipeline(resolveStrategies: { context in
                     switch context.sourceMode {
-                    case .api: [MistralBudgetFetchStrategy()]
-                    case .auto, .web: [MistralWebFetchStrategy()]
+                    case .api: [budget]
+                    case .auto: [web, budget]
+                    case .web: [web]
                     default: []
                     }
+                }, resolveFallbackError: { previous, current in
+                    guard let previous, let error = current as? MistralBudgetError, error != .rejectedKey else {
+                        return current
+                    }
+                    return previous
                 })),
             cli: ProviderCLIConfig(
                 name: "mistral",
                 aliases: ["mistral-ai"],
                 versionDetector: { _ in ProviderVersionDetector.mistralVibeVersion() },
-                browserSupportExemption: { _, _, settings in
+                browserSupportExemption: { source, environment, settings in
+                    if source == .auto, let environment, MistralBudgetFetchStrategy.apiKey(in: environment) != nil {
+                        return true
+                    }
                     // A pasted Cookie header needs no browser import, so it works on Linux too.
-                    settings?.mistral?.cookieSource == .manual &&
+                    return settings?.mistral?.cookieSource == .manual &&
                         CookieHeaderNormalizer.normalize(settings?.mistral?.manualCookieHeader) != nil
                 }))
     }
@@ -135,9 +146,19 @@ struct MistralWebFetchStrategy: ProviderFetchStrategy {
     static let creditDetailTitle = "Credits"
     let id: String = "mistral.web"
     let kind: ProviderFetchKind = .web
+    var transport: any ProviderHTTPTransport = ProviderHTTPClient.shared
+
+    func shouldFallback(on error: Error, context: ProviderFetchContext) -> Bool {
+        MistralBudgetFetchStrategy.canFallback(context) &&
+            !(error is CancellationError) && (error as? URLError)?.code != .cancelled
+    }
 
     func isAvailable(_ context: ProviderFetchContext) async -> Bool {
-        context.settings?.mistral?.cookieSource != .off
+        let source = context.settings?.mistral?.cookieSource ?? .auto
+        #if !os(macOS)
+        if source == .auto, MistralBudgetFetchStrategy.canFallback(context) { return false }
+        #endif
+        return source != .off
     }
 
     func fetch(_ context: ProviderFetchContext) async throws -> ProviderFetchResult {
@@ -147,7 +168,8 @@ struct MistralWebFetchStrategy: ProviderFetchStrategy {
             let usage = try await Self.fetchUsageWithVibe(
                 cookieHeader: session.cookieHeader,
                 csrfToken: session.csrfToken,
-                timeout: context.webTimeout)
+                timeout: context.webTimeout,
+                transport: self.transport)
             return self.makeResult(usage: usage, sourceLabel: "web")
         } catch MistralUsageError.invalidCredentials where cookieSource != .manual {
             #if os(macOS)
@@ -170,6 +192,7 @@ struct MistralWebFetchStrategy: ProviderFetchStrategy {
             let (usage, session) = try await Self.fetchUsageFromSessions(
                 sessions,
                 timeout: context.webTimeout,
+                transport: self.transport,
                 accessFailures: accessFailures)
             CookieHeaderCache.store(
                 provider: .mistral,

@@ -89,6 +89,7 @@ struct ProviderCredentialCharacterizationTests {
         let moonshotEnvironment = ProviderConfigEnvironment.applyAPIKeyOverride(
             base: [:], provider: .moonshot, config: moonshot)
         #expect(moonshotEnvironment == [
+            "CODEXBAR_MOONSHOT_REGION": "international",
             "CODEXBAR_MOONSHOT_API_KEY": "config-token",
             "CODEXBAR_MOONSHOT_API_KEY_REGION": "international",
         ])
@@ -225,7 +226,7 @@ struct ProviderCredentialCharacterizationTests {
         let cookieProviders: [UsageProvider] = [
             .claude, .cursor, .opencode, .opencodego, .factory, .minimax, .manus,
             .augment, .ollama, .abacus, .mistral, .qoder, .stepfun, .replicate, .typesafe, .kimi,
-            .commandcode,
+            .commandcode, .workbuddy,
         ]
 
         for (provider, key) in environmentProviders {
@@ -266,6 +267,7 @@ struct ProviderCredentialCharacterizationTests {
             .typesafe: "account-token",
             .kimi: "kimi-auth=account-token",
             .commandcode: "account-token",
+            .workbuddy: "account-token",
         ]
         for provider in cookieProviders {
             #expect(TokenAccountSupportCatalog.normalizedCookieHeader(
